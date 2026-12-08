@@ -157,7 +157,10 @@ public sealed class ConsoleContext
     public Func<string, string, ConsoleReply>? Wear { get; init; }
 
     /// <summary>Scatter practice dummies in front of the player: count, spread (m), rank or null, or "clear".</summary>
-    public Func<int, float, string?, ConsoleReply>? Dummies { get; init; }
+    public Func<int, float, string?, bool, ConsoleReply>? Dummies { get; init; }
+
+    /// <summary>Dress the standing dummies: "me" = the caller's outfit, "kit" = the practice kit.</summary>
+    public Func<string, ConsoleReply>? DummyDress { get; init; }
 
     /// <summary>Switch the sky (clouds, fog, rain) for everyone: a preset name, "list" or "reset".</summary>
     public Func<string, ConsoleReply>? Sky { get; init; }

@@ -361,7 +361,8 @@ public sealed partial class ZoneService
             GiveItem = (id, count) => ConsoleGive(connection, state, id, count),
             Wear = (what, mode) => ConsoleWear(connection, state, what, mode),
             Skins = (filter, page) => ConsoleSkins(filter, page),
-            Dummies = (count, spread, rank) => ConsoleScatterDummies(connection, state, count, spread, rank),
+            Dummies = (count, spread, rank, me) => ConsoleScatterDummies(connection, state, count, spread, rank, me),
+            DummyDress = how => ConsoleDressDummies(connection, state, how),
             Sky = what => ConsoleSky(what),
             GiveKit = kit => ConsoleKit(connection, state, kit),
             GiveAmmo = count => ConsoleAmmo(connection, state, count),
@@ -1201,8 +1202,29 @@ public sealed partial class ZoneService
         return ConsoleReply.Did($"sky set to {label} for {sent} player(s); it stays for new matches until /sky reset or a server restart");
     }
 
+    /// <summary>The caller's current look (wardrobe and what is worn), for dummies to copy.</summary>
+    private IReadOnlyList<CharacterEquipmentAttachment> PlayerOutfit(GatewaySessionState state) =>
+        AugustWorldEquipmentVisuals.BuildAttachments(state.Visuals, state.Wardrobe, _dynamicAppearance, state.WorldEquipment,
+            _options.Skins.OrderAppearanceRowsByGender, _options.Skins.SendWardrobeShaderGroups);
+
+    private ConsoleReply ConsoleDressDummies(SoeConnection connection, GatewaySessionState state, string how)
+    {
+        if (how is not ("me" or "kit")) return ConsoleReply.Failed("use /dummies dress me or /dummies dress kit");
+        var targets = state.Combat.Targets.All.Where(t => t.IsAlive && !t.IsCombatBot).ToArray();
+        if (targets.Length == 0) return ConsoleReply.Failed("no dummies standing; /dummies 10 me spawns some in your clothes");
+        var outfit = how == "me" ? PlayerOutfit(state) : null;
+        foreach (var target in targets)
+        {
+            target.Outfit = outfit;
+            SendTunnel(connection, w => Combat.PracticeTargetKit.WriteDress(w, target));
+        }
+        return ConsoleReply.Did(how == "me"
+            ? $"{targets.Length} dummies now wear your outfit ({outfit!.Count} pieces)"
+            : $"{targets.Length} dummies back in the practice kit");
+    }
+
     private ConsoleReply ConsoleScatterDummies(
-        SoeConnection connection, GatewaySessionState state, int count, float spread, string? rank)
+        SoeConnection connection, GatewaySessionState state, int count, float spread, string? rank, bool me = false)
     {
         const int Limit = 50;
         if (count == 0) return ConsolePracticeTarget(connection, state, "clear");
@@ -1244,10 +1266,12 @@ public sealed partial class ZoneService
 
         state.Score.PracticeSession = true;
         int health = _options.Combat.PracticeTargetHealth;
+        var outfit = me ? PlayerOutfit(state) : null;
         foreach (var (position, facing) in spots)
         {
             var target = state.Combat.Targets.SpawnOne(position, facing, health);
             Combat.PracticeTargetKit.Equip(target);
+            target.Outfit = outfit;
             target.Badge = badge;
             target.Name = $"{badge.Tier} Practice Dummy";
             SendPracticeTargetSpawn(connection, new Combat.PracticeTargetSpawn(target,
@@ -1258,7 +1282,8 @@ public sealed partial class ZoneService
         }
         state.Combat.TargetsArmed = true;
         return ConsoleReply.Did($"scattered {spots.Count} full-kit {badge.Tier} dummies within {spread:0} m in front of you"
-            + (spots.Count < count ? $" ({count - spots.Count} had no free spot)" : "") + "; /dummies clear removes them");
+            + (spots.Count < count ? $" ({count - spots.Count} had no free spot)" : "")
+            + (me ? ", wearing your outfit" : "") + "; /dummies clear removes them");
     }
 
     // --- players, debug, info -------------------------------------------------------------------

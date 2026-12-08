@@ -54,6 +54,9 @@ public sealed class PracticeTarget
     public uint HelmetItemId;
 
     public bool FullKit { get; set; }
+
+    /// <summary>Clothes copied from a player (/dummies ... me); null wears the practice kit.</summary>
+    public IReadOnlyList<CharacterEquipmentAttachment>? Outfit { get; set; }
     public string Name { get; set; } = "Practice Dummy";
     public Match.RankBadge Badge { get; set; } = new(Match.RankedTier.Bronze);
     /// <summary>Kill-feed item, including the skin captured by the last accepted shot.</summary>

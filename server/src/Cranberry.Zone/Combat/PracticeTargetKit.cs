@@ -47,6 +47,18 @@ public static class PracticeTargetKit
         if (target.Armour.HelmetIntact) result.Add(new("SurvivorMale_Head_Helmet_Motorcycle_Tintable.adr", 1,
             ShaderParameterGroupId: DynamicAppearanceReference.CranberryGearGroup));
         if (target.Armour.BodyAbsorbsLeft > 0) result.Add(new("SurvivorMale_Armor_Kevlar_Basic_Velcro.adr", 100));
+        if (target.Outfit is { } outfit)
+        {
+            // The player's clothes and weapon replace the kit slot by slot; a broken helmet or spent
+            // armour still comes off as it does on the kit.
+            foreach (var worn in outfit)
+            {
+                if (worn.SlotId == 1 && !target.Armour.HelmetIntact || worn.SlotId == 100 && target.Armour.BodyAbsorbsLeft <= 0)
+                    continue;
+                result.RemoveAll(a => a.SlotId == worn.SlotId);
+                result.Add(worn);
+            }
+        }
         return result;
     }
 
