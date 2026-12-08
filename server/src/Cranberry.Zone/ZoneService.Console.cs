@@ -1202,10 +1202,15 @@ public sealed partial class ZoneService
         return ConsoleReply.Did($"sky set to {label} for {sent} player(s); it stays for new matches until /sky reset or a server restart");
     }
 
-    /// <summary>The caller's current look (wardrobe and what is worn), for dummies to copy.</summary>
+    /// <summary>
+    /// The caller's current look for dummies to copy: in a match, exactly the dress other players see
+    /// (inventory helmet, armour, backpack, the gun in hand, skins included); before that, the wardrobe.
+    /// </summary>
     private IReadOnlyList<CharacterEquipmentAttachment> PlayerOutfit(GatewaySessionState state) =>
-        AugustWorldEquipmentVisuals.BuildAttachments(state.Visuals, state.Wardrobe, _dynamicAppearance, state.WorldEquipment,
-            _options.Skins.OrderAppearanceRowsByGender, _options.Skins.SendWardrobeShaderGroups);
+        state.Peer?.Dress is { Count: > 0 } dress
+            ? dress
+            : AugustWorldEquipmentVisuals.BuildAttachments(state.Visuals, state.Wardrobe, _dynamicAppearance, state.WorldEquipment,
+                _options.Skins.OrderAppearanceRowsByGender, _options.Skins.SendWardrobeShaderGroups);
 
     private ConsoleReply ConsoleDressDummies(SoeConnection connection, GatewaySessionState state, string how)
     {
