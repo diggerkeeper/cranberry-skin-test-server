@@ -91,6 +91,13 @@ public static class AugustWornSkins
         return false;
     }
 
+    /// <summary>A mod skin's own texture alias (added to the base .adr by Asset Studio); "Default" otherwise.</summary>
+    public static string TextureAliasFor(uint rewardItemId) =>
+        CranberrySkinMods.IsMod(rewardItemId)
+            && ByRewardItem.TryGetValue(rewardItemId, out var entry)
+            && !string.IsNullOrEmpty(entry.TextureAlias)
+                ? entry.TextureAlias : "Default";
+
     public static string? ModelForReward(uint rewardItemId, uint gender) =>
         ByRewardItem.TryGetValue(rewardItemId, out var entry)
             && AugustAssetIndex.Ships(entry.ModelNameFor(gender))

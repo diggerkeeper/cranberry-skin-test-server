@@ -1,0 +1,21 @@
+# Modifications to Cranberry
+
+Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in the zone server (`server/src`) plus a small `smoke/` check program.
+
+## Local skin mods
+- `CranberrySkinMods.cs` (new): reads `CRANBERRY_SKIN_MODS` (a `skins.json`, with `models.json` and `appearance.bin` beside it) and adds new reward/account items, new model ids and their appearance rows to the August catalogues.
+- `AugustSkinCatalog.g.cs`, `AugustAssetIndex.g.cs`, `AugustModelCatalog.g.cs`, `AugustDynamicAppearanceTable.cs`, `AugustMaterialEffects.cs`, `Economy/AccountEconomyModels.cs`, `AccountItemPackets.cs`, `ZoneService.cs`: mod items appear in the wardrobe, are owned, have names/effects, and their appearance rows are merged after the table checksum check.
+- `Appearance/AugustWornSkins.cs`, `Appearance/AugustWornVisuals.cs`, `ZoneService.cs`: a mod skin keeps its own texture alias when worn or held in a match (stock skins still send "Default").
+
+## Console commands
+- `/wear <item>` / `/wear off <item|category>` and `/skins [filter] [page]` (`SkinCommands.cs`, `ZoneService.ConsoleSkins.cs`).
+- `/dummies [count] [spread] [rank]` / `/dummies clear`: scatter full-kit practice dummies in front of the player (`DummyCommands.cs`, `Combat/PracticeTarget.cs`).
+- `/sky clear|cloudy|rain|fog|vivid|none|<preset>|list|reset`: switch clouds, fog and rain live for everyone (`SkyCommands.cs`).
+- Wiring: `DevConsole/ConsoleContext.cs`, `DevConsole/Commands/CommandCatalog.cs`, `ZoneService.Console.cs`.
+
+## Transport fix
+- `Cranberry.Transport/SoeConnection.cs`: the August client writes a 255-byte multi-packet sub-packet length as a single `FF` byte; it was read as the varint escape, which misaligned the packet and dropped the session (seen right after weapon pickups). Both readings are now tried and the one that consumes the packet exactly is kept.
+
+## Configuration
+- `CRANBERRY_SKIN_MODS=<path to skins.json>` enables the skin mods.
+- `CRANBERRY_SKY=Aug2017Clear` starts with the retail August 2017 sky including clouds (upstream default is cloudless).

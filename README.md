@@ -1,3 +1,16 @@
+# Cranberry Skin Test Server
+
+A modified version of **[H1Z1 Pre-Season 5 / Cranberry](https://github.com/Mixcria/h1z1-pre-season-5-project)** by **Mixcria**, used to test custom skins on the August 2017 H1Z1: King of the Kill client.
+
+- Based on upstream `main` at commit `6156161` (after `v0.2.0-preview.2`). The full upstream history is kept in this repository.
+- The original code is © 2026 Mixcria and licensed under the MIT License (see [LICENSE](LICENSE)); the modifications are released under the same license.
+- What was changed: see [MODIFICATIONS.md](MODIFICATIONS.md). The skins themselves are built with [H1Z1 Asset Studio](https://github.com/diggerkeeper/h1z1-asset-studio).
+- Not affiliated with or endorsed by Mixcria. Game clients and game-derived data are not claimed by this project; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+---
+
+The upstream README follows.
+
 # H1Z1 Pre-Season 5
 
 I'm recreating the server for H1Z1: King of the Kill's August 2017 client, before the Combat Update.

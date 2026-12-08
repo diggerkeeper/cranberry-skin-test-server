@@ -3457,7 +3457,8 @@ public static class AugustAssetIndex
 
     /// <summary>True when a file of this name is in one of the asset packs.</summary>
     public static bool Ships(string? fileName) =>
-        !string.IsNullOrEmpty(fileName) && ByName.ContainsKey(fileName);
+        !string.IsNullOrEmpty(fileName)
+            && (ByName.ContainsKey(fileName) || CranberrySkinMods.ShipsModel(fileName, out _));
 
     /// <summary>
     /// The pack's own spelling of <paramref name="fileName"/>, or <paramref name="fileName"/>
@@ -3468,5 +3469,6 @@ public static class AugustAssetIndex
     public static string Canonical(string fileName) =>
         string.IsNullOrEmpty(fileName)
             ? fileName
-            : ByName.TryGetValue(fileName, out string? packed) ? packed : fileName;
+            : ByName.TryGetValue(fileName, out string? packed) ? packed
+            : CranberrySkinMods.ShipsModel(fileName, out string modded) ? modded : fileName;
 }

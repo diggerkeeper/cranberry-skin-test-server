@@ -18,6 +18,9 @@ public static class CommandCatalog
 
         PlayerCommands.AddTo(registry);
         ItemCommands.AddTo(registry);
+        SkinCommands.AddTo(registry);
+        DummyCommands.AddTo(registry);
+        SkyCommands.AddTo(registry);
         VehicleCommands.AddTo(registry);
         LootCommands.AddTo(registry);
         MatchCommands.AddTo(registry);

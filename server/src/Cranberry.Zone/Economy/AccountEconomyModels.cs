@@ -47,7 +47,7 @@ public sealed class AccountEconomySnapshot
     }
 
     public uint Balance(uint currencyId) => Balances.GetValueOrDefault(currencyId);
-    public bool Owns(uint accountItemId) => Items.Any(item => item.AccountItemId == accountItemId && item.Count > 0);
+    public bool Owns(uint accountItemId) => CranberrySkinMods.AccountItemIds.Contains(accountItemId) || Items.Any(item => item.AccountItemId == accountItemId && item.Count > 0);
 }
 
 public sealed record AccountEconomyResult(
@@ -82,7 +82,7 @@ public sealed class AccountEconomyDraft
 
     public IReadOnlyList<OwnedAccountItem> Items => Array.AsReadOnly(_file.Items.Values.ToArray());
     public uint Balance(uint currencyId) => _file.Balances.GetValueOrDefault(currencyId);
-    public bool Owns(uint accountItemId) => _file.Items.Values.Any(item => item.AccountItemId == accountItemId && item.Count > 0);
+    public bool Owns(uint accountItemId) => CranberrySkinMods.AccountItemIds.Contains(accountItemId) || _file.Items.Values.Any(item => item.AccountItemId == accountItemId && item.Count > 0);
     public OwnedAccountItem? GetItem(ulong instanceId) => _file.Items.GetValueOrDefault(instanceId);
     public string? GetState(string key) => _file.States.GetValueOrDefault(key);
 

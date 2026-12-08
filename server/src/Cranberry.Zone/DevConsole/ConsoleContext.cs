@@ -153,6 +153,16 @@ public sealed class ConsoleContext
     /// <summary>The bag: items, containers, loadout slots, bulk (R3 #28).</summary>
     public Func<ConsoleReply>? Inventory { get; init; }
     public Func<uint, uint, ConsoleReply>? GiveItem { get; init; }
+    /// <summary>Wear a wardrobe skin by reward/account id, or take a category off (skin mods).</summary>
+    public Func<string, string, ConsoleReply>? Wear { get; init; }
+
+    /// <summary>Scatter practice dummies in front of the player: count, spread (m), rank or null, or "clear".</summary>
+    public Func<int, float, string?, ConsoleReply>? Dummies { get; init; }
+
+    /// <summary>Switch the sky (clouds, fog, rain) for everyone: a preset name, "list" or "reset".</summary>
+    public Func<string, ConsoleReply>? Sky { get; init; }
+    /// <summary>List wardrobe skins, the locally authored ones first, filtered by text.</summary>
+    public Func<string, int, ConsoleReply>? Skins { get; init; }
     public Func<string, ConsoleReply>? GiveKit { get; init; }
     public Func<uint, ConsoleReply>? GiveAmmo { get; init; }
     public Func<string, ConsoleReply>? DropItem { get; init; }

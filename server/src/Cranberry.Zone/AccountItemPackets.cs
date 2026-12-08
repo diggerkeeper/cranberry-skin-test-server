@@ -230,7 +230,7 @@ public sealed record SetSkinItemManager(
     }
 
     private static ulong OwnedInstanceId(uint accountItemId, IReadOnlyDictionary<uint, ulong>? instances) =>
-        instances is null ? CatalogInstanceBase + accountItemId : instances[accountItemId];
+        instances is not null && instances.TryGetValue(accountItemId, out ulong owned) ? owned : CatalogInstanceBase + accountItemId;
 }
 
 /// <summary>

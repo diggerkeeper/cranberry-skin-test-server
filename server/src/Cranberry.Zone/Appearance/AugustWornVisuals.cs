@@ -282,7 +282,7 @@ public static class AugustWornVisuals
                 // docs/54 s1.1: every .adr in this roster declares exactly one texture alias,
                 // "default0", and an empty <TintAliases/>. Both fields are inert here and any
                 // other value is a guess.
-                TextureAlias: "Default",
+                TextureAlias: AugustWornSkins.TextureAliasFor(rowItem),
                 TintAlias: "Default",
                 // D338: a material-effect skin (Infernal, Showdown, Frostbite...) is carried by
                 // this id, not by a shader group; 0 for a plain tint.

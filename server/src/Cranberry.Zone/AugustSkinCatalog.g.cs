@@ -47,7 +47,7 @@ public readonly record struct AugustAppearanceRowOverride(
 /// <summary>Every conversion-backed skin the August client can place in an Appearance grid.</summary>
 public static class AugustSkinCatalog
 {
-    public static readonly IReadOnlyList<AugustSkinCatalogEntry> Apparel =
+    private static readonly IReadOnlyList<AugustSkinCatalogEntry> GeneratedApparel =
     [
         new(3250, 2054, 1812, 3, "SurvivorMale_Chest_Shirt_FlannelLongSleeve.adr", "SurvivorFemale_Chest_Shirt_FlannelLongSleeve.adr", "Default"),
         new(3250, 2055, 1810, 3, "SurvivorMale_Chest_Shirt_FlannelLongSleeve.adr", "SurvivorFemale_Chest_Shirt_FlannelLongSleeve.adr", "Default"),
@@ -660,7 +660,7 @@ public static class AugustSkinCatalog
         new(2121, 4577, 4578, 10, "SurvivorMale_Back_Satchel_Western.adr", "SurvivorFemale_Back_Satchel_Western.adr", "Default"),
     ];
 
-    public static readonly IReadOnlyList<AugustSkinCatalogEntry> Weapons =
+    private static readonly IReadOnlyList<AugustSkinCatalogEntry> GeneratedWeapons =
     [
         new(83, 2228, 2225, 0, "Weapons_Machete02_3p.adr", "Weapons_Machete02_3p.adr", "Default"),
         new(1374, 2446, 2447, 76, "Weapons_PumpShotgun01_3P.adr", "Weapons_PumpShotgun01_3P.adr", "Default"),
@@ -732,6 +732,14 @@ public static class AugustSkinCatalog
         new(1373, 4186, 4208, 76, "Weapon_M24_3P.adr", "Weapon_M24_3P.adr", "Default"),
         new(10, 4187, 4209, 76, "Weapon_M16A4_3P.adr", "Weapon_M16A4_3P.adr", "Default"),
     ];
+
+    // Local skin mods (CranberrySkinMods.cs) append after the generated rows; declared after both
+    // generated lists so static initialisation sees them.
+    public static readonly IReadOnlyList<AugustSkinCatalogEntry> Apparel =
+        CranberrySkinMods.Extend(GeneratedApparel, [.. GeneratedApparel, .. GeneratedWeapons]);
+
+    public static readonly IReadOnlyList<AugustSkinCatalogEntry> Weapons =
+        CranberrySkinMods.Extend(GeneratedWeapons, [.. GeneratedApparel, .. GeneratedWeapons, .. Apparel]);
 
     /// <summary>Corrections applied to validated captured appearance rows before filtering.</summary>
     public static readonly IReadOnlyDictionary<uint, AugustAppearanceRowOverride> AppearanceRowOverrides =

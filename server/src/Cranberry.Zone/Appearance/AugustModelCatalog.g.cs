@@ -1234,7 +1234,10 @@ public static class AugustModelCatalog
     ];
 
     private static readonly Dictionary<uint, AugustModelRow> ById =
-        Rows.ToDictionary(row => row.ModelId);
+        Rows.Concat(CranberrySkinMods.Models
+                .Where(m => !Rows.Any(row => row.ModelId == m.Id))
+                .Select(m => new AugustModelRow(m.Id, m.File, true)))
+            .ToDictionary(row => row.ModelId);
 
     /// <summary>
     /// The row for <paramref name="modelId"/>, or <c>false</c> when the August

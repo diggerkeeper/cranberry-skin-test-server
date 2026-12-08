@@ -206,6 +206,15 @@ public sealed class PracticeTargetPack
     }
 
     /// <summary>Removes one dummy from the pack - the corpse has been despawned.</summary>
+    /// <summary>One target at an exact position, facing <paramref name="facing"/> (radians).</summary>
+    public PracticeTarget SpawnOne(Vector3 position, float facing, int health)
+    {
+        var rotation = new Vector4(0, MathF.Sin(facing / 2f), 0, MathF.Cos(facing / 2f));
+        var target = new PracticeTarget(_nextGuid++, _nextTransientId++, position, rotation, health);
+        _targets.Add(target);
+        return target;
+    }
+
     public bool Remove(PracticeTarget target)
     {
         ArgumentNullException.ThrowIfNull(target);

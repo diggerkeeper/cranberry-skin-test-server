@@ -635,7 +635,7 @@ public sealed partial class ZoneService : ISoeService
             _options.ZoneName,
             ZoneType: SendZoneDetails.HeightfieldLod,
             Values: WorldDisplayLabel.Values(string.Empty),
-            Weather: _options.Weather,
+            Weather: CurrentWeather,
             LightingFile: _options.LightingFile));
         RestoreHostedAdminWorldAfterTable(connection, state);
         _log.Info($"{connection} sent SendZoneDetails for {_options.ZoneName} type=4 (HeightfieldLod) "
@@ -729,9 +729,13 @@ public sealed partial class ZoneService : ISoeService
     /// <c>ReceivedPreloadDonePacket</c> (client+0x32123), so anything sent with the self record is
     /// wiped. The client's own <c>GameTimeSync</c> request marks that moment.
     /// </summary>
+    // /sky: a live sky chosen in game wins over the CRANBERRY_SKY preset until /sky reset.
+    private volatile WeatherSettings? _skyOverride;
+    private WeatherSettings CurrentWeather => _skyOverride ?? _options.Weather;
+
     private void SendWorldGates(SoeConnection connection)
     {
-        SendTunnel(connection, writer => new UpdateWeatherData(_options.Weather).WriteTo(writer));
+        SendTunnel(connection, writer => new UpdateWeatherData(CurrentWeather).WriteTo(writer));
         SendTunnel(connection, writer => new DoneSendingPreloadCharacters().WriteTo(writer));
         // WaitForConfirmationPacket (FUN_140b8dc30) additionally needs the time stamp that
         // ClientUpdate.NetworkProximityUpdatesComplete stores into client+0x32128.
@@ -2828,8 +2832,8 @@ public sealed partial class ZoneService : ISoeService
             state.Dress.Forget();
             ChooseStagingPosition(state);
             SendTunnel(connection, writer => new ClientBeginZoning(
-                _options.MatchZoneName, StagingPosition(state), new Vector4(0, 0, 0, 1), Weather: _options.Weather).WriteTo(writer));
-            SendTunnel(connection, writer => new UpdateWeatherData(_options.Weather).WriteTo(writer));
+                _options.MatchZoneName, StagingPosition(state), new Vector4(0, 0, 0, 1), Weather: CurrentWeather).WriteTo(writer));
+            SendTunnel(connection, writer => new UpdateWeatherData(CurrentWeather).WriteTo(writer));
 
             // ClientBeginZoning can rebuild the actor immediately after the self record. Re-send
             // the same unified table first; loading ReferenceData replaces rather than appends.
@@ -8366,8 +8370,8 @@ public sealed partial class ZoneService : ISoeService
     {
         SendTunnel(connection, writer =>
             new SetAccountItemManager(IncludeCatalogRecords: _economy is null,
-                OwnedItems: _economy is null ? null : EconomyMenuInventory.VisibleItems(
-                    ReadAccountEconomy(state).Items, new EconomyPurchaseService(_economy).Offers)).WriteTo(writer));
+                OwnedItems: _economy is null ? null : CranberrySkinMods.WithModItems(EconomyMenuInventory.VisibleItems(
+                    ReadAccountEconomy(state).Items, new EconomyPurchaseService(_economy).Offers))).WriteTo(writer));
         SendTunnel(connection, writer => new AccountItemManagerStateChanged().WriteTo(writer));
         SendSkinManagerState(connection, state);
     }
@@ -8391,8 +8395,8 @@ public sealed partial class ZoneService : ISoeService
         {
             var account = ReadAccountEconomy(state);
             ReconcileAccountSelections(state, account);
-            ownedInstances = account.Items.GroupBy(item => item.AccountItemId)
-                .ToDictionary(group => group.Key, group => group.Min(item => item.InstanceId));
+            ownedInstances = CranberrySkinMods.WithModInstances(account.Items.GroupBy(item => item.AccountItemId)
+                .ToDictionary(group => group.Key, group => group.Min(item => item.InstanceId)));
         }
 
         IReadOnlyList<AugustSkinCatalogEntry> worn = ActualWornSkins(state);
@@ -8858,6 +8862,7 @@ public sealed partial class ZoneService : ISoeService
         IReadOnlyList<uint> handRows = [];
         uint handShaderGroup = 0;
         uint handEffectId = 0;
+        string handTextureAlias = "Default";
 
         if (_options.Skins.SendActiveHandAppearance && _dynamicAppearance is not null)
         {
@@ -8882,6 +8887,7 @@ public sealed partial class ZoneService : ISoeService
             // D338: the reward's material effect (Infernal fire, Showdown shimmer) rides the
             // attachment's effectId; a plain tint skin leaves it 0.
             handEffectId = Appearance.AugustMaterialEffects.EffectIdFor(rowItem);
+            handTextureAlias = Appearance.AugustWornSkins.TextureAliasFor(rowItem);
 
             // Prefer the group the client's own selector would land on; fall back to the mesh
             // catalogue's group for an item with no appearance row at all. Both go through
@@ -8914,7 +8920,7 @@ public sealed partial class ZoneService : ISoeService
         return new CharacterEquipmentAttachment(
             modelName,
             BodySlots.RightHand,
-            TextureAlias: "Default",
+            TextureAlias: handTextureAlias,
             TintAlias: "Default",
             EffectId: handEffectId,
             ShaderParameterGroupId: handShaderGroup,

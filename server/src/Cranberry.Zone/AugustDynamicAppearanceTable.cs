@@ -549,8 +549,9 @@ public sealed class AugustDynamicAppearanceTable
                 return false;
             }
 
+            source = CranberrySkinMods.MergeAppearance(source, out string modNote);
             table = Filter(source);
-            status = (table.WholeTable
+            status = (modNote.Length != 0 ? modNote + "; " : "") + (table.WholeTable
                     ? "WHOLE friend appearance table: "
                     : "filtered Z1-compatible appearance table: ")
                 + $"{table.AppearanceCount:N0} appearances, "

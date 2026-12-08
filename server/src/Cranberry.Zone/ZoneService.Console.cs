@@ -359,6 +359,10 @@ public sealed partial class ZoneService
             Kill = () => ConsoleKill(connection, state),
             Inventory = () => ConsoleInventory(state),
             GiveItem = (id, count) => ConsoleGive(connection, state, id, count),
+            Wear = (what, mode) => ConsoleWear(connection, state, what, mode),
+            Skins = (filter, page) => ConsoleSkins(filter, page),
+            Dummies = (count, spread, rank) => ConsoleScatterDummies(connection, state, count, spread, rank),
+            Sky = what => ConsoleSky(what),
             GiveKit = kit => ConsoleKit(connection, state, kit),
             GiveAmmo = count => ConsoleAmmo(connection, state, count),
             DropItem = slot => ConsoleDrop(connection, state, slot),
@@ -1155,6 +1159,106 @@ public sealed partial class ZoneService
         }
         state.Combat.TargetsArmed = true;
         return ConsoleReply.Did($"spawned {burst.Count} full-kit {badge.Tier} player dummy(s): helmet, laminated armour, military backpack, AR-15; kills award 1,000 points");
+    }
+
+    private static readonly Dictionary<string, string> SkyShortNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["clear"] = "Aug2017Clear", ["clouds"] = "Aug2017Clear", ["cloudy"] = "Aug2017CloudyDay",
+        ["rain"] = "Aug2017RainyDay", ["fog"] = "Aug2017FoggyDay", ["vivid"] = "Aug2017Vivid",
+        ["none"] = "Aug2017KotkClear", ["noclouds"] = "Aug2017KotkClear",
+    };
+
+    private ConsoleReply ConsoleSky(string what)
+    {
+        if (what is "" or "list" or "status")
+        {
+            string now = _skyOverride is null ? "the CRANBERRY_SKY preset" : "a /sky choice";
+            return ConsoleReply.Plain([$"* sky now: {now}",
+                "  short names: " + string.Join(", ", SkyShortNames.Select(p => $"{p.Key}={p.Value}")),
+                "  presets: " + string.Join(", ", Lighting.EnvironmentPresets.Names),
+                "  /sky reset goes back to CRANBERRY_SKY"]);
+        }
+        WeatherSettings weather;
+        string label;
+        if (what == "reset")
+        {
+            _skyOverride = null; weather = _options.Weather; label = "the CRANBERRY_SKY preset";
+        }
+        else
+        {
+            string name = SkyShortNames.TryGetValue(what, out string? full) ? full : what;
+            if (!Lighting.EnvironmentPresets.TryByName(name, out var preset))
+                return ConsoleReply.Failed($"unknown sky '{what}'; /sky list shows the names");
+            weather = preset.Sky.ToWeatherSettings() with { TransitionTime = 3f };
+            _skyOverride = weather; label = preset.Name;
+        }
+        int sent = 0;
+        foreach (var session in _throwableSessions.Values.Where(s => s.Connection.State == ConnectionState.Open))
+        {
+            SendTunnel(session.Connection, writer => new UpdateWeatherData(weather).WriteTo(writer));
+            sent++;
+        }
+        return ConsoleReply.Did($"sky set to {label} for {sent} player(s); it stays for new matches until /sky reset or a server restart");
+    }
+
+    private ConsoleReply ConsoleScatterDummies(
+        SoeConnection connection, GatewaySessionState state, int count, float spread, string? rank)
+    {
+        const int Limit = 50;
+        if (count == 0) return ConsolePracticeTarget(connection, state, "clear");
+        var badge = new RankBadge(RankedTier.Bronze);
+        if (rank is not null)
+        {
+            if (!RankBadge.TryParse(rank, out var tier)) return ConsoleReply.Failed("unknown rank");
+            badge = new(tier);
+        }
+        if (state.DeathSent || state.VictorySent || state.Score.Settled || state.ChuteGuid != 0 || state.MountRequested
+            || state.Movement.Player?.Position is not Vector3 origin)
+            return ConsoleReply.Failed("enter a fresh match and land before spawning dummies");
+        int live = state.Combat.Targets.All.Count(t => t.IsAlive && !t.IsCombatBot);
+        if (live + count > Limit)
+            return ConsoleReply.Failed($"at most {Limit} dummies; {live} already standing. /dummies clear first");
+
+        // A box in front of the player: from 3 m ahead to 3 m + spread, spread wide, random spots and
+        // random facings, at least 1.5 m apart, each set on the terrain where terrain data covers it.
+        float heading = state.Movement.Player.Orientation ?? 0f;
+        float sin = MathF.Sin(heading), cos = MathF.Cos(heading);
+        var placed = new List<Vector3>(state.Combat.Targets.All.Where(t => t.IsAlive).Select(t => t.Position));
+        var spots = new List<(Vector3 Position, float Facing)>(count);
+        for (int i = 0, tries = 0; i < count && tries < count * 40; tries++)
+        {
+            float ahead = 3f + Random.Shared.NextSingle() * spread;
+            float side = (Random.Shared.NextSingle() - 0.5f) * spread;
+            float x = origin.X + sin * ahead + cos * side;
+            float z = origin.Z + cos * ahead - sin * side;
+            float y = origin.Y;
+            try { if (BotGround(x, z) is float ground && float.IsFinite(ground)) y = ground; }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
+            var at = new Vector3(x, y, z);
+            if (placed.Any(p => Vector3.DistanceSquared(p, at) < 1.5f * 1.5f)) continue;
+            placed.Add(at);
+            spots.Add((at, Random.Shared.NextSingle() * MathF.Tau));
+            i++;
+        }
+        if (spots.Count == 0) return ConsoleReply.Failed("no free spot in front of you; use a larger spread");
+
+        state.Score.PracticeSession = true;
+        int health = _options.Combat.PracticeTargetHealth;
+        foreach (var (position, facing) in spots)
+        {
+            var target = state.Combat.Targets.SpawnOne(position, facing, health);
+            Combat.PracticeTargetKit.Equip(target);
+            target.Badge = badge;
+            target.Name = $"{badge.Tier} Practice Dummy";
+            SendPracticeTargetSpawn(connection, new Combat.PracticeTargetSpawn(target,
+                w => Combat.PracticeTargetKit.WriteSpawn(w, target),
+                w => Combat.PracticeTargetKit.WriteDress(w, target),
+                $"combat: scattered dummy {target.WorldGuid} at {target.Position}, {target.Health} hp"));
+            state.FullNpcSent.Add(target.WorldGuid);
+        }
+        state.Combat.TargetsArmed = true;
+        return ConsoleReply.Did($"scattered {spots.Count} full-kit {badge.Tier} dummies within {spread:0} m in front of you"
+            + (spots.Count < count ? $" ({count - spots.Count} had no free spot)" : "") + "; /dummies clear removes them");
     }
 
     // --- players, debug, info -------------------------------------------------------------------

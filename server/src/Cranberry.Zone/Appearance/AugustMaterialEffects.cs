@@ -33,5 +33,5 @@ public static class AugustMaterialEffects
 
     /// <summary>The material effect a reward item composites, or 0 for a plain tint skin.</summary>
     public static uint EffectIdFor(uint rewardItemId) =>
-        ByRewardItemId.TryGetValue(rewardItemId, out uint effectId) ? effectId : 0;
+        ByRewardItemId.TryGetValue(rewardItemId, out uint effectId) ? effectId : CranberrySkinMods.EffectFor(rewardItemId);
 }

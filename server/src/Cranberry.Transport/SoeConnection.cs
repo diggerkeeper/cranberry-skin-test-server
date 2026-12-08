@@ -313,7 +313,7 @@ public sealed partial class SoeConnection
             // walked. Remaining children must not perform actions on that retired session.
             while (offset < body.Length && State == ConnectionState.Open)
             {
-                int length = SoeVarInt.Read(body, ref offset);
+                int length = ReadSubPacketLength(body, ref offset);
                 if (length < 2 || length > body.Length - offset)
                 {
                     throw new SoeProtocolException($"Sub-packet of {length} byte(s) at {offset} does not fit.");
@@ -324,6 +324,56 @@ public sealed partial class SoeConnection
             }
         }
         finally { _multiDepth--; }
+    }
+
+    // The August client writes a 255-byte sub-packet's length as the single byte FF, which the
+    // SOE varint also uses as its escape for a wider length. Read FF both ways and keep the reading
+    // under which the rest of the multi-packet walks exactly to its end.
+    private static int ReadSubPacketLength(ReadOnlySpan<byte> body, ref int offset)
+    {
+        if (body[offset] != 0xFF)
+        {
+            return SoeVarInt.Read(body, ref offset);
+        }
+
+        int wideOffset = offset;
+        int wide = -1;
+        try { wide = SoeVarInt.Read(body, ref wideOffset); } catch (SoeProtocolException) { }
+        if (wide >= 2 && wide <= body.Length - wideOffset && WalksToEnd(body, wideOffset + wide, 0))
+        {
+            offset = wideOffset;
+            return wide;
+        }
+
+        if (255 <= body.Length - offset - 1 && WalksToEnd(body, offset + 1 + 255, 0))
+        {
+            offset += 1;
+            return 255;
+        }
+
+        offset = wideOffset;
+        return wide;
+    }
+
+    private static bool WalksToEnd(ReadOnlySpan<byte> body, int offset, int depth)
+    {
+        if (offset == body.Length) return true;
+        if (offset > body.Length || depth > 64) return false;
+        byte first = body[offset];
+        if (first != 0xFF)
+        {
+            return first >= 2 && first <= body.Length - offset - 1 && WalksToEnd(body, offset + 1 + first, depth + 1);
+        }
+
+        int wideOffset = offset;
+        try
+        {
+            int wide = SoeVarInt.Read(body, ref wideOffset);
+            if (wide >= 2 && wide <= body.Length - wideOffset && WalksToEnd(body, wideOffset + wide, depth + 1)) return true;
+        }
+        catch (SoeProtocolException) { }
+
+        return 255 <= body.Length - offset - 1 && WalksToEnd(body, offset + 1 + 255, depth + 1);
     }
 
     private void HandleReliable(Span<byte> body, bool isFragment, bool isSubPacket)
