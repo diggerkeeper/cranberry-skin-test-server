@@ -40,6 +40,17 @@ public static class CranberrySkinMods
 
     public static bool IsMod(uint rewardItemId) => NameByReward.ContainsKey(rewardItemId);
 
+    private static readonly Dictionary<uint, uint> BaseByReward =
+        Mods.GroupBy(m => m.Reward).ToDictionary(g => g.Key, g => g.First().Base);
+
+    /// <summary>
+    /// The catalogue skin a mod skin was copied from. A skinned item is sent to the client under its
+    /// skin's id, so a weapon skin's id must resolve to the base skin's datasheet rows (fire group,
+    /// clip, ammo) - without them the gun gets no fire group and drawing it crashes the client.
+    /// </summary>
+    public static bool TryGetBase(uint rewardItemId, out uint baseRewardItemId) =>
+        BaseByReward.TryGetValue(rewardItemId, out baseRewardItemId);
+
     /// <summary>The wardrobe name a mod skin was built with (skins.json "Name"), if any.</summary>
     public static string? NameFor(uint rewardItemId) =>
         NameByReward.TryGetValue(rewardItemId, out string? name) && !string.IsNullOrWhiteSpace(name) ? name : null;

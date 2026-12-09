@@ -68,8 +68,17 @@ public static class AugustWeaponFacts
     public static IReadOnlyList<uint> FireGroupIds => Groups;
 
     /// <summary>Look one item up. A definition id the sheet does not carry is not an error.</summary>
-    public static bool TryGet(uint itemDefinitionId, out AugustWeaponFact fact) =>
-        ById.TryGetValue(itemDefinitionId, out fact);
+    public static bool TryGet(uint itemDefinitionId, out AugustWeaponFact fact)
+    {
+        if (ById.TryGetValue(itemDefinitionId, out fact)) return true;
+        // A local mod weapon skin fires exactly like the catalogue skin it was copied from.
+        if (CranberrySkinMods.TryGetBase(itemDefinitionId, out uint baseId) && ById.TryGetValue(baseId, out fact))
+        {
+            fact = fact with { ItemId = itemDefinitionId };
+            return true;
+        }
+        return false;
+    }
 
     // Rows is declared before ById: static field initialisers run in declaration order.
     private static readonly AugustWeaponFact[] Rows =

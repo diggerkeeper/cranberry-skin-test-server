@@ -126,8 +126,17 @@ public static class InventoryItemFacts
     /// Look one item up. A definition id the sheet does not carry is not an error here - the caller
     /// decides (the resolver treats it as a plain, non-equippable, zero-bulk item).
     /// </summary>
-    public static bool TryGet(uint definitionId, out InventoryItemFact fact) =>
-        ById.TryGetValue(definitionId, out fact);
+    public static bool TryGet(uint definitionId, out InventoryItemFact fact)
+    {
+        if (ById.TryGetValue(definitionId, out fact)) return true;
+        // A local mod skin (H1Z1 Asset Studio) behaves as the catalogue skin it was copied from.
+        if (CranberrySkinMods.TryGetBase(definitionId, out uint baseId) && ById.TryGetValue(baseId, out fact))
+        {
+            fact = fact with { DefinitionId = definitionId };
+            return true;
+        }
+        return false;
+    }
 
     // Rows is declared before ById: static field initialisers run in declaration order, so the
     // dictionary would see a null array the other way round.
