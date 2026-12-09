@@ -30,15 +30,19 @@ public class CommandCatalogTests
             Assert.Null(registry.ByName(name));
     }
 
+    /// <summary>The skin-test build's own commands and aliases (MODIFICATIONS.md).</summary>
+    private static readonly string[] LocalModNames =
+        ["wear", "skin", "skins", "mods", "dummies", "dummy", "jiaren", "sky", "weather", "clouds", "model", "mote", "mannequin", "models"];
+
     [Fact]
     public void TheShippedNamesAreExactlyTheOnesOfAppendixA()
     {
         CommandRegistry registry = CommandCatalog.Build(ConsoleOptions.Default with { ModMenuEnabled = true });
 
         Assert.Equal(
-            ConsoleNameVectors.Appendix.Select(v => v.Name).Concat(["ammo", "combat", "hostgame", "places", "rank", "spawnvehicle", "location", "gm", "bots", "spawnbots", "pausegas", "resumegas"]).OrderBy(n => n, StringComparer.Ordinal),
+            ConsoleNameVectors.Appendix.Select(v => v.Name).Concat(["ammo", "combat", "hostgame", "places", "rank", "spawnvehicle", "location", "gm", "bots", "spawnbots", "pausegas", "resumegas", .. LocalModNames]).OrderBy(n => n, StringComparer.Ordinal),
             registry.Names.OrderBy(n => n, StringComparer.Ordinal));
-        Assert.Equal(63, registry.Names.Count);
+        Assert.Equal(63 + LocalModNames.Length, registry.Names.Count);
     }
 
     [Fact]
@@ -73,7 +77,7 @@ public class CommandCatalogTests
     public void TheGroupsAreInTheOrderHelpPageOneDraws()
     {
         Assert.Equal(
-            ["player", "items", "vehicles", "loot", "match", "world", "players", "debug", "info", "menu"],
+            ["player", "items", "world", "vehicles", "loot", "match", "players", "debug", "info", "menu"],
             CommandCatalog.Build(ConsoleOptions.Default with { ModMenuEnabled = true }).ByGroup().Select(g => g.Key));
     }
 
@@ -126,9 +130,9 @@ public class CommandCatalogTests
 
         // 43 commands, of which the nine LATER rows are chute, speed, give, kit, drop, players,
         // evict, tier, tphere. If this number moves, a backend either landed or regressed.
-        Assert.Equal(51, registry.Commands.Count);
+        Assert.Equal(51 + 5, registry.Commands.Count);   // + wear, skins, dummies, sky, model
         Assert.Equal(0, registry.NotYetCount);
-        Assert.Contains("63 names", registry.Summary);
+        Assert.Contains($"{63 + LocalModNames.Length} names", registry.Summary);
         Assert.Contains("0 refused last run", registry.Summary);
     }
 
