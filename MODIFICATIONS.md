@@ -10,6 +10,7 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 ## Console commands
 - `/wear <item>` / `/wear off <item|category>` and `/skins [filter] [page]` (`SkinCommands.cs`, `ZoneService.ConsoleSkins.cs`).
 - `/dummies [count] [spread] [rank] [me]` / `/dummies dress me|kit` / `/dummies clear`: scatter full-kit practice dummies in front of the player; `me` dresses them in the caller's current outfit (wardrobe, imported skins, weapon skin) (`DummyCommands.cs`, `Combat/PracticeTarget.cs`, `Combat/PracticeTargetKit.cs`).
+- `/model [distance]` / `/model refresh` / `/model clear`: four mannequins in a row in front of the player (front, left, right and back view) with the player's own body, wearing exactly his current dress and nothing else, holding his gun in his weapon stance; dress, gun and stance changes follow automatically (`ModelCommands.cs`, `ZoneService.Mannequins.cs`).
 - `/wear <weapon skin>` in a match puts the skin on the weapon in hand (or the first one carried), as the inventory's Skin action does (`ZoneService.ConsoleSkins.cs`).
 - `/sky clear|cloudy|rain|fog|vivid|none|<preset>|list|reset`: switch clouds, fog and rain live for everyone (`SkyCommands.cs`).
 - Wiring: `DevConsole/ConsoleContext.cs`, `DevConsole/Commands/CommandCatalog.cs`, `ZoneService.Console.cs`.

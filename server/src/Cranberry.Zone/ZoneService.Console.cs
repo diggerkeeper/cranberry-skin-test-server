@@ -364,6 +364,7 @@ public sealed partial class ZoneService
             Dummies = (count, spread, rank, me) => ConsoleScatterDummies(connection, state, count, spread, rank, me),
             DummyDress = how => ConsoleDressDummies(connection, state, how),
             Sky = what => ConsoleSky(what),
+            Model = (verb, distance) => ConsoleModel(connection, state, verb, distance),
             GiveKit = kit => ConsoleKit(connection, state, kit),
             GiveAmmo = count => ConsoleAmmo(connection, state, count),
             DropItem = slot => ConsoleDrop(connection, state, slot),
@@ -1215,7 +1216,7 @@ public sealed partial class ZoneService
     private ConsoleReply ConsoleDressDummies(SoeConnection connection, GatewaySessionState state, string how)
     {
         if (how is not ("me" or "kit")) return ConsoleReply.Failed("use /dummies dress me or /dummies dress kit");
-        var targets = state.Combat.Targets.All.Where(t => t.IsAlive && !t.IsCombatBot).ToArray();
+        var targets = state.Combat.Targets.All.Where(t => t.IsAlive && !t.IsCombatBot && !t.IsMannequin).ToArray();
         if (targets.Length == 0) return ConsoleReply.Failed("no dummies standing; /dummies 10 me spawns some in your clothes");
         var outfit = how == "me" ? PlayerOutfit(state) : null;
         foreach (var target in targets)
@@ -1242,7 +1243,7 @@ public sealed partial class ZoneService
         if (state.DeathSent || state.VictorySent || state.Score.Settled || state.ChuteGuid != 0 || state.MountRequested
             || state.Movement.Player?.Position is not Vector3 origin)
             return ConsoleReply.Failed("enter a fresh match and land before spawning dummies");
-        int live = state.Combat.Targets.All.Count(t => t.IsAlive && !t.IsCombatBot);
+        int live = state.Combat.Targets.All.Count(t => t.IsAlive && !t.IsCombatBot && !t.IsMannequin);
         if (live + count > Limit)
             return ConsoleReply.Failed($"at most {Limit} dummies; {live} already standing. /dummies clear first");
 

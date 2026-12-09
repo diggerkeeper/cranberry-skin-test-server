@@ -164,6 +164,9 @@ public sealed class ConsoleContext
 
     /// <summary>Switch the sky (clouds, fog, rain) for everyone: a preset name, "list" or "reset".</summary>
     public Func<string, ConsoleReply>? Sky { get; init; }
+
+    /// <summary>/model: four mannequins (front, left, right, back) copying the caller. (verb, distance)</summary>
+    public Func<string, float, ConsoleReply>? Model { get; init; }
     /// <summary>List wardrobe skins, the locally authored ones first, filtered by text.</summary>
     public Func<string, int, ConsoleReply>? Skins { get; init; }
     public Func<string, ConsoleReply>? GiveKit { get; init; }

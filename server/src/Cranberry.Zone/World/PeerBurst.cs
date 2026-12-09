@@ -17,12 +17,14 @@ namespace Cranberry.Zone.World;
 /// </summary>
 public static class PeerBurst
 {
-    private static RemoteWeaponBlob HeldWeapon(PeerSession subject)
+    private static RemoteWeaponBlob HeldWeapon(PeerSession subject) => WeaponFor(subject.HeldWeaponDefinitionId);
+
+    /// <summary>The remote-weapon descriptor for a held item definition (also used by /model mannequins).</summary>
+    public static RemoteWeaponBlob WeaponFor(uint item)
     {
         // The native component looks up WEAPON_ID, not the inventory item ID.
         // Its group loader sizes the runtime array to the wire count: an empty
         // array leaves a visible gun with no firing modes or firing audio.
-        uint item = subject.HeldWeaponDefinitionId;
         if (Weapons.WeaponItemProfiles.TryGet(item, out var weapon)
             && Weapons.AugustWeaponTable.HasFireGroup(item, out uint group))
             return new(weapon.WeaponId, RemoteWeaponBlob.RightHandSlot,

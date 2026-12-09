@@ -58,6 +58,12 @@ public sealed class PracticeTarget
     /// <summary>Clothes copied from a player (/dummies ... me); null wears the practice kit.</summary>
     public IReadOnlyList<CharacterEquipmentAttachment>? Outfit { get; set; }
     public string Name { get; set; } = "Practice Dummy";
+    /// <summary>A /model mannequin's view (front, left, right, back); null for a practice dummy.
+    /// A mannequin wears exactly <see cref="Outfit"/> and nothing of the practice kit.</summary>
+    public string? View { get; set; }
+    public bool IsMannequin => View is not null;
+    /// <summary>The body model: the male practice body, or the copied player's own.</summary>
+    public uint ModelId { get; set; } = PracticeTargetPack.DefaultModelId;
     public Match.RankBadge Badge { get; set; } = new(Match.RankedTier.Bronze);
     /// <summary>Kill-feed item, including the skin captured by the last accepted shot.</summary>
     public uint LastWeaponItemId { get; set; }

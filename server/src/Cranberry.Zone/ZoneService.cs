@@ -1415,6 +1415,7 @@ public sealed partial class ZoneService : ISoeService
                     // packet names the character by guid, so a peer's aim and hip-fire read the
                     // same on every screen instead of only on his own.
                     RelayPeerStance(connection, stanceState, reported);
+                    MannequinStance(connection, stanceState, reported.Stance);
                     return;
                 }
 
@@ -9050,6 +9051,7 @@ public sealed partial class ZoneService : ISoeService
                 else peerDeltas = null; // An unbound / removed hand still needs the complete baseline.
             }
             RelayPeerDress(connection, state, rearm, peerDeltas, peerHandItem, peerHand);
+            SyncMannequins(connection, state, rearm);
         }
 
         return deltas is null;

@@ -31,11 +31,12 @@ public static class PracticeTargetKit
 
     public static void WriteSpawn(PacketWriter w, PracticeTarget target) => PeerSpawnWriter.WriteAddLightweightPc(w,
         new PeerCharacterRecord { Guid = target.WorldGuid, TransientId = target.TransientId,
-            Identity = new SelfIdentity { Name = target.Name }, ModelId = PracticeTargetPack.DefaultModelId,
+            Identity = new SelfIdentity { Name = target.Name }, ModelId = target.ModelId,
             Position = target.Position, Rotation = target.Rotation });
 
     public static IReadOnlyList<CharacterEquipmentAttachment> Dress(PracticeTarget target)
     {
+        if (target.IsMannequin) return target.Outfit ?? [];   // exactly the player's look, no kit
         var visuals = CharacterVisuals.FromSelection(1, 1, 1, 664, 270);
         var result = visuals.StarterOutfit.Where(x => x.SlotId != 7).ToList();
         // d5 carries the body only. These non-inventory customization slots are valid
