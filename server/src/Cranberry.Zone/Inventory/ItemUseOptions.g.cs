@@ -184,7 +184,10 @@ public static class ItemUseOptionTable
     /// not list has no menu at all.
     /// </summary>
     public static IReadOnlyList<uint> OptionsForItem(uint itemDefinitionId) =>
-        ItemOptions.TryGetValue(itemDefinitionId, out uint[]? options) ? options : [];
+        ItemOptions.TryGetValue(itemDefinitionId, out uint[]? options) ? options
+        // a local mod skin offers the menu of the catalogue skin it was copied from
+        : CranberrySkinMods.TryGetBase(itemDefinitionId, out uint baseId)
+            && ItemOptions.TryGetValue(baseId, out options) ? options : [];
 
     /// <summary>
     /// True when the client could actually have offered <paramref name="optionId"/> for this item.
