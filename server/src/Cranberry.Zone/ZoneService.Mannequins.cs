@@ -75,6 +75,7 @@ public sealed partial class ZoneService
             var (view, turn) = MannequinViews[i];
             var target = state.Combat.Targets.SpawnOne(new Vector3(x, y, z), heading + turn, health);
             target.View = view;
+            target.Facing = WrapAngle(heading + turn);
             target.Name = view;
             target.ModelId = peer.ModelId != 0 ? peer.ModelId : _options.ModelIdFor(state.Gender);
             target.Outfit = peer.Dress;
@@ -82,6 +83,7 @@ public sealed partial class ZoneService
             SendTunnel(connection, w => PracticeTargetKit.WriteDress(w, target));
             SendTunnel(connection, w => w.WriteRaw(PracticeTargetKit.FullCharacter(target)));
             ArmMannequin(connection, peer, target);
+            FaceMannequin(connection, target);
             state.FullNpcSent.Add(target.WorldGuid);
             _log.Info($"{connection} model: {view} mannequin {target.WorldGuid} at {target.Position}");
         }
@@ -116,10 +118,22 @@ public sealed partial class ZoneService
         {
             target.Outfit = peer.Dress;
             SendTunnel(connection, w => PracticeTargetKit.WriteDress(w, target));
-            if (rearm) ArmMannequin(connection, peer, target);
+            if (rearm) { ArmMannequin(connection, peer, target); FaceMannequin(connection, target); }
         }
         return peer.Dress.Count;
     }
+
+    /// <summary>
+    /// The facing a PC body shows comes from its movement record, not from the spawn's rotation
+    /// (every mannequin stood the same way without this): one standing record with its own heading.
+    /// </summary>
+    private void FaceMannequin(SoeConnection connection, PracticeTarget target)
+    {
+        byte[] record = BotMovement.Record(target.Position, target.Facing, 0f, Environment.TickCount64);
+        SendTunnel(connection, w => w.WriteRaw(PeerSpawnWriter.PlayerUpdatePosition(target.TransientId, record)));
+    }
+
+    private static float WrapAngle(float angle) => MathF.IEEERemainder(angle, MathF.Tau);
 
     /// <summary>The player's own stance report (H, aiming), replayed under each mannequin's guid.</summary>
     private void MannequinStance(SoeConnection connection, GatewaySessionState state, uint stance)

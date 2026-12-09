@@ -6,17 +6,22 @@ namespace Cranberry.Zone.Combat;
 /// <summary>Uses the existing August ordinary movement record and peer pose envelope.</summary>
 public static class BotMovement
 {
-    public static byte[] Record(CombatBot bot, long nowMs)
+    public static byte[] Record(CombatBot bot, long nowMs) =>
+        Record(bot.Body.Position, bot.Heading, bot.Speed, nowMs);
+
+    /// <summary>One ordinary movement record: where a body stands, which way it faces (radians,
+    /// atan2(x, z) like the player's own heading) and how fast it moves.</summary>
+    public static byte[] Record(System.Numerics.Vector3 position, float heading, float speed, long nowMs)
     {
         using var w = new PacketWriter();
         w.WriteUInt16((ushort)(MovementFieldMask.Posture | MovementFieldMask.Position
             | MovementFieldMask.Orientation | MovementFieldMask.HorizontalSpeed));
         w.WriteUInt32(unchecked((uint)nowMs));
         w.WriteByte(0);
-        ClientVarInt.Write(w, bot.Speed > 0.01f ? 0x0401u : 0x0441u);
-        Signed(w, bot.Body.Position.X * 100); Signed(w, bot.Body.Position.Y * 100); Signed(w, bot.Body.Position.Z * 100);
-        w.WriteSingle(bot.Heading);
-        Signed(w, bot.Speed * 10);
+        ClientVarInt.Write(w, speed > 0.01f ? 0x0401u : 0x0441u);
+        Signed(w, position.X * 100); Signed(w, position.Y * 100); Signed(w, position.Z * 100);
+        w.WriteSingle(heading);
+        Signed(w, speed * 10);
         return w.Written.ToArray();
     }
 

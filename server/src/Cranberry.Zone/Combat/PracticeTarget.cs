@@ -62,6 +62,8 @@ public sealed class PracticeTarget
     /// A mannequin wears exactly <see cref="Outfit"/> and nothing of the practice kit.</summary>
     public string? View { get; set; }
     public bool IsMannequin => View is not null;
+    /// <summary>A mannequin's facing in radians (atan2(x, z), the player's convention).</summary>
+    public float Facing { get; set; }
     /// <summary>The body model: the male practice body, or the copied player's own.</summary>
     public uint ModelId { get; set; } = PracticeTargetPack.DefaultModelId;
     public Match.RankBadge Badge { get; set; } = new(Match.RankedTier.Bronze);
