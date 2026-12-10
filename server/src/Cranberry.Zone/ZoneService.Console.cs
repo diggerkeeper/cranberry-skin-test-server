@@ -1259,9 +1259,7 @@ public sealed partial class ZoneService
             float side = (Random.Shared.NextSingle() - 0.5f) * spread;
             float x = origin.X + sin * ahead + cos * side;
             float z = origin.Z + cos * ahead - sin * side;
-            float y = origin.Y;
-            try { if (BotGround(x, z) is float ground && float.IsFinite(ground)) y = ground; }
-            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
+            float y = SpawnHeight(origin, x, z);
             var at = new Vector3(x, y, z);
             if (placed.Any(p => Vector3.DistanceSquared(p, at) < 1.5f * 1.5f)) continue;
             placed.Add(at);

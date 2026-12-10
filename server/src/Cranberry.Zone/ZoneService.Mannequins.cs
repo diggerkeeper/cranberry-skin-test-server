@@ -68,9 +68,7 @@ public sealed partial class ZoneService
             float side = (i - (MannequinViews.Length - 1) / 2f) * MannequinSpacing;
             float x = origin.X + sin * distance + cos * side;
             float z = origin.Z + cos * distance - sin * side;
-            float y = origin.Y;
-            try { if (BotGround(x, z) is float ground && float.IsFinite(ground)) y = ground; }
-            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { }
+            float y = SpawnHeight(origin, x, z);
 
             var (view, turn) = MannequinViews[i];
             var target = state.Combat.Targets.SpawnOne(new Vector3(x, y, z), heading + turn, health);

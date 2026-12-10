@@ -30,6 +30,33 @@ public sealed partial class ZoneService
     private static float? BotGround(float x, float z) =>
         AirdropTerrainData.Value.TryGetHeight(x, z, out float height) ? height : null;
 
+    /// <summary>
+    /// Where to stand a spawned body at (x, z), seen from a player standing at <paramref name="origin"/>.
+    /// The terrain height alone sinks bodies wherever the walkable surface is a mesh above the terrain
+    /// (roads, pavements, floors, decks: /model logged mannequins 4 m below a player on a street). The
+    /// player's own height above the terrain is carried over, so the bodies stand on the same layer;
+    /// never below the terrain, and at the player's height where no terrain data covers the spot.
+    /// </summary>
+    private static float SpawnHeight(Vector3 origin, float x, float z)
+    {
+        try
+        {
+            if (BotGround(x, z) is not float there || !float.IsFinite(there)) return origin.Y;
+            if (BotGround(origin.X, origin.Z) is not float here || !float.IsFinite(here)) return Math.Max(there, origin.Y);
+            float above = origin.Y - here;
+            if (above < -0.5f || above > 8f) return origin.Y;   // under the terrain, or high up a building
+            return there + Math.Max(0f, above) + SpawnLift;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return origin.Y;
+        }
+    }
+
+    /// <summary>Half a hand above the surface: a body standing a few centimetres high reads as standing,
+    /// one a few centimetres low shows its feet cut off.</summary>
+    private const float SpawnLift = 0.05f;
+
     private ConsoleReply ConsoleBots(SoeConnection connection, GatewaySessionState state,
         string verb, int count, string difficulty, float distance)
     {

@@ -71,12 +71,22 @@ public static class FullCharacterPackets
 
     private static void WriteInitialPose(PacketWriter w, PeerCharacterRecord peer, ReadOnlySpan<byte> last)
     {
-        w.WriteUInt16((ushort)(MovementFieldMask.Position | MovementFieldMask.Rotation));
+        // Body heading (0x20) and the native lookInfo (0x200: yaw, pitch, 0, 0), both from the spawn
+        // rotation. Writing the quaternion itself as lookInfo turned every spawned head to world yaw 0.
+        float yaw = YawOf(peer.Rotation);
+        w.WriteUInt16((ushort)(MovementFieldMask.Position | MovementFieldMask.Orientation | MovementFieldMask.Rotation));
         w.WriteUInt32(last.Length >= 7 ? BinaryPrimitives.ReadUInt32LittleEndian(last[2..]) : 0);
         w.WriteByte(peer.Field178);
         Signed(w, peer.Position.X); Signed(w, peer.Position.Y); Signed(w, peer.Position.Z);
-        Signed(w, peer.Rotation.X); Signed(w, peer.Rotation.Y);
-        Signed(w, peer.Rotation.Z); Signed(w, peer.Rotation.W);
+        w.WriteSingle(yaw);
+        Signed(w, yaw); Signed(w, 0); Signed(w, 0); Signed(w, 0);
+    }
+
+    /// <summary>Yaw about +Y of a spawn quaternion, atan2(x, z) like the movement heading.</summary>
+    internal static float YawOf(System.Numerics.Vector4 q)
+    {
+        float yaw = MathF.Atan2(2 * (q.W * q.Y + q.X * q.Z), 1 - 2 * (q.X * q.X + q.Y * q.Y));
+        return float.IsFinite(yaw) ? yaw : 0f;
     }
 
     private static void Signed(PacketWriter w, float value)

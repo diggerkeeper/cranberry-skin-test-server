@@ -15,13 +15,16 @@ public static class BotMovement
     {
         using var w = new PacketWriter();
         w.WriteUInt16((ushort)(MovementFieldMask.Posture | MovementFieldMask.Position
-            | MovementFieldMask.Orientation | MovementFieldMask.HorizontalSpeed));
+            | MovementFieldMask.Orientation | MovementFieldMask.HorizontalSpeed | MovementFieldMask.Rotation));
         w.WriteUInt32(unchecked((uint)nowMs));
         w.WriteByte(0);
         ClientVarInt.Write(w, speed > 0.01f ? 0x0401u : 0x0441u);
         Signed(w, position.X * 100); Signed(w, position.Y * 100); Signed(w, position.Z * 100);
         w.WriteSingle(heading);
         Signed(w, speed * 10);
+        // 0x200 is the native lookInfo (yaw, pitch, 0, 0), read after the speeds. Without it the head
+        // keeps looking the way the spawn's initial pose said while the body turns to the heading.
+        Signed(w, heading * 100); Signed(w, 0); Signed(w, 0); Signed(w, 0);
         return w.Written.ToArray();
     }
 

@@ -59,5 +59,19 @@ public sealed class CombatBotTests
         Assert.Equal(bot.Heading, record.Orientation);
         Assert.InRange(Math.Abs(bot.Speed - record.HorizontalSpeed!.Value), 0, 0.051f);
         Assert.Equal(0x0401u, record.Posture);
+        // the head looks where the body faces: lookInfo (yaw, pitch, 0, 0)
+        Assert.NotNull(record.Rotation);
+        Assert.InRange(Math.Abs(record.Rotation!.Value.X - bot.Heading), 0, 0.01f);
+        Assert.Equal(0f, record.Rotation!.Value.Y);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(1.2f)]
+    [InlineData(-2.5f)]
+    public void SpawnQuaternionYawMatchesTheMovementHeading(float heading)
+    {
+        var q = new Vector4(0, MathF.Sin(heading / 2), 0, MathF.Cos(heading / 2));
+        Assert.InRange(Math.Abs(Cranberry.Zone.World.FullCharacterPackets.YawOf(q) - heading), 0, 1e-4f);
     }
 }
