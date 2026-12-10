@@ -102,7 +102,7 @@ public partial class ConsoleIntegrationTests
     [InlineData("short", "27 bytes")]
     [InlineData("long", "27 bytes")]
     [InlineData("player", "Tester or above")]
-    [InlineData("lobby", "needs InMatch")]
+    [InlineData("menu", "needs Lobby, Dropping or InMatch")]
     public void NativeItemAddRejectsUnsupportedMalformedOrUnauthorizedRequestsBeforeMutation(string variant, string refusal)
     {
         var (service, connection, recorder) = DevelopmentMatch();
@@ -120,7 +120,7 @@ public partial class ConsoleIntegrationTests
             case "short": packet = packet[..^1]; break;
             case "long": packet = [.. packet, 0]; break;
             case "player": Session(connection).TierOverride = ConsoleTier.Player; break;
-            case "lobby": EnterStep(connection, "Lobby"); break;
+            case "menu": EnterStep(connection, "Menu"); break;
         }
         int before = SentCount(recorder);
 
@@ -222,7 +222,7 @@ public partial class ConsoleIntegrationTests
     [InlineData(false, "short")]
     [InlineData(true, "long")]
     [InlineData(false, "player")]
-    [InlineData(true, "lobby")]
+    [InlineData(true, "menu")]
     public void NativeItemRemovalRefusesInvalidTargetsAndProtectedOrUnauthorizedMutations(bool delete, string variant)
     {
         var (service, connection, recorder) = DevelopmentMatch();
@@ -237,7 +237,7 @@ public partial class ConsoleIntegrationTests
         if (variant == "short") packet = packet[..^1];
         if (variant == "long") packet = [.. packet, 0];
         if (variant == "player") Session(connection).TierOverride = ConsoleTier.Player;
-        if (variant == "lobby") EnterStep(connection, "Lobby");
+        if (variant == "menu") EnterStep(connection, "Menu");
         var original = inventory.Items.Values.Select(i => (i.Guid, i.DefinitionId, i.Count)).ToArray();
         int before = SentCount(recorder);
 

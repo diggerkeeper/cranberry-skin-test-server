@@ -44,4 +44,8 @@ public enum MatchGate : byte
 
     /// <summary>Menu or Lobby - the two steps where a match can still be armed.</summary>
     LobbyOrMenu = 3,
+
+    /// <summary>Only inside a running match (ending it, its gas): <c>InMatch</c> strictly.
+    /// <see cref="InMatch"/> also runs in the pregame waiting area and the drop.</summary>
+    MatchOnly = 4,
 }

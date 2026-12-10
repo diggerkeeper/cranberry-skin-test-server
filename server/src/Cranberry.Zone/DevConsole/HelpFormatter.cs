@@ -176,7 +176,7 @@ public static class HelpFormatter
 
     public static IReadOnlyList<string> QuickStart { get; } =
     [
-        "* Useful console commands (most changes need you to be in a match)",
+        "* Useful console commands (they also work in the pregame waiting area)",
         "  /startmatch - begin a match; use again in pregame to drop now",
         "  /gas pause | /gas resume | /gas status - shared gas controls",
         "  /bots 10 - add ten moving, armed bots everyone in this match can fight",
@@ -225,7 +225,8 @@ public static class HelpFormatter
     private static string GateWord(MatchGate gate) => gate switch
     {
         MatchGate.MenuOnly => "Menu",
-        MatchGate.InMatch => "InMatch",
+        MatchGate.InMatch => "Lobby or InMatch",
+        MatchGate.MatchOnly => "InMatch",
         MatchGate.LobbyOrMenu => "Menu or Lobby",
         _ => "any step",
     };

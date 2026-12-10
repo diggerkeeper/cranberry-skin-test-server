@@ -72,7 +72,7 @@ public sealed partial class ZoneService
             int removed = world?.Bots.Count ?? 0;
             if (world is not null) RemoveBotWorld(world);
             foreach (var (link, viewer) in _throwableSessions.Values)
-                if (link.State == ConnectionState.Open && BotKey(viewer) == key && viewer.Match == MatchStep.InMatch)
+                if (link.State == ConnectionState.Open && BotKey(viewer) == key && viewer.Match is MatchStep.InMatch or MatchStep.Lobby)
                     PublishAliveCount(link, viewer, AliveCount(viewer));
             return ConsoleReply.Did($"removed {removed} combat bot(s) for everyone in this match");
         }
@@ -167,14 +167,14 @@ public sealed partial class ZoneService
     private void SyncBotViewers(BotWorld world)
     {
         foreach (var (viewer, link) in world.Viewers.ToArray())
-            if (link.State != ConnectionState.Open || BotKey(viewer) != world.Key || viewer.Match != MatchStep.InMatch)
+            if (link.State != ConnectionState.Open || BotKey(viewer) != world.Key || viewer.Match is not (MatchStep.InMatch or MatchStep.Lobby))
             {
                 foreach (var bot in world.Bots) RemoveBotFromViewer(viewer, link, bot.Body);
                 world.Viewers.Remove(viewer);
             }
         foreach (var (link, viewer) in _throwableSessions.Values)
         {
-            if (link.State != ConnectionState.Open || viewer.Match != MatchStep.InMatch || BotKey(viewer) != world.Key) continue;
+            if (link.State != ConnectionState.Open || viewer.Match is not (MatchStep.InMatch or MatchStep.Lobby) || BotKey(viewer) != world.Key) continue;
             world.Viewers[viewer] = link;
             viewer.Score.PracticeSession = true;
             foreach (var bot in world.Bots)

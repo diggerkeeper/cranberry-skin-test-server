@@ -550,7 +550,7 @@ public sealed class MenuTree
             new MenuNode
             {
                 Id = "match.end", Label = "End match", Kind = MenuKind.Action,
-                Tier = ConsoleTier.Owner, Gate = MatchGate.InMatch, CommandName = "match",
+                Tier = ConsoleTier.Owner, Gate = MatchGate.MatchOnly, CommandName = "match",
                 BoundArgs = "end",
             },
             new MenuNode
@@ -561,32 +561,32 @@ public sealed class MenuTree
             new MenuNode
             {
                 Id = "match.gas", Label = "Gas", Kind = MenuKind.Submenu,
-                Tier = ConsoleTier.Owner, Gate = MatchGate.InMatch,
+                Tier = ConsoleTier.Owner, Gate = MatchGate.MatchOnly,
                 Summary = "start, stop, status",
                 Children =
                 [
                     new MenuNode
                     {
                         Id = "match.gas.start", Label = "Start gas", Kind = MenuKind.Action,
-                        Tier = ConsoleTier.Owner, Gate = MatchGate.InMatch, CommandName = "gas",
+                        Tier = ConsoleTier.Owner, Gate = MatchGate.MatchOnly, CommandName = "gas",
                         BoundArgs = "start",
                     },
                     new MenuNode
                     {
                         Id = "match.gas.stop", Label = "Stop gas", Kind = MenuKind.Action,
-                        Tier = ConsoleTier.Owner, Gate = MatchGate.InMatch, CommandName = "gas",
+                        Tier = ConsoleTier.Owner, Gate = MatchGate.MatchOnly, CommandName = "gas",
                         BoundArgs = "stop",
                     },
                     new MenuNode
                     {
                         Id = "match.gas.status", Label = "Status", Kind = MenuKind.Action,
-                        Tier = ConsoleTier.Owner, Gate = MatchGate.InMatch, CommandName = "gas",
+                        Tier = ConsoleTier.Owner, Gate = MatchGate.MatchOnly, CommandName = "gas",
                         BoundArgs = "status",
                     },
                     new MenuNode
                     {
                         Id = "match.gas.next", Label = "Next ring now", Kind = MenuKind.Action,
-                        Tier = ConsoleTier.Owner, Gate = MatchGate.InMatch, CommandName = "gas",
+                        Tier = ConsoleTier.Owner, Gate = MatchGate.MatchOnly, CommandName = "gas",
                         BoundArgs = "next",
                         NotYet = "GasController.Skew is not exposed to the console yet",
                     },

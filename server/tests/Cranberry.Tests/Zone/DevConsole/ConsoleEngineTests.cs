@@ -68,11 +68,11 @@ public sealed class ConsoleEngineTests
     public void APhaseGateNamesTheStepItNeeds()
     {
         ConsoleFixture fixture = ConsoleFixture.Create();
-        fixture.Step = "Lobby";
+        fixture.Step = "Menu";
 
         fixture.Send("heal");
 
-        Assert.Equal(["! not now: Lobby (needs InMatch)"], fixture.Lines);
+        Assert.Equal(["! not now: Menu (needs Lobby, Dropping or InMatch)"], fixture.Lines);
     }
 
     [Fact]

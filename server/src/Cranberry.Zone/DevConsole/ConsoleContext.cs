@@ -15,7 +15,8 @@ public static class MatchGates
     {
         MatchGate.Any => true,
         MatchGate.MenuOnly => Is(step, "Menu"),
-        MatchGate.InMatch => Is(step, "InMatch"),
+        MatchGate.InMatch => InWorld(step),
+        MatchGate.MatchOnly => InMatchOnly(step),
         MatchGate.LobbyOrMenu => Is(step, "Menu") || Is(step, "Lobby"),
         _ => true,
     };
@@ -24,19 +25,31 @@ public static class MatchGates
     public static string Marker(MatchGate gate) => gate switch
     {
         MatchGate.MenuOnly => "(Menu)",
-        MatchGate.InMatch => "(InMatch)",
+        MatchGate.InMatch => "(in world)",
+        MatchGate.MatchOnly => "(InMatch)",
         MatchGate.LobbyOrMenu => "(Menu/Lobby)",
         _ => string.Empty,
     };
 
-    /// <summary>The refusal line: <c>not now: Lobby (needs InMatch)</c> (design §2.3).</summary>
+    /// <summary>
+    /// The player has a character in a world: the pregame waiting area (Lobby), the drop and the match.
+    /// In-world commands run in all three, so skins, mannequins, items and bots can be tried while
+    /// waiting instead of only after a match starts.
+    /// </summary>
+    public static bool InWorld(string? step) => Is(step, "InMatch") || Is(step, "Lobby") || Is(step, "Dropping");
+
+    /// <summary>Strictly inside a running match (ending one, for instance).</summary>
+    public static bool InMatchOnly(string? step) => Is(step, "InMatch");
+
+    /// <summary>The refusal line: <c>not now: Menu (needs InMatch)</c> (design §2.3).</summary>
     public static string Refusal(MatchGate gate, string? step) =>
         $"not now: {(string.IsNullOrEmpty(step) ? "?" : step)} (needs {Needs(gate)})";
 
     private static string Needs(MatchGate gate) => gate switch
     {
         MatchGate.MenuOnly => "Menu",
-        MatchGate.InMatch => "InMatch",
+        MatchGate.InMatch => "Lobby, Dropping or InMatch",
+        MatchGate.MatchOnly => "InMatch",
         MatchGate.LobbyOrMenu => "Menu or Lobby",
         _ => "any step",
     };

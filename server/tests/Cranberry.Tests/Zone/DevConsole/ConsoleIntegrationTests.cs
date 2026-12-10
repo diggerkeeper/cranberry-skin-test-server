@@ -509,7 +509,7 @@ public partial class ConsoleIntegrationTests
         SendExecuteCommand(service, connection, "enter");
 
         string only = Assert.Single([.. Sent(recorder, before).Where(IsConsolePrint).Select(PrintText)]);
-        Assert.StartsWith("! not now: Menu (needs InMatch)", only, StringComparison.Ordinal);
+        Assert.StartsWith("! not now: Menu (needs Lobby, Dropping or InMatch)", only, StringComparison.Ordinal);
     }
 
     [Fact]

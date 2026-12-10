@@ -54,7 +54,7 @@ public static class MatchCommands
             Aliases = ["pausegas", "resumegas"],
             Group = "match",
             Tier = ConsoleTier.Owner,
-            Gate = MatchGate.InMatch,
+            Gate = MatchGate.MatchOnly,
             Usage = "/gas [pause|resume|status|next|start|stop]",
             Summary = "pause or resume the match's gas without losing the circle",
             Args = [new ArgSpec("verb", ArgKind.Enum, "status", "which action", [.. GasVerbs])],
@@ -124,9 +124,9 @@ public static class MatchCommands
             return ConsoleReply.Refused($"Owner only (you are {call.Tier})");
         }
 
-        if (ended && !MatchGates.Allows(MatchGate.InMatch, call.Step))
+        if (ended && !MatchGates.InMatchOnly(call.Step))
         {
-            return ConsoleReply.Refused(MatchGates.Refusal(MatchGate.InMatch, call.Step));
+            return ConsoleReply.Refused($"not now: {call.Step ?? "?"} (needs InMatch)");
         }
 
         return call.Ctx.AbandonMatch is { } abandon
