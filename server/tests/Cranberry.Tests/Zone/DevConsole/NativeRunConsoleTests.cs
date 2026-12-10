@@ -111,7 +111,7 @@ public partial class ConsoleIntegrationTests
     [InlineData("short")]
     [InlineData("long")]
     [InlineData("player")]
-    [InlineData("lobby")]
+    [InlineData("menu")]
     public void NativeRunRefusesInvalidOrUnauthorizedRequestsWithoutChangingMovement(string variant)
     {
         var (service, connection, recorder) = DevelopmentMatch();
@@ -125,7 +125,7 @@ public partial class ConsoleIntegrationTests
             case "short": packet = packet[..^1]; break;
             case "long": packet = [.. packet, 0]; break;
             case "player": Session(connection).TierOverride = ConsoleTier.Player; break;
-            case "lobby": EnterStep(connection, "Lobby"); break;
+            case "menu": EnterStep(connection, "Menu"); break;
         }
         var tracker = Member<PlayerMovementTracker>(connection, "MovementStats");
         float normal = tracker.Profile.MaxMovementSpeed;

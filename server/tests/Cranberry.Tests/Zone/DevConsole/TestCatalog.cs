@@ -155,7 +155,7 @@ internal static class TestCatalog
         });
         registry.Register(new ConsoleCommand
         {
-            Name = "gas", Group = "match", Tier = ConsoleTier.Owner, Gate = MatchGate.InMatch,
+            Name = "gas", Group = "match", Tier = ConsoleTier.Owner, Gate = MatchGate.MatchOnly,
             Usage = "/gas start|stop|status", Summary = "the gas timetable", Run = Echo("gas"),
         });
 
