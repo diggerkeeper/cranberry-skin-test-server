@@ -8711,6 +8711,33 @@ public sealed partial class ZoneService : ISoeService
     }
 
     /// <summary>
+    /// A reward skin item handed out as an item (a /give of the AR-15 "American Flag", 2593) has no
+    /// datasheet mesh of its own: its look is server appearance rows on the base gun's model. Without
+    /// a mesh the draw fell back to the dress and the hand was never bound, so the gun showed bare and
+    /// the wardrobe skin (an imported texture alias and effect) never reached it. Take the mesh from
+    /// what the item displays as, then from the reward's own wardrobe model.
+    /// </summary>
+    private static bool TryResolveSkinMesh(InventoryItemInstance instance, uint gender,
+        out string modelName, out uint shaderGroup)
+    {
+        shaderGroup = 0;
+        uint display = instance.DisplayDefinitionId;
+        if (display != instance.DefinitionId)
+        {
+            string? sheet = InventoryItemFacts.TryGet(display, out var fact) ? fact.ModelName : null;
+            if (AugustWornVisuals.TryResolveMesh(display, gender, sheet, out modelName, out shaderGroup))
+                return true;
+            if (AugustWornSkins.ModelForReward(display, gender) is { Length: > 0 } displayModel)
+            {
+                modelName = displayModel;
+                return true;
+            }
+        }
+        modelName = AugustWornSkins.ModelForReward(instance.DefinitionId, gender) ?? string.Empty;
+        return modelName.Length != 0;
+    }
+
+    /// <summary>
     /// Send Z1's eight-packet draw (docs/95) for <paramref name="instance"/>. Returns false when the
     /// sequence cannot be built — no third-person mesh, or <c>ActiveHandRowGuard</c> refusing the
     /// binding — in which case the caller falls back to the one-packet dress and NOTHING has been
@@ -8731,7 +8758,8 @@ public sealed partial class ZoneService : ISoeService
                 state.Gender,
                 instance.Fact.ModelName,
                 out string modelName,
-                out uint wieldMeshShaderGroup))
+                out uint wieldMeshShaderGroup)
+            && !TryResolveSkinMesh(instance, state.Gender, out modelName, out wieldMeshShaderGroup))
         {
             _log.Info($"{connection} wield: NO sequence for item {instance.DefinitionId} — no "
                 + "third-person mesh resolves, so there is nothing to put in the hand; falling back "
