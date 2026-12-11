@@ -41,12 +41,12 @@ These are local development and inspection tools, not commands for use on public
 | --- | --- |
 | `/skins [filter] [page]` | Browse the skin catalogue. |
 | `/wear <item>` | Equip an item or apply a supported weapon skin. |
-| `/wear off <item|category>` | Remove selected equipment. |
+| `/wear off <item\|category>` | Remove selected equipment. |
 | `/model [distance]` | Display four mannequins wearing the player's current outfit. |
 | `/model refresh` / `/model clear` | Refresh or remove the showcase. |
 | `/dummies [count] [spread] [rank] [me]` | Create local practice targets; the optional `me` copies the current outfit. |
-| `/dummies dress me|kit` / `/dummies clear` | Change the dummy outfit or remove the targets. |
-| `/sky clear|cloudy|rain|fog|vivid|none|<preset>|list|reset` | Change or inspect the sky preset. |
+| `/dummies dress me\|kit` / `/dummies clear` | Change the dummy outfit or remove the targets. |
+| `/sky clear\|cloudy\|rain\|fog\|vivid\|none\|<preset>\|list\|reset` | Change or inspect the sky preset. |
 | `/startmatch` | Start a local match as administrator. |
 
 See [MODIFICATIONS.md](MODIFICATIONS.md) for the implementation details. Not every command is available in every state.

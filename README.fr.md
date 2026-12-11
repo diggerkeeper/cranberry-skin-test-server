@@ -41,12 +41,12 @@ Ces commandes sont des outils de développement et d'inspection locaux, et non d
 | --- | --- |
 | `/skins [filter] [page]` | Parcourir le catalogue des skins. |
 | `/wear <item>` | Équiper un objet ou appliquer un skin d'arme compatible. |
-| `/wear off <item|category>` | Retirer un équipement. |
+| `/wear off <item\|category>` | Retirer un équipement. |
 | `/model [distance]` | Afficher quatre mannequins avec la tenue actuelle du joueur. |
 | `/model refresh` / `/model clear` | Actualiser ou retirer les mannequins. |
 | `/dummies [count] [spread] [rank] [me]` | Créer des cibles locales ; l'option `me` reproduit la tenue actuelle. |
-| `/dummies dress me|kit` / `/dummies clear` | Modifier l'équipement des mannequins ou les retirer. |
-| `/sky clear|cloudy|rain|fog|vivid|none|<preset>|list|reset` | Modifier ou consulter les préréglages du ciel. |
+| `/dummies dress me\|kit` / `/dummies clear` | Modifier l'équipement des mannequins ou les retirer. |
+| `/sky clear\|cloudy\|rain\|fog\|vivid\|none\|<preset>\|list\|reset` | Modifier ou consulter les préréglages du ciel. |
 | `/startmatch` | Démarrer une partie locale en tant qu'administrateur. |
 
 Voir [MODIFICATIONS.md](MODIFICATIONS.md) pour les détails d'implémentation. Toutes les commandes ne sont pas accessibles dans tous les états du jeu.

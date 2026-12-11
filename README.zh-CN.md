@@ -41,12 +41,12 @@ Blender 中显示正确的皮肤，并不一定能在原版游戏引擎中正确
 | --- | --- |
 | `/skins [filter] [page]` | 浏览皮肤目录。 |
 | `/wear <item>` | 穿戴指定物品或应用受支持的武器皮肤。 |
-| `/wear off <item|category>` | 移除指定装备。 |
+| `/wear off <item\|category>` | 移除指定装备。 |
 | `/model [distance]` | 显示四个穿着玩家当前装备的展示人偶。 |
 | `/model refresh` / `/model clear` | 刷新或清除展示人偶。 |
 | `/dummies [count] [spread] [rank] [me]` | 创建本地测试目标；可选 `me` 复制玩家当前穿搭。 |
-| `/dummies dress me|kit` / `/dummies clear` | 更换测试人偶装备或清除人偶。 |
-| `/sky clear|cloudy|rain|fog|vivid|none|<preset>|list|reset` | 切换或查看天空预设。 |
+| `/dummies dress me\|kit` / `/dummies clear` | 更换测试人偶装备或清除人偶。 |
+| `/sky clear\|cloudy\|rain\|fog\|vivid\|none\|<preset>\|list\|reset` | 切换或查看天空预设。 |
 | `/startmatch` | 管理员启动本地对局。 |
 
 实现细节见 [MODIFICATIONS.md](MODIFICATIONS.md)。并非所有指令都能在任意状态执行。
