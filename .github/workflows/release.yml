@@ -1,0 +1,57 @@
+name: Release
+# Builds Cranberry Local with the skin-test server and attaches it to a GitHub prerelease, where
+# H1Z1 Asset Studio ("Download / update server") finds it. Push a tag such as v0.2.0-preview.2-skin.1,
+# or run this workflow by hand with that tag. Release files are not Actions artifacts, so the artifact
+# storage quota does not apply.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, e.g. v0.2.0-preview.2-skin.1 (created on the current commit)'
+        required: true
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test server
+        shell: pwsh
+        run: dotnet test ./server/Cranberry.slnx -c Release
+      - name: Build Cranberry Local
+        id: build
+        shell: pwsh
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          $tag = $env:TAG.Trim()
+          if ($tag -notmatch '^v[0-9A-Za-z.-]+$') { throw "Use a tag such as v0.2.0-preview.2-skin.1, not '$tag'." }
+          $name = $tag.Substring(1)
+          $version = if ($name -match '^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$') { $name } else { (Get-Content VERSION -Raw).Trim() }
+          $output = Join-Path $PWD "artifacts/Cranberry-Local-$name"
+          ./Build-Local.ps1 -Output $output -Version $version -Zip
+          $zip = "$output.zip"
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
+          Set-Content -LiteralPath "$zip.sha256" -Value "$hash  $(Split-Path $zip -Leaf)" -Encoding ascii
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "zip=$zip" >> $env:GITHUB_OUTPUT
+      - name: Publish prerelease
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.build.outputs.tag }}
+          ZIP: ${{ steps.build.outputs.zip }}
+        run: |
+          gh release create $env:TAG $env:ZIP "$($env:ZIP).sha256" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA `
+            --prerelease --title "Cranberry Local skin test $($env:TAG)" `
+            --notes "Cranberry Local with the skin-test server changes. Extract it, or use H1Z1 Asset Studio: Cranberry page, Download from GitHub, Download / update server."
+          if ($LASTEXITCODE -ne 0) { throw 'Creating the release failed.' }
