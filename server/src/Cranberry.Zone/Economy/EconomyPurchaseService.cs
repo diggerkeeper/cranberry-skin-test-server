@@ -56,6 +56,9 @@ public sealed class EconomyPurchaseService
         foreach (var offer in SkullStoreCatalog.Offers(_catalog))
             if (!offers.TryAdd(offer.Bundle.BundleId, offer))
                 throw new InvalidDataException("Ambiguous Skull Store bundle mapping.");
+        foreach (var offer in CranberrySkinMods.StoreOffers(_catalog))
+            if (!offers.TryAdd(offer.Bundle.BundleId, offer))
+                throw new InvalidDataException("Ambiguous skin mod store bundle mapping.");
         Offers = offers.ToFrozenDictionary();
     }
 
@@ -99,6 +102,12 @@ public sealed class EconomyPurchaseService
                     var skin = _catalog.Skins[line.ContentItemId];
                     granted.Add(draft.Grant(skin.AccountItemId, skin.RewardItemId, line.Quantity,
                         $"skull-store:{line.BundleId}:{TableVersion}", skin.CanScrap));
+                }
+                else if (line.LockedCrateItemId == 0 && _catalog.TryGetSkin(line.ContentItemId, out var direct))
+                {
+                    // a cosmetic sold directly (skin mods for Crowns): no crate is consumed
+                    granted.Add(draft.Grant(direct.AccountItemId, direct.RewardItemId, line.Quantity,
+                        $"mod-store:{line.BundleId}:{TableVersion}", direct.CanScrap));
                 }
                 else
                 {
@@ -184,8 +193,10 @@ public sealed class EconomyPurchaseService
             };
             if (!string.Equals(request.CurrencyCode, currency, StringComparison.Ordinal))
                 return Reject("The selected currency does not pay for this bundle.");
-            if (offer.Bundle.CurrencyId == SkullStoreCatalog.CurrencyId
-                && items.Any(item => item.AccountItemId == offer.Bundle.ContentItemId && item.Count > 0))
+            if ((offer.Bundle.CurrencyId == SkullStoreCatalog.CurrencyId
+                    || offer.LockedCrate is null && line.BundleId != ScrapyardBundleId)
+                && (items.Any(item => item.AccountItemId == offer.Bundle.ContentItemId && item.Count > 0)
+                    || CranberrySkinMods.OwnedByEveryone(offer.Bundle.ContentItemId)))
                 return Reject("The account already owns this cosmetic.");
             if (offer.LockedCrate is { } crate)
             {

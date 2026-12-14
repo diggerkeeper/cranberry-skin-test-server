@@ -37,7 +37,7 @@ public sealed record EconomyCrate(uint ItemId, string Name, uint RewardSetId,
 /// </summary>
 public sealed class EconomyCatalog
 {
-    public static EconomyCatalog Default { get; } = EconomyCatalogData.Create();
+    public static EconomyCatalog Default { get; } = CranberrySkinMods.ExtendCatalog(EconomyCatalogData.Create());
 
     public IReadOnlyDictionary<uint, EconomySkin> Skins { get; }
     public IReadOnlyDictionary<uint, EconomyCrate> Crates { get; }

@@ -16,7 +16,12 @@ namespace Cranberry.Zone;
 /// </summary>
 public static class CranberrySkinMods
 {
-    public sealed record ModSkin(uint Base, uint Reward, uint Account, string? Alias, string? Male = null, string? Female = null, uint Effect = 0, string? Name = null);
+    /// <summary>How players get a mod skin: "free" (every account owns it; also listed in the store),
+    /// "crowns" or "skulls" (sold in the store for Price; owned once bought).</summary>
+    public sealed record ModAcquire(string? Mode, uint Price);
+
+    public sealed record ModSkin(uint Base, uint Reward, uint Account, string? Alias, string? Male = null, string? Female = null,
+        uint Effect = 0, string? Name = null, ModAcquire? Acquire = null, uint NameId = 0, uint ImageSet = 0);
     public sealed record ModModel(uint Id, string File);
 
     private static readonly ModSkin[] Mods = Load<ModSkin>(FilePath);
@@ -34,6 +39,54 @@ public static class CranberrySkinMods
         ModelNames.TryGetValue(fileName, out canonical!);
 
     public static readonly HashSet<uint> AccountItemIds = [.. Mods.Select(m => m.Account)];
+
+    /// <summary>Store bundle ids of mod skins: StoreBundleBase + account item id.</summary>
+    public const uint StoreBundleBase = 70_000;
+
+    private static string Mode(ModSkin mod) =>
+        string.IsNullOrWhiteSpace(mod.Acquire?.Mode) ? "free" : mod.Acquire!.Mode!.Trim().ToLowerInvariant();
+
+    private static readonly ModSkin[] Unique = [.. Mods.GroupBy(m => m.Account).Select(g => g.First())];
+
+    private static readonly HashSet<uint> FreeAccounts = [.. Unique.Where(m => Mode(m) == "free").Select(m => m.Account)];
+
+    /// <summary>True for a mod skin every account owns without buying it.</summary>
+    public static bool OwnedByEveryone(uint accountItemId) => FreeAccounts.Contains(accountItemId);
+
+    /// <summary>Every mod skin as an economy cosmetic, so it can be sold, granted and recognised as owned.</summary>
+    public static IEnumerable<Economy.EconomySkin> CatalogSkins() => Unique.Select(m =>
+        new Economy.EconomySkin(m.Account, m.Reward, string.IsNullOrWhiteSpace(m.Name) ? $"Studio skin {m.Reward}" : m.Name!,
+            5u, 0, false, m.NameId, m.ImageSet));
+
+    /// <summary>The economy catalogue with the mod skins added (the release catalogue stays as it is).</summary>
+    public static Economy.EconomyCatalog ExtendCatalog(Economy.EconomyCatalog source)
+    {
+        var extra = CatalogSkins().Where(s => !source.Skins.ContainsKey(s.AccountItemId)).ToArray();
+        if (extra.Length == 0) return source;
+        return new Economy.EconomyCatalog(source.Skins.Values.Concat(extra), source.Crates.Values,
+            source.ScrapyardRewards, source.ScrapyardCost, source.ScrapyardProvenance);
+    }
+
+    /// <summary>Store listings: sold skins for Crowns (currency 4) or Skulls (5); free skins are listed
+    /// too (as owned). A listing needs the client name text and icon the builder wrote (NameId, ImageSet).</summary>
+    public static IEnumerable<Economy.EconomyPurchaseOffer> StoreOffers(Economy.EconomyCatalog catalog)
+    {
+        foreach (ModSkin mod in Unique)
+        {
+            if (mod.NameId == 0 || mod.ImageSet == 0 || !catalog.TryGetSkin(mod.Account, out var skin)) continue;
+            uint price = Math.Max(1u, mod.Acquire?.Price ?? 0);
+            (uint currency, uint amount) = Mode(mod) switch
+            {
+                "crowns" => (4u, price),
+                "skulls" => (Economy.SkullStoreCatalog.CurrencyId, price),
+                "free" => (Economy.SkullStoreCatalog.CurrencyId, 1u),   // shown as owned; never charged
+                _ => (0u, 0u),
+            };
+            if (currency == 0) continue;
+            yield return new(new(StoreBundleBase + mod.Account, skin.Name, currency, amount, mod.Account, 1,
+                Economy.SkullStoreCatalog.CategoryId, mod.NameId, mod.ImageSet, 0));
+        }
+    }
 
     private static readonly Dictionary<uint, string?> NameByReward =
         Mods.GroupBy(m => m.Reward).ToDictionary(g => g.Key, g => g.First().Name);
@@ -110,7 +163,8 @@ public static class CranberrySkinMods
     }
 
 
-    /// <summary>The menu's account-item list with every mod skin added as one owned copy.
+    /// <summary>The menu's account-item list with every free mod skin added as one owned copy (sold ones
+    /// are owned once bought, through the economy store).
     /// Without this the client never receives the account items and shows no wardrobe tiles.</summary>
     public static IReadOnlyList<Economy.OwnedAccountItem> WithModItems(IReadOnlyList<Economy.OwnedAccountItem> items)
     {
@@ -118,7 +172,7 @@ public static class CranberrySkinMods
         var have = items.Select(item => item.AccountItemId).ToHashSet();
         var list = new List<Economy.OwnedAccountItem>(items);
         foreach (ModSkin mod in Mods)
-            if (have.Add(mod.Account))
+            if (OwnedByEveryone(mod.Account) && have.Add(mod.Account))
                 list.Add(new Economy.OwnedAccountItem(SetSkinItemManager.CatalogInstanceBase + mod.Account,
                     mod.Account, mod.Reward, 1, "skin-mod", Scrappable: false));
         return list;
@@ -129,7 +183,8 @@ public static class CranberrySkinMods
     {
         if (Mods.Length == 0) return owned;
         var map = new Dictionary<uint, ulong>(owned);
-        foreach (ModSkin mod in Mods) map.TryAdd(mod.Account, SetSkinItemManager.CatalogInstanceBase + mod.Account);
+        foreach (ModSkin mod in Mods)
+            if (OwnedByEveryone(mod.Account)) map.TryAdd(mod.Account, SetSkinItemManager.CatalogInstanceBase + mod.Account);
         return map;
     }
 

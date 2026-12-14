@@ -7,6 +7,15 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 - `AugustSkinCatalog.g.cs`, `AugustAssetIndex.g.cs`, `AugustModelCatalog.g.cs`, `AugustDynamicAppearanceTable.cs`, `AugustMaterialEffects.cs`, `Economy/AccountEconomyModels.cs`, `AccountItemPackets.cs`, `ZoneService.cs`: mod items appear in the wardrobe, are owned, have names/effects, and their appearance rows are merged after the table checksum check.
 - `Appearance/AugustWornSkins.cs`, `Appearance/AugustWornVisuals.cs`, `ZoneService.cs`: a mod skin keeps its own texture alias when worn or held in a match (stock skins still send "Default").
 
+## Mod skins in the store
+- `skins.json` entries may carry `Acquire` (`{"Mode": "free" | "crowns" | "skulls", "Price": n}`), `NameId` and
+  `ImageSet` (the client name text and icon the builder wrote). Free skins stay owned by every account and are
+  listed in the store as owned; crowns/skulls skins are sold there (bundle 70000 + account item id, store
+  category 13) and owned once bought (`CranberrySkinMods.StoreOffers`, `ExtendCatalog`).
+- `Economy/EconomyCatalog.cs`: the default catalogue includes the mod skins; `EconomyPurchaseService.cs`: their
+  offers are added, a cosmetic sold for Crowns is granted directly (no crate consumed), and buying a cosmetic
+  the account already owns (or every account owns) is refused.
+
 ## Console commands
 - `/wear <item>` / `/wear off <item|category>` and `/skins [filter] [page]` (`SkinCommands.cs`, `ZoneService.ConsoleSkins.cs`).
 - `/dummies [count] [spread] [rank] [me]` / `/dummies dress me|kit` / `/dummies clear`: scatter full-kit practice dummies in front of the player; `me` dresses them in the caller's current outfit (wardrobe, imported skins, weapon skin) (`DummyCommands.cs`, `Combat/PracticeTarget.cs`, `Combat/PracticeTargetKit.cs`).
