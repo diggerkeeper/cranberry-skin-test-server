@@ -100,6 +100,20 @@ public sealed class GameInstaller(HttpClient http) : IDisposable
         }
     }
 
+    /// <summary>The BuildId of the last complete Install / repair of this folder, or null.</summary>
+    public static string? VerifiedBuild(string directory)
+    {
+        try
+        {
+            string receipt = SafePath(directory, ".cranberry-install.json");
+            if (!File.Exists(receipt) || !File.Exists(SafePath(directory, "H1Z1.exe"))) return null;
+            using var json = JsonDocument.Parse(File.ReadAllText(receipt));
+            return json.RootElement.TryGetProperty("BuildId", out var id) ? id.GetString() : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidOperationException)
+        { return null; }
+    }
+
     public static async Task<bool> Matches(string path, GameFile file, CancellationToken cancellation = default)
     {
         if (!File.Exists(path) || new FileInfo(path).Length != file.Size) return false;

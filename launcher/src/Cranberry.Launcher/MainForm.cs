@@ -287,9 +287,15 @@ internal sealed partial class MainForm : Form
                 });
                 try
                 {
-                    var downloads = await DownloadConfiguration.ReadTrustedAsync(_http, _settings, _install.Token);
-                    using var installer = GameInstaller.Create(_http, _settings with { ContentBaseUrl = downloads.ContentBaseUrl });
-                    await installer.Install(manifest, _settings.InstallDirectory, progress, _install.Token);
+                    // Play does not re-check a game this build already verified: Asset Studio adds its
+                    // skins to the packs, and a full check would "repair" them back to stock. Install /
+                    // repair still checks everything (rebuild the Studio mods afterwards).
+                    if (!(play && GameInstaller.VerifiedBuild(_settings.InstallDirectory) == manifest.BuildId))
+                    {
+                        var downloads = await DownloadConfiguration.ReadTrustedAsync(_http, _settings, _install.Token);
+                        using var installer = GameInstaller.Create(_http, _settings with { ContentBaseUrl = downloads.ContentBaseUrl });
+                        await installer.Install(manifest, _settings.InstallDirectory, progress, _install.Token);
+                    }
                 }
                 finally
                 {
