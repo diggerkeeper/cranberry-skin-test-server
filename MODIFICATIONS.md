@@ -22,6 +22,7 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 - `/model [distance]` / `/model refresh` / `/model clear`: four mannequins in a row in front of the player (front, left, right and back view) with the player's own body, wearing exactly his current dress and nothing else, holding his gun in his weapon stance; dress, gun and stance changes follow automatically (`ModelCommands.cs`, `ZoneService.Mannequins.cs`).
 - `/wear <weapon skin>` in a match puts the skin on the weapon in hand (or the first one carried), as the inventory's Skin action does (`ZoneService.ConsoleSkins.cs`).
 - `/sky clear|cloudy|rain|fog|vivid|none|<preset>|list|reset`: switch clouds, fog and rain live for everyone (`SkyCommands.cs`).
+- `/time` (owner) shows the server sky clock. Set and freeze UTC with `/time 6:30` or `/time dawn|noon|dusk|night` (06/12/18/22). `/time flow 60` advances one game minute per second, `/time freeze` stops it and `/time reset` restores frozen noon. Updates go to connected players and future zone handshakes until restart. If the client keeps its first sun angle, re-enter the zone on the same server.
 - Wiring: `DevConsole/ConsoleContext.cs`, `DevConsole/Commands/CommandCatalog.cs`, `ZoneService.Console.cs`.
 
 ## Transport fix
@@ -37,3 +38,5 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 ## Configuration
 - `CRANBERRY_SKIN_MODS=<path to skins.json>` enables the skin mods.
 - `CRANBERRY_SKY=Aug2017Clear` starts with the retail August 2017 sky including clouds (upstream default is cloudless).
+- `CRANBERRY_TIME_HOUR` sets the initial UTC hour (0..23). Omit it to keep the preset hour, normally 12.
+- `CRANBERRY_TIME_FLOW` sets game seconds per real second (positive, e.g. 60, or 0 for frozen). Defaults to 0. Match timers are independent.

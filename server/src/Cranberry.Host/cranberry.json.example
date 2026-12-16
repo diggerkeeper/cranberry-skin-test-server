@@ -33,7 +33,9 @@
   },
   "sky": {
     "_comment": "D30: the sky, the frozen clock and the lighting table move together as one named preset",
-    "preset": "Aug2017KotkClear"
+    "preset": "Aug2017KotkClear",
+    "timeHour": 12,
+    "timeFlow": 0
   },
   "gas": {
     "_comment": "D23: every number here is Cranberry's own design, so it is retuned by restart and never by rebuild",

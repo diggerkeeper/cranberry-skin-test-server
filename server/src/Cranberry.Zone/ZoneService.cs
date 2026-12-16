@@ -40,6 +40,7 @@ public sealed partial class ZoneService : ISoeService
     private readonly IPacketRecorder _recorder;
     private readonly GatewayTicketRegistry _tickets;
     private readonly ZoneOptions _options;
+    private readonly Lighting.SkyTime _skyTime;
     private readonly AugustDynamicAppearanceTable? _dynamicAppearance;
     private readonly ConcurrentDictionary<ulong, AugustWardrobeState> _wardrobes = new();
 
@@ -169,6 +170,7 @@ public sealed partial class ZoneService : ISoeService
         _recorder = recorder;
         _tickets = tickets ?? new GatewayTicketRegistry();
         _options = options ?? new ZoneOptions();
+        _skyTime = new(_options);
         // Restore ranked data before accepting packets; runtime reads must never open files.
         if (!string.IsNullOrWhiteSpace(_options.EconomyStoreRoot))
             _rankedScores = new RankedScoreStore(Path.Combine(_options.EconomyStoreRoot, "ranked-preseason5"),
@@ -821,11 +823,7 @@ public sealed partial class ZoneService : ISoeService
                 {
                     GameTimeSync request = GameTimeSync.Parse(payload);
                     _log.Info($"{connection} zone {name} clientTime={request.Time} value={request.Value} flag={request.Flag} (channel {tunnel.Channel})");
-                    // D16: fixed 14:00 UTC-of-day, cycle scalar 0.0 (u32 float bits) and the
-                    // freeze flag — FUN_140ff2250 applies the time on the first reply, stores the
-                    // scalar into clock+0x94 and sets the freeze byte +0xa0 from the flag.
-                    SendTunnel(connection, writer => new GameTimeSync(
-                        Time: _options.FixedUnixTime, Value: 0, Flag: _options.FreezeClock).WriteTo(writer));
+                    SendTunnel(connection, _skyTime.Snapshot().WriteTo);
                     if (_options.SendLaterGates)
                     {
                         SendWorldGates(connection);

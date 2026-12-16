@@ -32,7 +32,7 @@ public sealed record RootBlock(
 public sealed record PortsBlock(int Login, int Gateway);
 
 /// <summary>The <c>sky</c> block, bound to <see cref="EnvironmentPresets"/>.</summary>
-public sealed record SkyBlock(EnvironmentSettings Settings);
+public sealed record SkyBlock(EnvironmentSettings Settings, float TimeFlow = 0);
 
 /// <summary>The <c>gas</c> block, bound to <see cref="GasTuning"/>.</summary>
 public sealed record GasBlock(bool Enabled, GasSettings Settings, string? Note);
@@ -506,6 +506,12 @@ public sealed record CranberryConfig
         // D30 (docs/38): the sky, the frozen clock and the lighting table move together, so they are
         // chosen as one named preset rather than four independent fields.
         EnvironmentSettings sky = EnvironmentPresets.FromNameOrDefault(read("CRANBERRY_SKY"));
+        int hour = Number(read, "CRANBERRY_TIME_HOUR", sky.Clock.HourUtc);
+        if (hour is < 0 or > 23) hour = sky.Clock.HourUtc;
+        float flow = Metres(read, "CRANBERRY_TIME_FLOW", 0);
+        if (!float.IsFinite(flow) || flow <= 0) flow = 0;
+        if (hour != sky.Clock.HourUtc || flow > 0 || !Blank(read("CRANBERRY_TIME_FLOW")))
+            sky = sky with { Clock = sky.Clock with { HourUtc = hour, Freeze = flow == 0 } };
 
         // docs/49 §I3 / docs/56 §I2: both return the SAME instance when nothing is set, which is
         // what MovementProfile's ReferenceEquals short-circuit and regression guard 4 require.
@@ -914,7 +920,7 @@ public sealed record CranberryConfig
             Read = read,
             Root = new RootBlock(root, zoneName, seedCharacterName, dynamicAppearanceSource),
             Ports = new PortsBlock(loginPort, gatewayPort),
-            Sky = new SkyBlock(sky),
+            Sky = new SkyBlock(sky, flow),
             Gas = new GasBlock(enableGas, gasSettings, gasNote),
             Movement = new MovementBlock(movementProfile, movementNote),
             Descent = new DescentBlock(

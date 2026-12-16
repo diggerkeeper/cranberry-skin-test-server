@@ -297,6 +297,7 @@ var menuActor = config.Menu.Actor;
 var menuTopBar = config.Menu.TopBar;
 var zoneOptions = new ZoneOptions
 {
+    TimeFlow = config.Sky.TimeFlow,
     MenuActor = menuActor,
     MenuTopBar = menuTopBar,
     EconomyStoreRoot = Path.Combine(root, "state", "economy"),

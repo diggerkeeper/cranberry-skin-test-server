@@ -364,6 +364,7 @@ public sealed partial class ZoneService
             Dummies = (count, spread, rank, me) => ConsoleScatterDummies(connection, state, count, spread, rank, me),
             DummyDress = how => ConsoleDressDummies(connection, state, how),
             Sky = what => ConsoleSky(what),
+            Time = ConsoleTime,
             Model = (verb, distance) => ConsoleModel(connection, state, verb, distance),
             GiveKit = kit => ConsoleKit(connection, state, kit),
             GiveAmmo = count => ConsoleAmmo(connection, state, count),
@@ -1169,6 +1170,27 @@ public sealed partial class ZoneService
         ["rain"] = "Aug2017RainyDay", ["fog"] = "Aug2017FoggyDay", ["vivid"] = "Aug2017Vivid",
         ["none"] = "Aug2017KotkClear", ["noclouds"] = "Aug2017KotkClear",
     };
+
+    private ConsoleReply? ConsoleTime(IReadOnlyList<string> args)
+    {
+        GameTimeSync sync;
+        if (args.Count == 0) sync = _skyTime.Snapshot();
+        else if (!_skyTime.TrySet(args, out sync)) return null;
+
+        var utc = DateTimeOffset.FromUnixTimeSeconds((long)sync.Time);
+        string mode = sync.Flag ? "frozen" : BitConverter.UInt32BitsToSingle(sync.Value).ToString("G", CultureInfo.InvariantCulture) + "x";
+        string status = $"sky time {utc:HH:mm:ss} UTC ({mode})";
+        if (args.Count == 0) return ConsoleReply.Note(status);
+
+        int sent = 0;
+        foreach (var session in _throwableSessions.Values.Where(s => s.Connection.State == ConnectionState.Open))
+        {
+            SendTunnel(session.Connection, sync.WriteTo);
+            sent++;
+        }
+        _log.Info($"{status}, GameTimeSync sent to {sent} player(s)");
+        return ConsoleReply.Did($"{status}, sent to {sent} player(s). Re-enter the zone if unchanged.");
+    }
 
     private ConsoleReply ConsoleSky(string what)
     {

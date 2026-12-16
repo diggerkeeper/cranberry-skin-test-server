@@ -76,6 +76,9 @@ public sealed record ZoneOptions
     /// </summary>
     public bool FreezeClock { get; init; } = true;
 
+    /// <summary>Game seconds per real second. Zero preserves the configured freeze flag.</summary>
+    public float TimeFlow { get; init; }
+
     /// <summary>
     /// The sky sent in <c>SendZoneDetails</c> and <c>UpdateWeatherData</c>.
     /// <para>

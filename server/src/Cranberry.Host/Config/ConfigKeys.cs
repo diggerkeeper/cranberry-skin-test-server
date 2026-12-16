@@ -209,6 +209,10 @@ public static class ConfigKeys
         Add("sky", "preset", "CRANBERRY_SKY", ConfigKind.Text, "D30",
             "sky, frozen clock and lighting table as one named preset",
             c => c.Sky.Settings.Name, "Aug2017Clear");
+        Add("sky", "timeHour", "CRANBERRY_TIME_HOUR", ConfigKind.Int, "-",
+            "initial UTC hour (0..23), defaults to the sky preset", c => c.Sky.Settings.Clock.HourUtc, "6");
+        Add("sky", "timeFlow", "CRANBERRY_TIME_FLOW", ConfigKind.Float, "-",
+            "game seconds per real second, 0 freezes the sky", c => c.Sky.TimeFlow, "60");
 
         // gas ----------------------------------------------------------------------------------
         Add("gas", "enabled", "CRANBERRY_GAS", ConfigKind.Bool, "D25",

@@ -78,6 +78,8 @@ produced it (S1 §2.3: "the env-var convention leaves no record of what a sessio
 | key | legacy environment name | default | rules | what it does |
 |---|---|---|---|---|
 | `preset` | `CRANBERRY_SKY` (or `CRANBERRY_SKY_PRESET`) | `Aug2017KotkClear` | D30 | sky, frozen clock and lighting table as one named preset |
+| `timeHour` | `CRANBERRY_TIME_HOUR` (or `CRANBERRY_SKY_TIME_HOUR`) | `12` | - | initial UTC hour (0..23), defaults to the sky preset |
+| `timeFlow` | `CRANBERRY_TIME_FLOW` (or `CRANBERRY_SKY_TIME_FLOW`) | `0` | - | game seconds per real second, 0 freezes the sky |
 
 ### `gas` — D23: every number here is Cranberry's own design, so it is retuned by restart and never by rebuild
 

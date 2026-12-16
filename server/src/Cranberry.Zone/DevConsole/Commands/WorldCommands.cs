@@ -10,8 +10,7 @@ namespace Cranberry.Zone.DevConsole.Commands;
 /// <c>Combat.TargetsArmed</c> and re-runs <c>ArmPracticeTargets</c> (R3 #21).
 /// </para>
 /// <para>
-/// Time of day, sky and weather are deliberately <b>absent</b> rather than "later": the owner's
-/// ruling is a fixed ~2 pm sky and no weather at all (D98/D99), so there is no row to grey.
+/// Owner controls for the sky and weather live in TimeCommands and SkyCommands.
 /// </para>
 /// </summary>
 public static class WorldCommands
