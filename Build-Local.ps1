@@ -33,6 +33,7 @@ Copy-Item -LiteralPath (Join-Path $repo 'package') -Destination (Join-Path $Outp
 Copy-Item -LiteralPath (Join-Path $repo 'compatibility\dynamicAppearance.bin') -Destination (Join-Path $Output 'runtime\Data\dynamicAppearance.bin')
 Copy-Item -LiteralPath (Join-Path $repo 'PLAYER-GUIDE.txt') -Destination (Join-Path $Output 'READ-ME.txt')
 Copy-Item -LiteralPath (Join-Path $repo 'THIRD-PARTY-NOTICES.md') -Destination (Join-Path $Output 'THIRD-PARTY-NOTICES.md')
+Copy-Item -LiteralPath (Join-Path $repo 'Start-Cranberry-FastPlay.cmd') -Destination (Join-Path $Output 'Start-Cranberry-FastPlay.cmd')
 $baseline = Get-Content -LiteralPath (Join-Path $repo 'provenance\source-baseline.json') -Raw | ConvertFrom-Json
 $definition = [ordered]@{
     Version = 1
