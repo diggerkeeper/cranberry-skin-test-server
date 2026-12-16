@@ -8309,7 +8309,13 @@ public sealed partial class ZoneService : ISoeService
                     || (AugustWardrobeCatalog.ProjectsOntoStarterBody(e)
                         && AugustWardrobeCatalog.ProjectsOntoStarterBody(selected)
                         && e.EquipmentSlotId == selected.EquipmentSlotId)));
-            if (replacing && state.Match == MatchStep.Menu)
+            // A manager reset rebuilds the open grid. The single-row echo above already
+            // replaces a pick in its category. Keep full sync for displaced categories
+            // and for a saved weapon that has not entered live preview yet.
+            bool sameCategory = previousSelections.Any(e => e.CategoryPrototypeId == selected.CategoryPrototypeId);
+            if (replacing && state.Match == MatchStep.Menu
+                && (!sameCategory || (!AugustWardrobeCatalog.IsApparel(selected)
+                    && state.MenuWeaponPreview?.CategoryPrototypeId != selected.CategoryPrototypeId)))
                 SendSkinManagerState(connection, state);
             if (state.Match == MatchStep.Menu && !AugustWardrobeCatalog.IsApparel(selected))
                 state.MenuWeaponPreview = selected;
