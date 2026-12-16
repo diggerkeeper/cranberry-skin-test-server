@@ -33,6 +33,12 @@ public sealed class SkyTime
         lock (_gate) return At(_timer.GetTimestamp());
     }
 
+    // August 0.0.118.208059: FUN_140ff2250 invokes the time setter BEFORE
+    // storing the new rate and flag. FUN_142099a70 ignores the time while the
+    // previous flag is frozen. Only explicit live changes need this ordered pair.
+    public static GameTimeSync[] LiveUpdate(GameTimeSync target) =>
+        [new(target.Time, BitConverter.SingleToUInt32Bits(1f), false), target];
+
     public bool TrySet(IReadOnlyList<string> args, out GameTimeSync result)
     {
         lock (_gate)

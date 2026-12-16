@@ -1182,13 +1182,15 @@ public sealed partial class ZoneService
         string status = $"sky time {utc:HH:mm:ss} UTC ({mode})";
         if (args.Count == 0) return ConsoleReply.Note(status);
 
+        var packets = Lighting.SkyTime.LiveUpdate(sync);
         int sent = 0;
         foreach (var session in _throwableSessions.Values.Where(s => s.Connection.State == ConnectionState.Open))
         {
-            SendTunnel(session.Connection, sync.WriteTo);
+            foreach (var packet in packets)
+                SendTunnel(session.Connection, packet.WriteTo);
             sent++;
         }
-        _log.Info($"{status}, GameTimeSync sent to {sent} player(s)");
+        _log.Info($"{status}, GameTimeSync unfreeze + apply (unix={sync.Time}) sent to {sent} player(s)");
         return ConsoleReply.Did($"{status}, sent to {sent} player(s). Re-enter the zone if unchanged.");
     }
 

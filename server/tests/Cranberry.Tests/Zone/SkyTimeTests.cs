@@ -67,6 +67,28 @@ public sealed class SkyTimeTests
     }
 
     [Fact]
+    public void FrozenClientAcceptsConsecutiveLiveChangesAndFlow()
+    {
+        var clock = Clock(new Timer());
+        var client = clock.Snapshot();
+        foreach (string command in new[] { "6", "dusk", "22", "flow 60", "freeze", "reset" })
+        {
+            Assert.True(clock.TrySet(CommandLine.Parse("time", command).Tokens, out var target));
+            var packets = SkyTime.LiveUpdate(target);
+            Assert.Equal(2, packets.Length);
+            Assert.Equal(new GameTimeSync(target.Time, 0x3f800000, false), packets[0]);
+            foreach (var packet in packets)
+            {
+                var decoded = GameTimeSync.Parse(Convert.FromHexString(Wire(packet)));
+                // August applies the timestamp only if the previous state was running.
+                client = decoded with { Time = client.Flag ? client.Time : decoded.Time };
+            }
+            Assert.Equal(target, client);
+            Assert.Equal(target, clock.Snapshot());
+        }
+    }
+
+    [Fact]
     public void StartupFlowLateJoinMidnightAndFreezeUseOneClock()
     {
         var timer = new Timer();
