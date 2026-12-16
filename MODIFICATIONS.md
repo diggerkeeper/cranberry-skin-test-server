@@ -27,6 +27,13 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 ## Transport fix
 - `Cranberry.Transport/SoeConnection.cs`: the August client writes a 255-byte multi-packet sub-packet length as a single `FF` byte; it was read as the varint escape, which misaligned the packet and dropped the session (seen right after weapon pickups). Both readings are now tried and the one that consumes the packet exactly is kept.
 
+## Keep me signed in (launcher)
+- The sign-in page has **Keep me signed in on this PC** (on by default). After a password sign-in the launcher asks `/api/remember` for a 180-day device token and keeps it encrypted with Windows DPAPI for the current Windows user, next to its settings (`<settings>.json.signin`, tied to the server URL). The password is never stored.
+- On start, once the server is up, it signs in with `/api/login/remembered`. An expired or revoked token clears the file and asks for the password again.
+- `Start-Cranberry-FastPlay.cmd` (`CRANBERRY_LOCAL_FAST_PLAY=1`): after the remembered sign-in the launcher presses Play itself and minimises (it has to stay open for the encrypted game connection and voice).
+- Server: `SocialStore.Remember.cs` keeps only SHA-256 digests in `state/launcher/remembered.json` (at most 8 per account). Changing the password revokes them all for that account; Sign out revokes this PC's (`/api/remember/forget`).
+- Files: `launcher/src/Cranberry.Launcher/RememberedSignIn.cs`, `MainForm.cs`, `MainForm.Layout.cs`, `MainForm.LocalHost.cs`, both `Contracts.cs` (`RememberToken`), `LauncherHost.cs`, `SocialStore.cs`; tests `RememberSignInTests.cs`.
+
 ## Configuration
 - `CRANBERRY_SKIN_MODS=<path to skins.json>` enables the skin mods.
 - `CRANBERRY_SKY=Aug2017Clear` starts with the retail August 2017 sky including clouds (upstream default is cloudless).

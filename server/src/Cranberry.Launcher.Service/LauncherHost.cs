@@ -135,6 +135,10 @@ public sealed partial class LauncherHost : IAsyncDisposable
         _app.MapGet("/health", () => new { Status = "ok", ClientVersion = "0.0.118.208059", EncryptedTunnel = true });
         _app.MapPost("/api/register", async (Credentials request) => await Locked(() => _social.Register(request))).RequireRateLimiting("auth");
         _app.MapPost("/api/login", async (Credentials request) => await Locked(() => _social.Login(request))).RequireRateLimiting("auth");
+        _app.MapPost("/api/login/remembered", async (RememberToken request) => await Locked(() => _social.LoginRemembered(request))).RequireRateLimiting("auth");
+        _app.MapPost("/api/remember", async (HttpContext c) => await Locked(() => _social.Remember(Token(c)))).RequireRateLimiting("auth");
+        _app.MapPost("/api/remember/forget", async (RememberToken request) =>
+            await Locked(() => { _social.Forget(request); return new { Ok = true }; })).RequireRateLimiting("auth");
         _app.MapPost("/api/account/password", async (HttpContext c, ChangePasswordRequest r) =>
             await Locked(() => { _social.ChangePassword(Token(c), r); return new { Ok = true }; })).RequireRateLimiting("auth");
         _app.MapPost("/api/logout", async (HttpContext c) =>

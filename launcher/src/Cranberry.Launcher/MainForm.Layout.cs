@@ -20,6 +20,7 @@ internal sealed partial class MainForm
     private readonly LauncherButton _play = new("PLAY") { Primary = true },
         _repair = new("INSTALL / REPAIR") { Quiet = true, Width = 140, Height = 26 },
         _cancel = new("CANCEL DOWNLOAD") { Quiet = true, Width = 152, Height = 26, Visible = false };
+    private readonly CheckBox _rememberMe = new() { Text = "Keep me signed in on this PC", AutoSize = true, Checked = true, Margin = new(0, 4, 0, 6) };
     private readonly CheckBox _keepCharacter = new() { Text = "Keep my existing host character", AutoSize = true, Margin = new(0, 8, 0, 6) };
     private readonly Label _accountStatus = TextLabel("", 9);
     private FlowLayoutPanel? _accountActions;
@@ -198,13 +199,16 @@ internal sealed partial class MainForm
             using var dialog = new ChangePasswordForm(_session.Name, async request =>
             {
                 await Post("api/account/password", request);
+                // The server revoked every remembered sign-in of this account; keep this PC's.
+                if (RememberedSignIn.Load(Program.SettingsPath, _settings.ServerUrl) is not null) await RememberThisPc();
                 _accountStatus.ForeColor = LauncherTheme.Online;
                 _accountStatus.Text = _status.Text = "Password changed. Other launcher sign-ins have expired.";
             });
             dialog.ShowDialog(this);
         };
         _name.Text = _settings.Name; _password.UseSystemPasswordChar = true; _join.UseSystemPasswordChar = true; _join.Text = _settings.JoinCode;
-        Field(_signInFields, "Account name", _name); Field(_signInFields, "Password", _password); flow.Controls.Add(_signInFields);
+        Field(_signInFields, "Account name", _name); Field(_signInFields, "Password", _password);
+        _rememberMe.ForeColor = Muted; _signInFields.Controls.Add(_rememberMe); flow.Controls.Add(_signInFields);
         Field(_registration, "Join code", _join);
         var passwordHint = TextLabel(PasswordPolicy.Guidance, 9);
         passwordHint.Width = 340; passwordHint.Height = 60; _registration.Controls.Add(passwordHint);
@@ -221,6 +225,7 @@ internal sealed partial class MainForm
         {
             if (_game is { HasExited: false }) throw new InvalidOperationException("Close the game before signing out.");
             await Post("api/logout", new { }); _session = null; _http.DefaultRequestHeaders.Authorization = null;
+            await ForgetRememberedSignIn();
             ClearSocial();
             _friends.Items.Clear(); _friendRequests.Items.Clear();
             _accountStatus.Text = "Signed out."; _status.Text = "Sign in to play."; UpdateSessionView();

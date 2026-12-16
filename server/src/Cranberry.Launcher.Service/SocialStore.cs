@@ -96,6 +96,7 @@ public sealed partial class SocialStore
         var updated = user with { Salt = salt, PasswordHash = HashPassword(request.NewPassword, salt) };
         // Publish only after durable storage succeeds. Keep this session valid if the response is lost.
         Commit(_data with { Users = _data.Users.Select(u => u.Id == actor ? updated : u).ToList() });
+        ForgetAccount(actor);   // "keep me signed in" on other PCs stops working with the old password
         string current = Digest(token);
         foreach (string key in _sessions.Where(p => p.Value.Account == actor && p.Key != current).Select(p => p.Key).ToArray())
             _sessions.Remove(key);

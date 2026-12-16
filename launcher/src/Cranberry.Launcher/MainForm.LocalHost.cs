@@ -29,6 +29,7 @@ internal sealed partial class MainForm
                     UpdateSessionView();
                     updateSession?.Ready();
                     if (!string.IsNullOrEmpty(updateSession?.Notice)) _status.Text = updateSession.Notice;
+                    else await TryRememberedSignIn();
                 }
             }
             catch (OperationCanceledException) when (_localHostStop.IsCancellationRequested) { }
@@ -73,6 +74,7 @@ internal sealed partial class MainForm
                 _startingLocalHost = false;
                 if (!IsDisposed && !Disposing) UpdateSessionView();
             }
+            if (!IsDisposed && !Disposing) await TryRememberedSignIn();
         });
         FormClosed += (_, _) => _localHostStop.Cancel();
     }

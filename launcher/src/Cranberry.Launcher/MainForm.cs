@@ -27,6 +27,9 @@ internal sealed partial class MainForm : Form
         BuildShell();
         _timer.Tick += async (_, _) => await Poll();
         _timer.Start();
+        // A remote server: sign in with this PC's remembered token straight away (local servers do it
+        // once they are up, in EnableLocalEdition / EnableLocalHost).
+        Shown += async (_, _) => await TryRememberedSignIn();
         FormClosing += async (_, e) =>
         {
             if (_closing) return;
@@ -103,13 +106,11 @@ internal sealed partial class MainForm : Form
                     throw new InvalidOperationException("Enter the join code supplied with your server's launcher.");
                 _accountStatus.ForeColor = Muted;
                 _accountStatus.Text = _status.Text = register ? "Creating account..." : "Signing in...";
-                _session = await Post<AuthSession>(register ? "api/register" : "api/login", new Credentials(name, _password.Text, register ? code : ""));
+                var session = await Post<AuthSession>(register ? "api/register" : "api/login", new Credentials(name, _password.Text, register ? code : ""));
                 _password.Clear();
-                _serverReachable = true;
-                _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _session.Token);
-                UpdateSessionView();
-                ShowPage(0);
-                _accountStatus.Text = _status.Text = "Signed in. Press Play, or use Install / repair for a new game folder.";
+                CompleteSignIn(session);
+                if (_rememberMe.Checked) await RememberThisPc();
+                else await ForgetRememberedSignIn();
             }
             catch (Exception ex)
             {
@@ -119,6 +120,74 @@ internal sealed partial class MainForm : Form
             }
             finally { _accountActions.Enabled = true; }
         }, false);
+    }
+
+    private void CompleteSignIn(AuthSession session)
+    {
+        _session = session;
+        _serverReachable = true;
+        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
+        UpdateSessionView();
+        ShowPage(0);
+        _accountStatus.ForeColor = Muted;
+        _accountStatus.Text = _status.Text = "Signed in. Press Play, or use Install / repair for a new game folder.";
+    }
+
+    /// <summary>Ask the server for a device token and keep it (DPAPI) for the next start.</summary>
+    private async Task RememberThisPc()
+    {
+        try
+        {
+            var token = await Post<RememberToken>("api/remember", new { });
+            RememberedSignIn.Save(Program.SettingsPath, _settings.ServerUrl, _session!.Name, token.Token);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TimeoutException or IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        {
+            // An older server has no /api/remember: signing in still worked, it just is not remembered.
+            _accountStatus.Text = "Signed in. (This server cannot keep you signed in: " + Friendly(ex) + ")";
+        }
+    }
+
+    private async Task ForgetRememberedSignIn()
+    {
+        var stored = RememberedSignIn.Load(Program.SettingsPath, _settings.ServerUrl);
+        RememberedSignIn.Clear(Program.SettingsPath);
+        if (stored is null) return;
+        try { await Post("api/remember/forget", new RememberToken(stored.Value.Token)); }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TimeoutException) { }
+    }
+
+    /// <summary>
+    /// Sign in with this PC's remembered device token once the server is up. With
+    /// CRANBERRY_LOCAL_FAST_PLAY=1 (Start-Cranberry-FastPlay.cmd) it then presses Play itself and
+    /// minimises the launcher, which has to stay open for the encrypted game connection and voice.
+    /// </summary>
+    private async Task TryRememberedSignIn()
+    {
+        if (_session is not null || _preview || _startingLocalHost) return;
+        var stored = RememberedSignIn.Load(Program.SettingsPath, _settings.ServerUrl);
+        if (stored is null) return;
+        bool signedIn = false;
+        await Action(async () =>
+        {
+            _accountStatus.Text = _status.Text = "Signing in as " + stored.Value.Name + "...";
+            try
+            {
+                CompleteSignIn(await Post<AuthSession>("api/login/remembered", new RememberToken(stored.Value.Token)));
+                signedIn = true;
+            }
+            catch (InvalidOperationException)
+            {
+                // Expired, revoked (password changed) or a reset server: ask for the password again.
+                RememberedSignIn.Clear(Program.SettingsPath);
+                _name.Text = stored.Value.Name;
+                ShowPage(2);
+                throw new InvalidOperationException("Please sign in again.");
+            }
+        }, requiresLogin: false);
+        if (!signedIn || Environment.GetEnvironmentVariable("CRANBERRY_LOCAL_FAST_PLAY") != "1") return;
+        await InstallOrPlay(true);
+        if (_game is { HasExited: false }) WindowState = FormWindowState.Minimized;
     }
 
     private static string? LocalOwnerCode(LauncherSettings settings)

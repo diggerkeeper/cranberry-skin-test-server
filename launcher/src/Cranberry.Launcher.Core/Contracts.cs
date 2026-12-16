@@ -3,6 +3,8 @@ namespace Cranberry.Launcher.Core;
 public sealed record Credentials(string Name, string Password, string JoinCode = "");
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 public sealed record AuthSession(string Token, string AccountId, string Name);
+/// <summary>A "keep me signed in" device token (see SocialStore.Remember).</summary>
+public sealed record RememberToken(string Token);
 public sealed record Person(string AccountId, string Name, bool Online, string GameStatus = "Offline", string AvatarVersion = "");
 public sealed record SocialInvite(string Id, string FromId, string FromName, string Kind);
 public sealed record LobbyMember(string AccountId, string Name, bool Ready, bool Online, string GameStatus);
