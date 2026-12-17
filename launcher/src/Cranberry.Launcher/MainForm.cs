@@ -160,13 +160,13 @@ internal sealed partial class MainForm : Form
         catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TimeoutException) { }
     }
 
+    private bool _autoSigningIn;
+
     /// <summary>
     /// Sign in with this PC's remembered device token once the server is up. With
     /// CRANBERRY_LOCAL_FAST_PLAY=1 (Start-Cranberry-FastPlay.cmd) it then presses Play itself and
     /// minimises the launcher, which has to stay open for the encrypted game connection and voice.
     /// </summary>
-    private bool _autoSigningIn;
-
     private async Task TryRememberedSignIn()
     {
         if (_session is not null || _preview || _startingLocalHost || _autoSigningIn) return;
