@@ -26,6 +26,20 @@ public sealed class RememberSignInTests : IDisposable
     }
 
     [Fact]
+    public void OwnerCodeSignsInOnlyTheHostAccount()
+    {
+        var store = Store();
+        Assert.Throws<UnauthorizedAccessException>(() => store.LoginOwner(new("owner")));   // not claimed yet
+        store.Register(new("Bobby", Old, "join"));
+        Assert.Throws<UnauthorizedAccessException>(() => store.LoginOwner(new("owner")));
+        var alice = store.Register(new("Alice", Old, "owner"));
+        var session = Store().LoginOwner(new("owner"));
+        Assert.Equal(alice.AccountId, session.AccountId);
+        Assert.Throws<UnauthorizedAccessException>(() => store.LoginOwner(new("join")));
+        Assert.Throws<UnauthorizedAccessException>(() => store.LoginOwner(new("")));
+    }
+
+    [Fact]
     public void UnknownExpiredAndForgottenTokensAreRefusedAlike()
     {
         var store = Store();

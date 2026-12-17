@@ -69,6 +69,19 @@ public sealed partial class SocialStore
         return SignIn(user);
     }
 
+    /// <summary>
+    /// Cranberry Local: sign the host's own account in with the owner code, without a password. The
+    /// code lives in this Windows user's local data folder (launcher-host.json) and the endpoint answers
+    /// loopback callers only, so whoever can use it can already read and change every local save.
+    /// </summary>
+    public AuthSession LoginOwner(OwnerSignIn request)
+    {
+        if (string.IsNullOrEmpty(request?.OwnerCode) || !SecretEquals(request.OwnerCode, _ownerCode)
+            || !_users.TryGetValue(_accounts.LocalAccountId, out var user))
+            throw new UnauthorizedAccessException("Sign in with your account name and password.");
+        return SignIn(user);
+    }
+
     /// <summary>Revoke one device token (the launcher's Sign out). Unknown tokens are ignored.</summary>
     public void Forget(RememberToken request)
     {

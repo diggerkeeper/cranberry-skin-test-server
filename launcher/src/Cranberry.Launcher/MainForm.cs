@@ -29,6 +29,9 @@ internal sealed partial class MainForm : Form
         _timer.Start();
         // A remote server: sign in with this PC's remembered token straight away (local servers do it
         // once they are up, in EnableLocalEdition / EnableLocalHost).
+        // Fast play (Studio's Play button, Start-Cranberry-FastPlay.cmd): stay out of sight; the window
+        // comes back only if a sign-in needs the user.
+        if (Environment.GetEnvironmentVariable("CRANBERRY_LOCAL_FAST_PLAY") == "1") WindowState = FormWindowState.Minimized;
         Shown += async (_, _) => await TryRememberedSignIn();
         FormClosing += async (_, e) =>
         {
@@ -162,30 +165,56 @@ internal sealed partial class MainForm : Form
     /// CRANBERRY_LOCAL_FAST_PLAY=1 (Start-Cranberry-FastPlay.cmd) it then presses Play itself and
     /// minimises the launcher, which has to stay open for the encrypted game connection and voice.
     /// </summary>
+    private bool _autoSigningIn;
+
     private async Task TryRememberedSignIn()
     {
-        if (_session is not null || _preview || _startingLocalHost) return;
+        if (_session is not null || _preview || _startingLocalHost || _autoSigningIn) return;
+        bool fastPlay = Environment.GetEnvironmentVariable("CRANBERRY_LOCAL_FAST_PLAY") == "1";
         var stored = RememberedSignIn.Load(Program.SettingsPath, _settings.ServerUrl);
-        if (stored is null) return;
+        // Fast play on the host PC needs no remembered token: the local owner code signs the host in.
+        string? ownerCode = fastPlay ? LocalOwnerCode(_settings) : null;
+        if (stored is null && ownerCode is null) return;
         bool signedIn = false;
-        await Action(async () =>
+        _autoSigningIn = true;
+        try
         {
-            _accountStatus.Text = _status.Text = "Signing in as " + stored.Value.Name + "...";
-            try
+            await Action(async () =>
             {
-                CompleteSignIn(await Post<AuthSession>("api/login/remembered", new RememberToken(stored.Value.Token)));
-                signedIn = true;
-            }
-            catch (InvalidOperationException)
-            {
-                // Expired, revoked (password changed) or a reset server: ask for the password again.
-                RememberedSignIn.Clear(Program.SettingsPath);
-                _name.Text = stored.Value.Name;
-                ShowPage(2);
-                throw new InvalidOperationException("Please sign in again.");
-            }
-        }, requiresLogin: false);
-        if (!signedIn || Environment.GetEnvironmentVariable("CRANBERRY_LOCAL_FAST_PLAY") != "1") return;
+                if (ownerCode is not null)
+                {
+                    _accountStatus.Text = _status.Text = "Signing in on this PC...";
+                    try
+                    {
+                        CompleteSignIn(await Post<AuthSession>("api/login/owner", new OwnerSignIn(ownerCode)));
+                        signedIn = true;
+                        return;
+                    }
+                    catch (ApiRefusedException) when (stored is not null) { }   // no owner account yet: try the token
+                }
+                if (stored is null) throw new InvalidOperationException("Create the local administrator account once, then Play signs in by itself.");
+                _accountStatus.Text = _status.Text = "Signing in as " + stored.Value.Name + "...";
+                try
+                {
+                    CompleteSignIn(await Post<AuthSession>("api/login/remembered", new RememberToken(stored.Value.Token)));
+                    signedIn = true;
+                }
+                catch (ApiRefusedException ex)
+                {
+                    // Only a refusal (expired, revoked by a password change, another server) forgets the
+                    // token; a busy or restarting server keeps it for the next start.
+                    if (ex.Status == System.Net.HttpStatusCode.Unauthorized) RememberedSignIn.Clear(Program.SettingsPath);
+                    _name.Text = stored.Value.Name;
+                    ShowPage(2);
+                    throw new InvalidOperationException(ex.Status == System.Net.HttpStatusCode.Unauthorized
+                        ? "Please sign in again." : "Could not sign in yet (" + ex.Message + "). Try again in a moment.");
+                }
+            }, requiresLogin: false);
+        }
+        finally { _autoSigningIn = false; }
+        if (fastPlay && !signedIn && WindowState == FormWindowState.Minimized)
+            WindowState = FormWindowState.Normal;      // something needs the user: show the sign-in page
+        if (!signedIn || !fastPlay) return;
         await InstallOrPlay(true);
         if (_game is { HasExited: false }) WindowState = FormWindowState.Minimized;
     }
@@ -350,8 +379,10 @@ internal sealed partial class MainForm : Form
         {
             if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests) throw new InvalidOperationException("Too many attempts. Wait a minute and retry.");
             string text = await response.Content.ReadAsStringAsync();
-            try { throw new InvalidOperationException(JsonSerializer.Deserialize<ApiError>(text, new JsonSerializerOptions(JsonSerializerDefaults.Web))?.Error ?? "Server request failed."); }
-            catch (JsonException) { throw new InvalidOperationException($"Server returned {(int)response.StatusCode}."); }
+            string message;
+            try { message = JsonSerializer.Deserialize<ApiError>(text, new JsonSerializerOptions(JsonSerializerDefaults.Web))?.Error ?? "Server request failed."; }
+            catch (JsonException) { message = $"Server returned {(int)response.StatusCode}."; }
+            throw new ApiRefusedException(message, response.StatusCode);
         }
         return await response.Content.ReadFromJsonAsync<T>() ?? throw new InvalidDataException("Empty server response.");
     }

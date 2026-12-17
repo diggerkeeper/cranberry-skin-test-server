@@ -136,6 +136,12 @@ public sealed partial class LauncherHost : IAsyncDisposable
         _app.MapPost("/api/register", async (Credentials request) => await Locked(() => _social.Register(request))).RequireRateLimiting("auth");
         _app.MapPost("/api/login", async (Credentials request) => await Locked(() => _social.Login(request))).RequireRateLimiting("auth");
         _app.MapPost("/api/login/remembered", async (RememberToken request) => await Locked(() => _social.LoginRemembered(request))).RequireRateLimiting("auth");
+        _app.MapPost("/api/login/owner", async (HttpContext c, OwnerSignIn request) =>
+        {
+            if (c.Connection.RemoteIpAddress is not { } address || !System.Net.IPAddress.IsLoopback(address))
+                throw new UnauthorizedAccessException("Owner sign-in is only available on the host PC.");
+            return await Locked(() => _social.LoginOwner(request));
+        }).RequireRateLimiting("auth");
         _app.MapPost("/api/remember", async (HttpContext c) => await Locked(() => _social.Remember(Token(c)))).RequireRateLimiting("auth");
         _app.MapPost("/api/remember/forget", async (RememberToken request) =>
             await Locked(() => { _social.Forget(request); return new { Ok = true }; })).RequireRateLimiting("auth");

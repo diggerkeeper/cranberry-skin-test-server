@@ -5,6 +5,8 @@ public sealed record ChangePasswordRequest(string CurrentPassword, string NewPas
 public sealed record AuthSession(string Token, string AccountId, string Name);
 /// <summary>A "keep me signed in" device token (see SocialStore.Remember).</summary>
 public sealed record RememberToken(string Token);
+/// <summary>Cranberry Local only: the local owner code proves this PC hosts the server (see SocialStore.LoginOwner).</summary>
+public sealed record OwnerSignIn(string OwnerCode);
 public sealed record Person(string AccountId, string Name, bool Online, string GameStatus = "Offline", string AvatarVersion = "");
 public sealed record SocialInvite(string Id, string FromId, string FromName, string Kind);
 public sealed record LobbyMember(string AccountId, string Name, bool Ready, bool Online, string GameStatus);
