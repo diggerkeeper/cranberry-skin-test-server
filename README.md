@@ -1,103 +1,102 @@
-# Cranberry Skin Test Server
+<p align="center">
+  <img src="docs/images/hero.webp" alt="Cranberry Skin Test Server" width="100%">
+</p>
 
-**English** · [简体中文](README.zh-CN.md) · [Français](README.fr.md)
+<p align="center">
+  <b>English</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.fr.md">Français</a>
+</p>
 
-**A local H1Z1 environment for creating, wearing and validating custom cosmetics in the actual game client.**
+<p align="center">
+  <a href="https://github.com/diggerkeeper/cranberry-skin-test-server/releases/latest"><b>Download</b></a> ·
+  <a href="https://github.com/diggerkeeper/h1z1-asset-studio">H1Z1 Asset Studio</a> ·
+  <a href="MODIFICATIONS.md">What changed</a> ·
+  <a href="PLAYER-GUIDE.txt">Player guide</a>
+</p>
 
-Cranberry Skin Test Server is an independently maintained modification of [Mixcria's H1Z1 Pre-Season 5 / Cranberry](https://github.com/Mixcria/h1z1-pre-season-5-project), targeting the August 2017 H1Z1: King of the Kill client, before the Combat Update. It is the local in-game testing counterpart of [H1Z1 Asset Studio](https://github.com/diggerkeeper/h1z1-asset-studio).
+---
 
-[Asset Studio](https://github.com/diggerkeeper/h1z1-asset-studio) · [Skin deployment guide](https://github.com/diggerkeeper/h1z1-asset-studio/blob/main/CRANBERRY.md) · [Technical modifications](MODIFICATIONS.md) · [Player guide](PLAYER-GUIDE.txt)
+**Cranberry Skin Test Server** is a local H1Z1: King of the Kill server (August 2017 client, before the Combat Update) built for one job: letting you wear the skins you make and see exactly how the real game renders them, in the wardrobe, on your character and in a match.
 
-## Project concept
+It is a modified version of [Mixcria's Cranberry](https://github.com/Mixcria/h1z1-pre-season-5-project) and the in-game half of [H1Z1 Asset Studio](https://github.com/diggerkeeper/h1z1-asset-studio): Studio makes the skin, this server loads it, the original client draws it.
 
-A cosmetic that looks correct in Blender is not necessarily correct in the original game engine. The client must resolve the intended model, textures, material effects, item identifiers and appearance data, both in the wardrobe and during a match.
+## Why
 
-This project provides an isolated local environment in which creators can inspect those results on their own character, weapons and test mannequins, under different weather and lighting conditions. The aim is a repeatable feedback loop between artistic creation and actual game rendering, not a public matchmaking service or a replacement for the official game.
+A skin that looks right in Blender can still look wrong in the game: the client has to find the right model, textures, material effect, item IDs and appearance data. The only reliable test is the game itself. This server gives you a private, repeatable place to run that test, on your own character, on mannequins and on practice dummies, in any weather.
 
-| Component | Responsibility |
+It is a testing tool, not a public game service.
+
+## Features
+
+| | |
 | --- | --- |
-| H1Z1 Asset Studio | Browse original resources, edit models and textures with Blender, configure effects, generate compatible assets and skin registrations. |
-| Cranberry Skin Test Server | Load custom registrations and appearance data, expose cosmetics to local accounts and provide in-game testing controls. |
-| Compatible H1Z1 client | Render the actual game assets and effects; verify appearance, fitting, visibility and behavior. |
+| **Your skins in the wardrobe** | Custom skins and meshes built by Asset Studio appear next to the original catalogue, owned by every local account. |
+| **Worn and held in a match** | Custom textures stay on when items are worn or carried in a match; weapon skins apply to the weapons you pick up. |
+| **One-click play** | Asset Studio's **Play** button signs in with the local owner account and starts the game, skipping the launcher login. `Start-Cranberry-FastPlay.cmd` does the same without Studio. |
+| **Instant lobby exit** | Leaving the pre-match lobby takes you straight back to the main menu, with no 10-second countdown. The drop and the match keep it. |
+| **Showcase mannequins** | `/model` shows four copies of your outfit, front, left, right and back, and they follow every change you make. |
+| **Practice dummies** | `/dummies` spawns targets in a preset kit or in your own outfit, custom skins included. |
+| **Weather on demand** | Switch sky, clouds, rain and fog during a session; start every session with the August 2017 sky if you like. |
+| **Local play** | Local accounts, Solo, Duos and Fives, and administrator match control. Nothing touches your online account. |
 
-**Workflow:** original asset → Blender editing → Asset Studio import and packaging → Cranberry local deployment → in-game inspection → further editing.
+## Test commands
 
-## Main features
+Local development tools. Availability depends on your console permissions and the game state.
 
-- **Custom wardrobe content:** register supported custom skins and meshes using generated mod data; make mod items available to local accounts alongside the original catalogue.
-- **In-match cosmetic support:** preserve custom texture aliases when supported items are worn or held in a match, and apply weapon skins to carried weapons. Mod items use their base item's menu and datasheet associations where applicable.
-- **Material appearance integration:** load generated appearance rows and material effects while preserving the original compatibility table.
-- **Character showcase:** four mannequins display the current outfit from front, left, right and back. They follow changes to the player's clothing, weapon and stance.
-- **Practice dummies:** spawn test characters using a predefined kit or the player's current outfit, including supported imported cosmetics and weapon skins.
-- **Environment control:** change sky, clouds, rain and fog during a local session; an August 2017 sky with clouds can be selected as the startup preset.
-- **Local play:** the upstream launcher supports local accounts, wardrobe access, Solo/Duos/Fives and administrator-controlled match testing. Accounts and saves remain separate from online accounts.
-- **Compatibility fixes:** includes a transport parsing correction for an ambiguous 255-byte multi-packet length, addressing a disconnection observed during weapon pickups, and support for applicable in-world console commands in the pregame waiting area.
-
-## In-game testing commands
-
-These are local development and inspection tools, not commands for use on public game servers. Availability depends on console permissions and game state.
-
-| Command | Purpose |
+| Command | What it does |
 | --- | --- |
 | `/skins [filter] [page]` | Browse the skin catalogue. |
-| `/wear <item>` | Equip an item or apply a supported weapon skin. |
-| `/wear off <item\|category>` | Remove selected equipment. |
-| `/model [distance]` | Display four mannequins wearing the player's current outfit. |
-| `/model refresh` / `/model clear` | Refresh or remove the showcase. |
-| `/dummies [count] [spread] [rank] [me]` | Create local practice targets; the optional `me` copies the current outfit. |
-| `/dummies dress me\|kit` / `/dummies clear` | Change the dummy outfit or remove the targets. |
-| `/sky clear\|cloudy\|rain\|fog\|vivid\|none\|<preset>\|list\|reset` | Change or inspect the sky preset. |
+| `/wear <item>` | Wear an item or apply a weapon skin. |
+| `/wear off <item\|category>` | Take something off. |
+| `/model [distance]` · `/model refresh` · `/model clear` | Show, refresh or remove the four mannequins. |
+| `/dummies [count] [spread] [rank] [me]` | Spawn practice targets; `me` dresses them in your outfit. |
+| `/dummies dress me\|kit` · `/dummies clear` | Change the dummies' outfit or remove them. |
+| `/sky clear\|cloudy\|rain\|fog\|vivid\|none\|<preset>\|list\|reset` | Change or inspect the sky. |
 | `/startmatch` | Start a local match as administrator. |
 
-See [MODIFICATIONS.md](MODIFICATIONS.md) for the implementation details. Not every command is available in every state.
+## Get started
 
-## Connecting Asset Studio
+**With Asset Studio (recommended).** Open Studio's **Cranberry** page and follow **Get started**: it downloads this server, opens the launcher so you can install the matching client, and sets up the asset library. After that, every skin you import is one **Play** away.
 
-1. Configure a compatible Cranberry Local installation and back up its local data.
-2. In Asset Studio, open an original game model in Blender and edit the supported geometry, textures or material effects.
-3. Import the edited asset or package into Asset Studio, confirm its template and build for Cranberry with the game and server closed.
-4. Start the compatible modified server and client. Inspect the skin in the wardrobe, on the character and in a local match.
-5. Return to Blender to refine the result. Rebuild the custom content as required.
+**On its own.**
 
-The server-side mod loader uses `CRANBERRY_SKIN_MODS` to locate `skins.json`, with `models.json` and `appearance.bin` beside it. Asset Studio generates these files and the corresponding client resources. The original game data and generated client overlays must match the installed client.
+1. Download the [latest release](https://github.com/diggerkeeper/cranberry-skin-test-server/releases/latest), extract the whole ZIP and run `Cranberry.Launcher.exe` (Windows 10/11 x64).
+2. Create a local account. Keep the administrator option on for the first one.
+3. Press **Install / Repair** to download the matching client (about 14.6 GB), or point Settings at a compatible install.
+4. Press **Play** and leave the launcher open while you play.
 
-Set `CRANBERRY_SKY=Aug2017Clear` for the supported retail August sky with clouds. See the [complete integration and rollback guide](https://github.com/diggerkeeper/h1z1-asset-studio/blob/main/CRANBERRY.md) and [asset package documentation](https://github.com/diggerkeeper/h1z1-asset-studio/blob/main/docs/ASSET_PIPELINE.md).
+Accounts, saves and the default game folder live in `%LOCALAPPDATA%\CranberryCommunity`. The server listens on this PC only (no LAN or public play). Once installed, it runs without Internet.
 
-## Installation and local play
+**Upgrading.** Close the launcher and the game, then copy the new release over your Cranberry Local folder. Your accounts and wardrobe are kept.
 
-The upstream Cranberry Local package targets Windows 10/11 x64. Its [upstream releases](https://github.com/Mixcria/h1z1-pre-season-5-project/releases) provide the baseline launcher/server, not necessarily this repository's modifications.
+## Settings
 
-1. Extract the complete compatible launcher/server ZIP and open `Cranberry.Launcher.exe`.
-2. Create a local account, keeping the administrator option enabled for the first account.
-3. Use **Install / repair** to obtain the matching client, or select an existing compatible installation in Settings. The upstream guide estimates the download at approximately 14.6 GB.
-4. For custom skin testing, install the modified server built from this repository according to the linked integration guide.
-5. Click **Play** and keep the launcher open during the session.
+Set these environment variables before starting the launcher.
 
-Local accounts, settings, saves and the default Game directory are stored under `%LOCALAPPDATA%\CranberryCommunity`. The current local preview binds to loopback; LAN/public play is not supported. After complete installation, local play can work without Internet access; downloads and updates require connectivity.
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `CRANBERRY_SKIN_MODS` | set by Studio | Folder with the mod data (`skins.json`, `models.json`, `appearance.bin`). |
+| `CRANBERRY_SKY` | upstream sky | `Aug2017Clear` starts with the retail August sky and clouds. |
+| `CRANBERRY_WORN_EFFECTS` | off | `1` sends material effects on worn items. Currently crashes the client; for experiments only. |
+| `CRANBERRY_LOBBY_EXIT_COUNTDOWN` | off | `1` brings back the 10-second exit countdown in the pre-match lobby. |
+| `CRANBERRY_WARDROBE_RESTORE` | on | `0` starts characters in the starter outfit instead of their saved wardrobe. |
 
-Upstream signed player packages support automatic updates and startup rollback; ordinary developer builds do not auto-update. Do not assume the upstream update feed contains this project's modifications. See [Player guide](PLAYER-GUIDE.txt) and [Releasing](RELEASING.md).
+## Build
 
-## Build and verification
-
-Requires Windows and the .NET 10 SDK.
+Windows with the .NET 10 SDK.
 
 ```powershell
 ./Build-Local.ps1 -Output ./artifacts/Cranberry-Local -Zip
 dotnet test ./server/Cranberry.slnx -c Release
 ```
 
-The source version is `0.2.0-preview.2`, with modifications based on upstream `main` at commit `6156161` (after that preview). Build and test a fresh package before deployment. Automated checks and successful compilation do not replace a real-client playtest.
+Based on upstream `0.2.0-preview.2` (commit `6156161`). Passing tests are not a playtest: always check a fresh build in the real client. See [Technical changes](MODIFICATIONS.md) · [Contributing](CONTRIBUTING.md) · [Releasing](RELEASING.md) · [Automatic updates](docs/AUTOMATIC-UPDATES.md) · [Restoration](docs/RESTORATION.md).
 
-Useful references: [Technical changes](MODIFICATIONS.md) · [Contributing](CONTRIBUTING.md) · [Release process](RELEASING.md) · [Automatic updates](docs/AUTOMATIC-UPDATES.md) · [Restoration](docs/RESTORATION.md).
+## Limits
 
-## Scope and limitations
+A work-in-progress test environment for one historical client. Custom cosmetics depend on compatible geometry, material bindings, texture formats and client files. Full shader parity, every model variant and distant LODs are not guaranteed. No official account integration, no public matchmaking, no new game client.
 
-This is a work-in-progress local testing environment for a specific historical client. Custom cosmetics depend on compatible geometry, material bindings, aliases, texture formats and client-side files. Full shader parity, all model variants, distant LODs and every possible cosmetic are not guaranteed. Verify each asset in the actual client. This project does not provide official online account integration, public matchmaking or a complete new game client.
+## Credits and licence
 
-## Credits and licensing
+Original Cranberry by **Mixcria**, © 2026, under the [MIT License](LICENSE). This repository keeps the upstream history and releases its changes under the same licence. It is not affiliated with or endorsed by Mixcria or the owners of H1Z1.
 
-The original Cranberry project is by **Mixcria**, © 2026, licensed under the [MIT License](LICENSE); this repository retains the upstream history and licenses its modifications under the same license. It is not affiliated with or endorsed by Mixcria or H1Z1.
-
-The MIT license for the code does not grant blanket rights to game clients, maps, models, textures or external compatibility data. See [Third-party notices](THIRD-PARTY-NOTICES.md) for provenance and redistribution limitations. Use game assets only with appropriate rights and permissions.
-
-Upstream gameplay references: [Gameplay 1](https://www.youtube.com/watch?v=qL_Sh2vITYw) · [Gameplay 2](https://www.youtube.com/watch?v=W2wlguQvdXQ).
+The MIT licence covers the code only. It grants no rights to game clients, maps, models, textures or other game data: see [Third-party notices](THIRD-PARTY-NOTICES.md). Use game assets only where you have the rights to do so.
