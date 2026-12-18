@@ -15,6 +15,11 @@ public sealed partial class ZoneService
 
     private sealed record PendingLogout(int WorldGeneration, StationaryCastPosition Position, bool ClientManaged);
 
+    /// <summary>Off by default: leaving the pre-match lobby is immediate. CRANBERRY_LOBBY_EXIT_COUNTDOWN=1
+    /// restores the 10 s cast there (the drop and the match always keep it).</summary>
+    internal static bool LobbyExitCountdown { get; set; } =
+        Environment.GetEnvironmentVariable("CRANBERRY_LOBBY_EXIT_COUNTDOWN")?.Trim() is "1" or "true" or "on";
+
     private void StartLogout(SoeConnection connection, GatewaySessionState state, bool clientManaged = false)
     {
         if (state.LogoutCompleted) return;
@@ -26,7 +31,10 @@ public sealed partial class ZoneService
         // Repeated clicks cannot reset the deadline or schedule a second completion.
         if (state.PendingLogout is not null) return;
 
-        if (state.Match == MatchStep.Ended
+        // Leaving the pre-match lobby ("Waiting for players") is immediate: nothing to escape from
+        // there. CRANBERRY_LOBBY_EXIT_COUNTDOWN=1 brings the 10 s cast back.
+        if (state.Match == MatchStep.Lobby && !LobbyExitCountdown
+            || state.Match == MatchStep.Ended
             || state.Match == MatchStep.InMatch && (state.DeathSent || state.VictorySent)
             || state.Match is not (MatchStep.Lobby or MatchStep.Dropping or MatchStep.InMatch))
         {

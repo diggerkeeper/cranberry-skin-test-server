@@ -90,6 +90,24 @@ public sealed class LogoutIntegrationTests
     }
 
     [Fact]
+    public void LobbyExitIsImmediateByDefault()
+    {
+        using var f = new Fixture("Lobby", lobbyCountdown: false);
+        try
+        {
+            f.RequestExit();
+            Assert.Null(f.Pending);
+            Assert.Equal("Menu", f.Step);
+            Assert.Equal(new byte[] { 0x11, 0x30, 0 }, f.Sent[^1]);
+        }
+        finally
+        {
+            typeof(ZoneService).GetProperty("LobbyExitCountdown", BindingFlags.NonPublic | BindingFlags.Static)!
+                .SetValue(null, true);
+        }
+    }
+
+    [Fact]
     public void ResultsWaitForChoiceAndNativeExitIsImmediate()
     {
         using var f = new Fixture("Ended");
@@ -429,8 +447,11 @@ public sealed class LogoutIntegrationTests
         public object? Pending => Get<object?>("PendingLogout");
         public string Step => Get<object>("Match").ToString()!;
 
-        public Fixture(string step, bool craftCastBar = true, bool leaveOnEnd = false)
+        public Fixture(string step, bool craftCastBar = true, bool leaveOnEnd = false, bool lobbyCountdown = true)
         {
+            // These tests pin the countdown everywhere it can run; the lobby default (immediate) has its own test.
+            typeof(ZoneService).GetProperty("LobbyExitCountdown", BindingFlags.NonPublic | BindingFlags.Static)!
+                .SetValue(null, lobbyCountdown);
             _service = new ZoneService(this, this, new GatewayTicketRegistry(), new ZoneOptions
             { SendProximateItems = false, EnableGas = false,
                 MatchEnd = new Cranberry.Zone.Match.MatchEndOptions { LeaveOnEnd = leaveOnEnd },
