@@ -2,22 +2,17 @@
   <img src="docs/images/hero.webp" alt="Cranberry Skin Test Server" width="100%">
 </p>
 
-<p align="center">
-  <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <b>Français</b>
-</p>
+<p align="center"><a href="README.md">English</a> &nbsp;·&nbsp; <a href="README.zh-CN.md">简体中文</a> &nbsp;·&nbsp; <b>Français</b></p>
 
-<p align="center">
-  <a href="https://github.com/diggerkeeper/cranberry-skin-test-server/releases/latest"><b>Télécharger</b></a> ·
-  <a href="https://github.com/diggerkeeper/h1z1-asset-studio">H1Z1 Asset Studio</a> ·
-  <a href="MODIFICATIONS.md">Modifications</a> ·
-  <a href="PLAYER-GUIDE.txt">Guide du joueur</a>
-</p>
+<h2 align="center">Vérifiez le rendu de vos créations en mouvement</h2>
+
+<p align="center">Comparez l’aperçu du vestiaire et le rendu en partie sur votre PC avec le client H1Z1: King of the Kill d’août 2017, avant la Combat Update.</p>
+
+<p align="center"><a href="https://github.com/diggerkeeper/cranberry-skin-test-server/releases/latest"><b>Télécharger le serveur</b></a> &nbsp; / &nbsp; <a href="https://github.com/diggerkeeper/h1z1-asset-studio-releases/blob/main/README.fr.md">Studio Hub</a> &nbsp; / &nbsp; <a href="PLAYER-GUIDE.txt">Guide de jeu</a> &nbsp; / &nbsp; <a href="MODIFICATIONS.md">Modifications</a></p>
 
 ---
 
-**Cranberry Skin Test Server** est un serveur local H1Z1: King of the Kill (client d’août 2017, avant la Combat Update) conçu pour une seule chose : porter les apparences que vous créez et voir exactement comment le vrai jeu les affiche, dans la garde-robe, sur votre personnage et en partie.
-
-C’est une version modifiée du [Cranberry de Mixcria](https://github.com/Mixcria/h1z1-pre-season-5-project) et la partie en jeu de [H1Z1 Asset Studio](https://github.com/diggerkeeper/h1z1-asset-studio) : Studio crée l’apparence, ce serveur la charge, le client d’origine la dessine.
+C’est une version modifiée du [Cranberry de Mixcria](https://github.com/Mixcria/h1z1-pre-season-5-project) et la partie en jeu de [H1Z1 Asset Studio](https://github.com/diggerkeeper/h1z1-asset-studio-releases/blob/main/README.fr.md) : Studio crée l’apparence, ce serveur la charge, le client d’origine la dessine.
 
 ## Pourquoi
 

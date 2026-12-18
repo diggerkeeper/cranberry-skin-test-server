@@ -2,22 +2,17 @@
   <img src="docs/images/hero.webp" alt="Cranberry Skin Test Server" width="100%">
 </p>
 
-<p align="center">
-  <a href="README.md">English</a> · <b>简体中文</b> · <a href="README.fr.md">Français</a>
-</p>
+<p align="center"><a href="README.md">English</a> &nbsp;·&nbsp; <b>简体中文</b> &nbsp;·&nbsp; <a href="README.fr.md">Français</a></p>
 
-<p align="center">
-  <a href="https://github.com/diggerkeeper/cranberry-skin-test-server/releases/latest"><b>下载</b></a> ·
-  <a href="https://github.com/diggerkeeper/h1z1-asset-studio">H1Z1 Asset Studio</a> ·
-  <a href="MODIFICATIONS.md">改动说明</a> ·
-  <a href="PLAYER-GUIDE.txt">玩家指南</a>
-</p>
+<h2 align="center">从衣柜预览到实战，检查皮肤穿戴效果</h2>
+
+<p align="center">在本机运行 Combat Update 前的 H1Z1: King of the Kill（2017 年 8 月版），对比衣柜、角色和局内的显示效果。</p>
+
+<p align="center"><a href="https://github.com/diggerkeeper/cranberry-skin-test-server/releases/latest"><b>下载服务器</b></a> &nbsp; / &nbsp; <a href="https://github.com/diggerkeeper/h1z1-asset-studio-releases/blob/main/README.zh-CN.md">Studio Hub</a> &nbsp; / &nbsp; <a href="PLAYER-GUIDE.txt">玩家指南</a> &nbsp; / &nbsp; <a href="MODIFICATIONS.md">改动记录</a></p>
 
 ---
 
-**Cranberry Skin Test Server** 是一个本地的 H1Z1: King of the Kill 服务器（2017 年 8 月客户端，战斗更新之前），专门做一件事：让你穿上自己做的皮肤，看看原版游戏到底怎么渲染它——在衣柜里、在角色身上、在比赛中。
-
-它基于 [Mixcria 的 Cranberry](https://github.com/Mixcria/h1z1-pre-season-5-project) 修改，是 [H1Z1 Asset Studio](https://github.com/diggerkeeper/h1z1-asset-studio) 的游戏内测试端：Studio 负责做皮肤，这个服务器负责加载，原版客户端负责画出来。
+它基于 [Mixcria 的 Cranberry](https://github.com/Mixcria/h1z1-pre-season-5-project) 修改，是 [H1Z1 Asset Studio](https://github.com/diggerkeeper/h1z1-asset-studio-releases/blob/main/README.zh-CN.md) 的游戏内测试端：Studio 负责做皮肤，这个服务器负责加载，原版客户端负责画出来。
 
 ## 为什么需要它
 

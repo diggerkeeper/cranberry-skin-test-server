@@ -2,22 +2,17 @@
   <img src="docs/images/hero.webp" alt="Cranberry Skin Test Server" width="100%">
 </p>
 
-<p align="center">
-  <b>English</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.fr.md">Français</a>
-</p>
+<p align="center"><b>English</b> &nbsp;·&nbsp; <a href="README.zh-CN.md">简体中文</a> &nbsp;·&nbsp; <a href="README.fr.md">Français</a></p>
 
-<p align="center">
-  <a href="https://github.com/diggerkeeper/cranberry-skin-test-server/releases/latest"><b>Download</b></a> ·
-  <a href="https://github.com/diggerkeeper/h1z1-asset-studio">H1Z1 Asset Studio</a> ·
-  <a href="MODIFICATIONS.md">What changed</a> ·
-  <a href="PLAYER-GUIDE.txt">Player guide</a>
-</p>
+<h2 align="center">See how a skin looks in motion</h2>
+
+<p align="center">Compare the wardrobe preview with what your character wears in a match. Test locally in H1Z1: King of the Kill, August 2017, before the Combat Update.</p>
+
+<p align="center"><a href="https://github.com/diggerkeeper/cranberry-skin-test-server/releases/latest"><b>Download server</b></a> &nbsp; / &nbsp; <a href="https://github.com/diggerkeeper/h1z1-asset-studio-releases">Studio Hub</a> &nbsp; / &nbsp; <a href="PLAYER-GUIDE.txt">Player guide</a> &nbsp; / &nbsp; <a href="MODIFICATIONS.md">Changes</a></p>
 
 ---
 
-**Cranberry Skin Test Server** is a local H1Z1: King of the Kill server (August 2017 client, before the Combat Update) built for one job: letting you wear the skins you make and see exactly how the real game renders them, in the wardrobe, on your character and in a match.
-
-It is a modified version of [Mixcria's Cranberry](https://github.com/Mixcria/h1z1-pre-season-5-project) and the in-game half of [H1Z1 Asset Studio](https://github.com/diggerkeeper/h1z1-asset-studio): Studio makes the skin, this server loads it, the original client draws it.
+It is a modified version of [Mixcria's Cranberry](https://github.com/Mixcria/h1z1-pre-season-5-project) and the in-game half of [H1Z1 Asset Studio](https://github.com/diggerkeeper/h1z1-asset-studio-releases): Studio makes the skin, this server loads it, the original client draws it.
 
 ## Why
 
