@@ -328,7 +328,7 @@ public static class AugustWardrobeVisuals
                 modelName,
                 entry.EquipmentSlotId,
                 TextureAlias: entry.TextureAlias,
-                EffectId: Appearance.AugustMaterialEffects.EffectIdFor(entry.RewardItemId),
+                EffectId: Appearance.AugustMaterialEffects.WornEffectIdFor(entry.RewardItemId),
                 ShaderParameterGroupId: shaderGroup,
                 AppearanceIds: appearanceRows);
 

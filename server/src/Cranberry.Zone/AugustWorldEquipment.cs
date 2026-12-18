@@ -406,7 +406,7 @@ public static class AugustWorldEquipmentVisuals
             {
                 ModelName = RetintOnly ? attachment.ModelName : selectedModel,
                 TextureAlias = selected.TextureAlias,
-                EffectId = AugustMaterialEffects.EffectIdFor(selected.RewardItemId),
+                EffectId = AugustMaterialEffects.WornEffectIdFor(selected.RewardItemId),
                 AppearanceIds = appearance?.AppearanceRowsFor(selected.RewardItemId, rowGender) ?? [],
             };
         }

@@ -34,4 +34,15 @@ public static class AugustMaterialEffects
     /// <summary>The material effect a reward item composites, or 0 for a plain tint skin.</summary>
     public static uint EffectIdFor(uint rewardItemId) =>
         ByRewardItemId.TryGetValue(rewardItemId, out uint effectId) ? effectId : CranberrySkinMods.EffectFor(rewardItemId);
+
+    /// <summary>
+    /// The effect id sent on a WORN attachment (wardrobe and pickups). Off by default: on
+    /// 2026-12-18 sending a weapon-style multiscroll effect on clothing made the character vanish in
+    /// the lobby and crashed the client when zoning into a match. Set CRANBERRY_WORN_EFFECTS=1 to
+    /// try it again; the held weapon always sends its effect.
+    /// </summary>
+    public static bool WornEffects { get; } =
+        Environment.GetEnvironmentVariable("CRANBERRY_WORN_EFFECTS")?.Trim().ToLowerInvariant() is "1" or "true" or "on";
+
+    public static uint WornEffectIdFor(uint rewardItemId) => WornEffects ? EffectIdFor(rewardItemId) : 0;
 }
