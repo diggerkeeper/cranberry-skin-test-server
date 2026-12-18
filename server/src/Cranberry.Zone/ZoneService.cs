@@ -2952,6 +2952,29 @@ public sealed partial class ZoneService : ISoeService
     }
 
     /// <summary>
+    /// The material effect of each worn inventory item on its slot's attachment. A worn item that
+    /// came from the wardrobe at bootstrap keeps the wardrobe's attachment (the loot roster has no
+    /// mesh for a Studio skin), and that attachment carries no effect, so the item's own effect is
+    /// put on it here. The held weapon has its own path.
+    /// </summary>
+    private static void ApplyWornMaterialEffects(
+        List<CharacterEquipmentAttachment> dressed,
+        PlayerInventory inventory)
+    {
+        foreach (KeyValuePair<uint, InventoryItemInstance> equipped in inventory.EquipmentSlots)
+        {
+            if (equipped.Key == BodySlots.RightHand)
+                continue;
+            uint effect = Appearance.AugustMaterialEffects.EffectIdFor(equipped.Value.DisplayDefinitionId);
+            if (effect == 0)
+                continue;
+            int index = dressed.FindIndex(attachment => attachment.SlotId == equipped.Key);
+            if (index >= 0 && dressed[index].EffectId == 0)
+                dressed[index] = dressed[index] with { EffectId = effect };
+        }
+    }
+
+    /// <summary>
     /// Match flow phase 3-4: BR HUD gate, "Waiting for players", countdown, StartMatch, then the
     /// air spawn with WaitForTeleport — the client answers with SynchronizedTeleport.ClientReady
     /// once it has loaded, and the release is sent from the dispatcher.
@@ -7879,6 +7902,8 @@ public sealed partial class ZoneService : ISoeService
 
             ApplyActiveHandVisual(dressed, inventory, state);
             ApplyHoodState(dressed, inventory, state);
+            if (!state.MaskWornEffects)
+                ApplyWornMaterialEffects(dressed, inventory);
 
             // HONEST LABEL (rewritten by the wave-5 verify pass — the wave-4 text below it
             // described the deleted MeshFor/ReplaceAttachmentSlot loop and had become the OPPOSITE
