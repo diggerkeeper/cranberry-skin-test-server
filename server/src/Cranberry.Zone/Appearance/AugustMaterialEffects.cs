@@ -36,13 +36,13 @@ public static class AugustMaterialEffects
         ByRewardItemId.TryGetValue(rewardItemId, out uint effectId) ? effectId : CranberrySkinMods.EffectFor(rewardItemId);
 
     /// <summary>
-    /// The effect id sent on a WORN attachment (wardrobe and pickups). Off by default: on
-    /// 2026-12-18 sending a weapon-style multiscroll effect on clothing made the character vanish in
-    /// the lobby and crashed the client when zoning into a match. Set CRANBERRY_WORN_EFFECTS=1 to
-    /// try it again; the held weapon always sends its effect.
+    /// The effect id sent on a WORN attachment (wardrobe, previews and pickups). On by default
+    /// since 2026-12-18: the character that vanished when it was first tried that morning was the
+    /// skull-mask skins' LOD alias rows (Studio 0.49.102), not the effects. Set
+    /// CRANBERRY_WORN_EFFECTS=0 to turn worn effects off; the held weapon always sends its effect.
     /// </summary>
     public static bool WornEffects { get; } =
-        Environment.GetEnvironmentVariable("CRANBERRY_WORN_EFFECTS")?.Trim().ToLowerInvariant() is "1" or "true" or "on";
+        Environment.GetEnvironmentVariable("CRANBERRY_WORN_EFFECTS")?.Trim().ToLowerInvariant() is not ("0" or "false" or "off");
 
     public static uint WornEffectIdFor(uint rewardItemId) => WornEffects ? EffectIdFor(rewardItemId) : 0;
 }

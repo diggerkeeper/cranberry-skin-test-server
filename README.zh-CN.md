@@ -76,7 +76,7 @@
 | --- | --- | --- |
 | `CRANBERRY_SKIN_MODS` | 由 Studio 设置 | 模组数据所在文件夹（`skins.json`、`models.json`、`appearance.bin`）。 |
 | `CRANBERRY_SKY` | 上游天空 | `Aug2017Clear` 用正式服 8 月的天空和云开局。 |
-| `CRANBERRY_WORN_EFFECTS` | 关 | `1` 给穿戴物品发送材质特效。目前会让客户端崩溃，仅供实验。 |
+| `CRANBERRY_WORN_EFFECTS` | 开 | `0` 关闭穿戴物品的材质特效（流动光效）；手持武器的特效不受影响。 |
 | `CRANBERRY_LOBBY_EXIT_COUNTDOWN` | 关 | `1` 恢复开赛前大厅的 10 秒退出倒计时。 |
 | `CRANBERRY_WARDROBE_RESTORE` | 开 | `0` 让角色穿初始装扮，而不是保存的衣柜搭配。 |
 

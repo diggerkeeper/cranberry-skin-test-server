@@ -76,7 +76,7 @@ Set these environment variables before starting the launcher.
 | --- | --- | --- |
 | `CRANBERRY_SKIN_MODS` | set by Studio | Folder with the mod data (`skins.json`, `models.json`, `appearance.bin`). |
 | `CRANBERRY_SKY` | upstream sky | `Aug2017Clear` starts with the retail August sky and clouds. |
-| `CRANBERRY_WORN_EFFECTS` | off | `1` sends material effects on worn items. Currently crashes the client; for experiments only. |
+| `CRANBERRY_WORN_EFFECTS` | on | `0` turns off material effects (flowing shimmer) on worn items; the held weapon keeps its effect. |
 | `CRANBERRY_LOBBY_EXIT_COUNTDOWN` | off | `1` brings back the 10-second exit countdown in the pre-match lobby. |
 | `CRANBERRY_WARDROBE_RESTORE` | on | `0` starts characters in the starter outfit instead of their saved wardrobe. |
 

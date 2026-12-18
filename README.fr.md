@@ -76,7 +76,7 @@ Définissez ces variables d’environnement avant de lancer le lanceur.
 | --- | --- | --- |
 | `CRANBERRY_SKIN_MODS` | défini par Studio | Dossier des données de mod (`skins.json`, `models.json`, `appearance.bin`). |
 | `CRANBERRY_SKY` | ciel d’origine | `Aug2017Clear` démarre avec le ciel et les nuages d’août 2017. |
-| `CRANBERRY_WORN_EFFECTS` | désactivé | `1` envoie les effets de matériau des objets portés. Fait actuellement planter le client ; pour expérimenter seulement. |
+| `CRANBERRY_WORN_EFFECTS` | activé | `0` désactive les effets de matériau (reflets animés) des objets portés ; l'arme en main garde le sien. |
 | `CRANBERRY_LOBBY_EXIT_COUNTDOWN` | désactivé | `1` rétablit le compte à rebours de 10 secondes dans le lobby d’avant-partie. |
 | `CRANBERRY_WARDROBE_RESTORE` | activé | `0` démarre les personnages dans la tenue de départ au lieu de leur garde-robe enregistrée. |
 
