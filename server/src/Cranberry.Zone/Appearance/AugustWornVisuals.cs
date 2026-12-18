@@ -212,7 +212,8 @@ public static class AugustWornVisuals
         IReadOnlySet<uint>? attachableBodySlots = null,
         Func<uint, bool>? definesShaderGroup = null,
         Func<uint, string, uint>? skinRewardFor = null,
-        Func<uint, uint>? shaderGroupFor = null)
+        Func<uint, uint>? shaderGroupFor = null,
+        bool materialEffects = true)
     {
         ArgumentNullException.ThrowIfNull(attachments);
         ArgumentNullException.ThrowIfNull(worn);
@@ -286,7 +287,7 @@ public static class AugustWornVisuals
                 TintAlias: "Default",
                 // D338: a material-effect skin (Infernal, Showdown, Frostbite...) is carried by
                 // this id, not by a shader group; 0 for a plain tint.
-                EffectId: AugustMaterialEffects.EffectIdFor(rowItem),
+                EffectId: materialEffects ? AugustMaterialEffects.EffectIdFor(rowItem) : 0,
                 ShaderParameterGroupId:
                     definesShaderGroup is not null && definesShaderGroup(group)
                         ? group

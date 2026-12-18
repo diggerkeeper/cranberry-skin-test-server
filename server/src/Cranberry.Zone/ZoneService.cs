@@ -2917,6 +2917,41 @@ public sealed partial class ZoneService : ISoeService
     }
 
     /// <summary>
+    /// A worn skin's material effect (a Studio shimmer on a crown) at lobby arrival. The zoning
+    /// dress goes out before the inventory exists, so it is the wardrobe's look and carries no
+    /// effect; until now the effect appeared only after dropping the item and picking it up again,
+    /// because the pickup's per-slot 94/02 update is built from the inventory. This repeats that
+    /// pickup shape: an effect-free full dress with slots (the drop's packet) as the baseline,
+    /// then the normal dress, which the delta path turns into a 94/02 for each slot whose
+    /// attachment gained its effect. Nothing is sent when no worn item has an effect.
+    /// </summary>
+    private void RefreshWornEffects(SoeConnection connection, GatewaySessionState state, string reason)
+    {
+        if (state.Match is not (MatchStep.Lobby or MatchStep.InMatch)
+            || state.Inventory is not PlayerInventory inventory
+            || !inventory.EquipmentSlots.Any(equipped => equipped.Key != BodySlots.RightHand
+                && Appearance.AugustMaterialEffects.EffectIdFor(equipped.Value.DisplayDefinitionId) != 0))
+        {
+            return;
+        }
+
+        if (state.EquipmentDress is null || !state.Dress.HasBaseline)
+        {
+            state.MaskWornEffects = true;
+            try
+            {
+                SendCharacterAppearance(connection, state, reason + ", baseline");
+            }
+            finally
+            {
+                state.MaskWornEffects = false;
+            }
+        }
+
+        SendCharacterAppearance(connection, state, reason);
+    }
+
+    /// <summary>
     /// Match flow phase 3-4: BR HUD gate, "Waiting for players", countdown, StartMatch, then the
     /// air spawn with WaitForTeleport — the client answers with SynchronizedTeleport.ClientReady
     /// once it has loaded, and the release is sent from the dispatcher.
@@ -2940,6 +2975,7 @@ public sealed partial class ZoneService : ISoeService
             SendInventoryActionState(connection, state);
         }
         state.LobbyHudSent = true;
+        RefreshWornEffects(connection, state, "worn effects at lobby arrival");
         // ClientIsReady has created the Z2 actor. Pregame players participate in the
         // same visibility and voice projection as released players.
         NotePeerInMatch(state, inMatch: true);
@@ -7838,7 +7874,8 @@ public sealed partial class ZoneService : ISoeService
                 // colourway on 2026-09-03 19:5x while eighteen selections sat unused.
                 // CRANBERRY_WORN_SKINS_IN_WORLD=0 puts the base rows back.
                 WornSkinRewardResolver(state),
-                WornSkinShaderGroupResolver(state));
+                WornSkinShaderGroupResolver(state),
+                materialEffects: !state.MaskWornEffects);
 
             ApplyActiveHandVisual(dressed, inventory, state);
             ApplyHoodState(dressed, inventory, state);
@@ -9784,6 +9821,11 @@ public sealed partial class ZoneService : ISoeService
         /// — and the second must be a no-op rather than a second countdown.
         /// </summary>
         public bool LobbyHudSent { get; set; }
+
+        /// <summary>
+        /// True only while RefreshWornEffects lays down its effect-free baseline dress.
+        /// </summary>
+        public bool MaskWornEffects { get; set; }
 
         /// <summary>
         /// docs/113 §3: the balances this session is holding, by <c>Currency.txt</c> id. Seeded
