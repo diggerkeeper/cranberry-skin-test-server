@@ -321,10 +321,14 @@ public static class AugustWardrobeVisuals
                 shaderGroup = 0;
             }
 
+            // A worn skin's material effect (a Studio-made shimmer on a necklace, a hoodie) rides
+            // the attachment's effectId exactly as the held weapon's does (D338). It used to be 0
+            // on every worn piece, so effects on clothing and accessories never showed.
             var attachment = new CharacterEquipmentAttachment(
                 modelName,
                 entry.EquipmentSlotId,
                 TextureAlias: entry.TextureAlias,
+                EffectId: Appearance.AugustMaterialEffects.EffectIdFor(entry.RewardItemId),
                 ShaderParameterGroupId: shaderGroup,
                 AppearanceIds: appearanceRows);
 
