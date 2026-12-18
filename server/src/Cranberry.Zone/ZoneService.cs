@@ -7803,6 +7803,9 @@ public sealed partial class ZoneService : ISoeService
                 {
                     var preview = new CharacterEquipmentAttachment(model, previewSlot,
                         TextureAlias: selectedPreview.TextureAlias,
+                        // The Gear editor's head preview (a helmet or mask skin shown on the menu
+                        // body) carries the skin's material effect like the worn wardrobe does.
+                        EffectId: Appearance.AugustMaterialEffects.WornEffectIdFor(selectedPreview.RewardItemId),
                         ShaderParameterGroupId: _dynamicAppearance?.ShaderGroupFor(selectedPreview.RewardItemId, state.Gender) ?? 0,
                         AppearanceIds: _dynamicAppearance?.AppearanceRowsFor(selectedPreview.RewardItemId, state.Gender));
                     attachments = [.. attachments.Where(a => a.SlotId != previewSlot), preview];
@@ -7820,6 +7823,10 @@ public sealed partial class ZoneService : ISoeService
             if (!string.IsNullOrWhiteSpace(model))
             {
                 var preview = BuildActiveHandAttachment(prototype, state, model, baseShader);
+                // The weapon skin picked in the Gear editor shows its material effect, as it does
+                // in the hand in a match.
+                if (preview.EffectId == 0 && state.MenuWeaponPreview is { } pickedWeapon)
+                    preview = preview with { EffectId = Appearance.AugustMaterialEffects.EffectIdFor(pickedWeapon.RewardItemId) };
                 attachments = [.. attachments.Where(a => a.SlotId != BodySlots.RightHand), preview];
             }
         }
