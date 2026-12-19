@@ -34,6 +34,15 @@ public static class CranberrySkinMods
         Models.GroupBy(m => m.File, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First().File, StringComparer.OrdinalIgnoreCase);
 
+    private static readonly Dictionary<uint, string> ModelFilesById =
+        Models.GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First().File);
+
+    /// <summary>The file a mod mesh id (mods/models.json) names, or the empty string. The generated
+    /// August model catalogue does not know these ids, so anything that reads a row's body from its
+    /// model file has to look here as well.</summary>
+    public static string ModelFileFor(uint modelId) =>
+        ModelFilesById.TryGetValue(modelId, out string? file) ? file : string.Empty;
+
     /// <summary>True when a mod mesh of this name ships in the local override pack.</summary>
     public static bool ShipsModel(string fileName, out string canonical) =>
         ModelNames.TryGetValue(fileName, out canonical!);

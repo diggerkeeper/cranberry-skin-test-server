@@ -325,10 +325,25 @@ public sealed class AugustDynamicAppearanceTable
     private static uint OtherBody(uint gender) =>
         gender == CharacterVisuals.Female ? CharacterVisuals.Male : CharacterVisuals.Female;
 
-    private uint BakedGenderOfRow(uint rowId) =>
-        _rowsById.TryGetValue(rowId, out AugustAppearanceRow row)
-            ? Appearance.AugustSkinCensus.BakedGenderOf(AugustModelCatalog.FileNameFor(row.ModelId))
-            : 0;
+    private uint BakedGenderOfRow(uint rowId)
+    {
+        if (!_rowsById.TryGetValue(rowId, out AugustAppearanceRow row))
+        {
+            return 0;
+        }
+
+        // Studio meshes (mods/models.json ids, 30000+) are not in the generated August catalogue.
+        // Without this lookup their rows never reorder, and an item whose male row comes first
+        // (every Studio mesh skin so far) put the MALE mesh on a female character: the client
+        // could not bind it to her skeleton and dropped her whole model.
+        string file = AugustModelCatalog.FileNameFor(row.ModelId);
+        if (string.IsNullOrEmpty(file))
+        {
+            file = CranberrySkinMods.ModelFileFor(row.ModelId);
+        }
+
+        return Appearance.AugustSkinCensus.BakedGenderOf(file);
+    }
 
     /// <summary>
     /// The appearance rows this server actually puts on the wire for one item, in wire order, with
