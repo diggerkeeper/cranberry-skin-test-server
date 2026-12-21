@@ -145,6 +145,13 @@ public sealed class LocalEdition : IDisposable
             start.Environment["CRANBERRY_CLIENT_LOGS"] = Path.Combine(Settings.InstallDirectory, "Logs");
             start.Environment["CRANBERRY_WARDROBE_STORE"] = Path.Combine(Root, "state", "wardrobe");
             start.Environment["CRANBERRY_LOCAL_MANAGED"] = "1";
+            if (Environment.GetEnvironmentVariable("H1_STUDIO_MODE") == "play")
+            {
+                if (Environment.GetEnvironmentVariable("H1_STUDIO_SAFE_FX") == "1")
+                    start.Environment["CRANBERRY_SINGLE_WORN_FX"] = "1";
+                if (Guid.TryParseExact(Environment.GetEnvironmentVariable("H1_STUDIO_PANEL"), "N", out var panel))
+                    start.Environment["CRANBERRY_STUDIO_PANEL"] = panel.ToString("N");
+            }
             start.ArgumentList.Add(Path.Combine(Root, "cranberry.json"));
             start.ArgumentList.Add(Root);
             start.ArgumentList.Add(_ports.Login.ToString());

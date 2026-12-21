@@ -32,7 +32,7 @@ public class CommandCatalogTests
 
     /// <summary>The skin-test build's own commands and aliases (MODIFICATIONS.md).</summary>
     private static readonly string[] LocalModNames =
-        ["wear", "skin", "skins", "mods", "dummies", "dummy", "jiaren", "sky", "weather", "clouds", "model", "mote", "mannequin", "models"];
+        ["wear", "skin", "skins", "mods", "dummies", "dummy", "jiaren", "sky", "weather", "clouds", "model", "mote", "mannequin", "models", "time"];
 
     [Fact]
     public void TheShippedNamesAreExactlyTheOnesOfAppendixA()
@@ -130,7 +130,7 @@ public class CommandCatalogTests
 
         // 43 commands, of which the nine LATER rows are chute, speed, give, kit, drop, players,
         // evict, tier, tphere. If this number moves, a backend either landed or regressed.
-        Assert.Equal(51 + 5, registry.Commands.Count);   // + wear, skins, dummies, sky, model
+        Assert.Equal(51 + 6, registry.Commands.Count);   // + wear, skins, dummies, sky, model, time
         Assert.Equal(0, registry.NotYetCount);
         Assert.Contains($"{63 + LocalModNames.Length} names", registry.Summary);
         Assert.Contains("0 refused last run", registry.Summary);

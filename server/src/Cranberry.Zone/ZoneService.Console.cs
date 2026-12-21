@@ -257,6 +257,7 @@ public sealed partial class ZoneService
         }
 
         engine.OnClientIsReady(BuildConsoleContext(connection, state), state.DevConsole, zoning);
+        StartStudioPanel(connection, state, engine);
     }
 
     /// <summary>

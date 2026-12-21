@@ -29,7 +29,7 @@ internal sealed partial class MainForm
                     UpdateSessionView();
                     updateSession?.Ready();
                     if (!string.IsNullOrEmpty(updateSession?.Notice)) _status.Text = updateSession.Notice;
-                    else await TryRememberedSignIn();
+                    if (StudioMode || string.IsNullOrEmpty(updateSession?.Notice)) await TryRememberedSignIn();
                 }
             }
             catch (OperationCanceledException) when (_localHostStop.IsCancellationRequested) { }
@@ -40,7 +40,7 @@ internal sealed partial class MainForm
                     updateSession.Failed(ex);
                     if (!IsDisposed && !Disposing) Close();
                 }
-                else if (!IsDisposed && !Disposing) _status.Text = Friendly(ex);
+                else if (!IsDisposed && !Disposing) { _status.Text = Friendly(ex); ShowStudioError(); }
             }
         });
         if (updateSession is not null) Shown += async (_, _) =>

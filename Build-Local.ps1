@@ -25,9 +25,9 @@ if (-not $Output) { $Output = Join-Path $repo 'artifacts\Cranberry-Local' }
 $Output = [IO.Path]::GetFullPath($Output)
 if (Test-Path -LiteralPath $Output) { throw 'Choose a new output directory to keep existing releases intact.' }
 $artifacts = $Output + '-build'
-dotnet publish (Join-Path $repo 'server\src\Cranberry.Host\Cranberry.Host.csproj') -c Release -r win-x64 --self-contained true --artifacts-path (Join-Path $artifacts 'server') -o (Join-Path $Output 'runtime') -v minimal
+dotnet publish -m:1 -p:UseSharedCompilation=false (Join-Path $repo 'server\src\Cranberry.Host\Cranberry.Host.csproj') -c Release -r win-x64 --self-contained true --artifacts-path (Join-Path $artifacts 'server') -o (Join-Path $Output 'runtime') -v minimal
 if ($LASTEXITCODE -ne 0) { throw 'Server publish failed.' }
-dotnet publish (Join-Path $repo 'launcher\src\Cranberry.Launcher\Cranberry.Launcher.csproj') -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:LauncherRelease=0 --artifacts-path (Join-Path $artifacts 'launcher') -o $Output -v minimal
+dotnet publish -m:1 -p:UseSharedCompilation=false (Join-Path $repo 'launcher\src\Cranberry.Launcher\Cranberry.Launcher.csproj') -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:LauncherRelease=0 --artifacts-path (Join-Path $artifacts 'launcher') -o $Output -v minimal
 if ($LASTEXITCODE -ne 0) { throw 'Launcher publish failed.' }
 Copy-Item -LiteralPath (Join-Path $repo 'package') -Destination (Join-Path $Output 'package') -Recurse
 Copy-Item -LiteralPath (Join-Path $repo 'compatibility\dynamicAppearance.bin') -Destination (Join-Path $Output 'runtime\Data\dynamicAppearance.bin')
@@ -36,6 +36,7 @@ Copy-Item -LiteralPath (Join-Path $repo 'THIRD-PARTY-NOTICES.md') -Destination (
 Copy-Item -LiteralPath (Join-Path $repo 'Start-Cranberry-FastPlay.cmd') -Destination (Join-Path $Output 'Start-Cranberry-FastPlay.cmd')
 $baseline = Get-Content -LiteralPath (Join-Path $repo 'provenance\source-baseline.json') -Raw | ConvertFrom-Json
 $definition = [ordered]@{
+    StudioSetup = 1
     Version = 1
     ReleaseId = $Version + '-local-' + $baseline.sourceId
     GameManifestSha256 = (Get-FileHash -LiteralPath (Join-Path $Output 'package\game-manifest.json') -Algorithm SHA256).Hash

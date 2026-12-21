@@ -31,7 +31,17 @@ internal sealed partial class MainForm : Form
         // once they are up, in EnableLocalEdition / EnableLocalHost).
         // Fast play (Studio's Play button, Start-Cranberry-FastPlay.cmd): stay out of sight; the window
         // comes back only if a sign-in needs the user.
-        if (Environment.GetEnvironmentVariable("CRANBERRY_LOCAL_FAST_PLAY") == "1") WindowState = FormWindowState.Minimized;
+        if (StudioMode) {
+            ShowInTaskbar = false;
+            Opacity = 0;
+            Shown += (_, _) => Hide();
+            PreparePanel();
+            ReportStudio("Starting Cranberry Local");
+            FormClosed += (_, _) => { _studioTimer.Dispose(); _tools?.Dispose(); };
+            _studioTimer.Tick += (_, _) => StudioTick();
+            _studioTimer.Start();
+        }
+        else if (Environment.GetEnvironmentVariable("CRANBERRY_LOCAL_FAST_PLAY") == "1") WindowState = FormWindowState.Minimized;
         Shown += async (_, _) => await TryRememberedSignIn();
         FormClosing += async (_, e) =>
         {
@@ -170,11 +180,11 @@ internal sealed partial class MainForm : Form
     private async Task TryRememberedSignIn()
     {
         if (_session is not null || _preview || _startingLocalHost || _autoSigningIn) return;
-        bool fastPlay = Environment.GetEnvironmentVariable("CRANBERRY_LOCAL_FAST_PLAY") == "1";
+        bool fastPlay = StudioMode || Environment.GetEnvironmentVariable("CRANBERRY_LOCAL_FAST_PLAY") == "1";
         var stored = RememberedSignIn.Load(Program.SettingsPath, _settings.ServerUrl);
         // Fast play on the host PC needs no remembered token: the local owner code signs the host in.
         string? ownerCode = fastPlay ? LocalOwnerCode(_settings) : null;
-        if (stored is null && ownerCode is null) return;
+        if (stored is null && ownerCode is null) { ShowStudioError(); return; }
         bool signedIn = false;
         _autoSigningIn = true;
         try
@@ -187,6 +197,17 @@ internal sealed partial class MainForm : Form
                     try
                     {
                         CompleteSignIn(await Post<AuthSession>("api/login/owner", new OwnerSignIn(ownerCode)));
+                        signedIn = true;
+                        return;
+                    }
+                    catch (ApiRefusedException ex) when (StudioMode && stored is null &&
+                        ex.Status == System.Net.HttpStatusCode.Unauthorized)
+                    {
+                        // Only the pinned local host can provision its unclaimed owner.
+                        // Registration refuses to replace an existing LocalAccountId.
+                        var name = "Player_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(5));
+                        var secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+                        CompleteSignIn(await Post<AuthSession>("api/register", new Credentials(name, secret, ownerCode)));
                         signedIn = true;
                         return;
                     }
@@ -214,9 +235,19 @@ internal sealed partial class MainForm : Form
         finally { _autoSigningIn = false; }
         if (fastPlay && !signedIn && WindowState == FormWindowState.Minimized)
             WindowState = FormWindowState.Normal;      // something needs the user: show the sign-in page
-        if (!signedIn || !fastPlay) return;
+        if (!signedIn || !fastPlay) { ShowStudioError(); return; }
+        if (StudioInstall)
+        {
+            await InstallOrPlay(false);
+            if (!_studioVerified) ReportStudio("ERROR " + _status.Text);
+            else ReportStudio("OK " + _settings.InstallDirectory);
+            Close();
+            return;
+        }
         await InstallOrPlay(true);
-        if (_game is { HasExited: false }) WindowState = FormWindowState.Minimized;
+        if (_game is { HasExited: false }) {
+            if (StudioMode) Hide(); else WindowState = FormWindowState.Minimized;
+        } else ShowStudioError();
     }
 
     private static string? LocalOwnerCode(LauncherSettings settings)
@@ -266,6 +297,7 @@ internal sealed partial class MainForm : Form
                 _game.Dispose(); _game = null; _gameLease?.Dispose(); _gameLease = null;
                 if (_tunnel is not null) { await _tunnel.DisposeAsync(); _tunnel = null; }
                 _status.Text = "Game closed. Ready to play.";
+                if (StudioMode) { BeginInvoke(Close); return; }
             }
             var state = await Get<LauncherState>("api/state");
             _serverReachable = true;
@@ -311,6 +343,7 @@ internal sealed partial class MainForm : Form
                 var progress = new Progress<InstallProgress>(p =>
                 {
                     if (!progressActive) return;
+                    ReportStudio($"{p.Complete * 100.0 / Math.Max(1, p.Total):F1}%  {p.Message}");
                     _progress.Value = p.Total == 0 ? 0 : (int)Math.Clamp(p.Complete * 100 / p.Total, 0, 100);
                     _status.Text = $"{p.Message}  •  {p.Complete / 1073741824.0:0.00} / {p.Total / 1073741824.0:0.00} GB";
                 });
@@ -319,7 +352,7 @@ internal sealed partial class MainForm : Form
                     // Play does not re-check a game this build already verified: Asset Studio adds its
                     // skins to the packs, and a full check would "repair" them back to stock. Install /
                     // repair still checks everything (rebuild the Studio mods afterwards).
-                    if (!(play && GameInstaller.VerifiedBuild(_settings.InstallDirectory) == manifest.BuildId))
+                    if (!((play || StudioInstall) && GameInstaller.VerifiedBuild(_settings.InstallDirectory) == manifest.BuildId))
                     {
                         var downloads = await DownloadConfiguration.ReadTrustedAsync(_http, _settings, _install.Token);
                         using var installer = GameInstaller.Create(_http, _settings with { ContentBaseUrl = downloads.ContentBaseUrl });
@@ -333,7 +366,7 @@ internal sealed partial class MainForm : Form
                 }
                 _progress.Value = 100;
                 _status.Text = "Game verified. Ready to play.";
-                if (!play) return;
+                if (!play) { _studioVerified = true; return; }
                 _gameLease = new FileStream(GameInstaller.SafePath(_settings.InstallDirectory, ".cranberry.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
                 _tunnel = new GameTunnel();
                 await _tunnel.Connect(_settings, _session!.Token, _install.Token);

@@ -7911,6 +7911,7 @@ public sealed partial class ZoneService : ISoeService
             ApplyHoodState(dressed, inventory, state);
             if (!state.MaskWornEffects)
                 ApplyWornMaterialEffects(dressed, inventory);
+            if (StudioSingleFx) LimitWornEffects(dressed);
 
             // HONEST LABEL (rewritten by the wave-5 verify pass — the wave-4 text below it
             // described the deleted MeshFor/ReplaceAttachmentSlot loop and had become the OPPOSITE
@@ -7974,6 +7975,12 @@ public sealed partial class ZoneService : ISoeService
             return;
         }
 
+        if (StudioSingleFx)
+        {
+            var limited = attachments.ToList();
+            LimitWornEffects(limited);
+            attachments = limited;
+        }
         if (state.HeldWeaponItemGuid != 0)
         {
             // docs/36 §W3: swap the "Fists" mesh out of slot 7 for the weapon's own _3P attachment
@@ -9547,6 +9554,7 @@ public sealed partial class ZoneService : ISoeService
 
     private sealed class GatewaySessionState
     {
+        public bool StudioPanelStarted;
         public SessionDiagnostics? ProductionMetrics;
         public int WorldGeneration { get; set; }
         public PendingMeleeGlass? PendingGlassSwing { get; set; }
