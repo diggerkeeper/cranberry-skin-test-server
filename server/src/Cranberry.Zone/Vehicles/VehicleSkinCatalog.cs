@@ -8,7 +8,7 @@ public readonly record struct VehicleSkinChoice(uint VehicleId, uint ModPoint, u
 /// <summary>August VehicleSkinMods and ClientItemDefinitions.PARAM1.</summary>
 public static class VehicleSkinCatalog
 {
-    public static readonly VehicleSkinChoice[] All =
+    public static readonly VehicleSkinChoice[] Game =
     [
         new(1, 1, 3801, 838),
         new(1, 1, 3802, 840),
@@ -31,6 +31,10 @@ public static class VehicleSkinCatalog
         new(1, 1, 4368, 1148),
         new(1, 1, 4369, 1146),
     ];
+
+    /// <summary>The game's paints, then the ones made in Asset Studio (mods/vehicles.json).</summary>
+    public static readonly VehicleSkinChoice[] All =
+        [.. Game, .. CranberrySkinMods.Vehicles.Select(v => new VehicleSkinChoice(v.Vehicle, 1, v.Item, v.Shader))];
     public static VehicleSkinChoice? Find(uint vehicle, uint modPoint, uint item) =>
         All.Where(s => s.VehicleId == vehicle && s.ModPoint == modPoint && s.ItemId == item)
             .Select(s => (VehicleSkinChoice?)s).FirstOrDefault();

@@ -323,7 +323,12 @@ internal sealed class GamePanel : Form
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         if (!_open) return;
         if (Changed("reply", ref _replyStamp) is { Length: > 1 } reply)
-            Say(string.Join(Environment.NewLine, reply.Skip(1).Select(l => l.TrimStart('*', '-', '+', '?', '!', ' '))));
+        {
+            string said = string.Join(Environment.NewLine, reply.Skip(1).Select(l => l.TrimStart('*', '-', '+', '?', '!', ' ')));
+            Say(said.StartsWith("press PLAY", StringComparison.Ordinal)
+                ? T("现在点游戏里的 PLAY，进大厅后会自动开局", "Now press PLAY in the game; the match then starts by itself", "Cliquez sur PLAY dans le jeu ; la partie démarre ensuite toute seule")
+                : said);
+        }
         if (Changed("state", ref _stateStamp) is { } state)
         {
             foreach (string line in state)

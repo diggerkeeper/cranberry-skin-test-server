@@ -3381,7 +3381,10 @@ public sealed partial class ZoneService : ISoeService
             _options.ParachuteVehicleId,
             OwnerGuid: state.Guid,
             PositionUpdate: update,
-            ShaderParameterGroupId: _options.ParachuteShaderParameterGroupId);
+            // The canopy chosen on the vehicle page; the launch option only fills in when none was.
+            ShaderParameterGroupId: state.VehicleSkins.ShaderFor(ParachuteSkin.VehicleId) is var canopy and not 0
+                ? canopy : _options.ParachuteShaderParameterGroupId,
+            BodyShaderGroupId: state.VehicleSkins.ShaderFor(ParachuteSkin.VehicleId));
         SendTunnel(connection, writer => lightweight.WriteTo(writer));
         if (_options.SendFullVehicleRecord)
         {

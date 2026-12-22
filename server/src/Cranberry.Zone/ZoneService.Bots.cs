@@ -148,7 +148,12 @@ public sealed partial class ZoneService
                 if (bot.Body.DespawnDue(now, _options.Combat.PracticeTargetDespawnAfterDeathMs)) RemoveCombatBot(world, bot);
                 continue;
             }
+            uint stanceBefore = bot.Stance;
             BotShot? shot = bot.Tick(now, opponents, BotGround, world.Frozen);
+            if (bot.Stance != stanceBefore)
+                foreach (var (viewer, link) in world.Viewers)
+                    if (link.State == ConnectionState.Open && BotKey(viewer) == world.Key)
+                        SendTunnel(link, new Weapons.WeaponStance(bot.Body.WorldGuid, bot.Stance).WriteTo);
             byte[] record = BotMovement.Record(bot, now);
             foreach (var (viewer, link) in world.Viewers)
             {
@@ -186,6 +191,7 @@ public sealed partial class ZoneService
                     w => PracticeTargetKit.WriteDress(w, body), "shared combat bot");
                 SendPracticeTargetSpawn(link, spawn);
                 viewer.FullNpcSent.Add(body.WorldGuid);
+                SendTunnel(link, new Weapons.WeaponStance(body.WorldGuid, bot.Stance).WriteTo);
             }
             PublishAliveCount(link, viewer, AliveCount(viewer));
         }

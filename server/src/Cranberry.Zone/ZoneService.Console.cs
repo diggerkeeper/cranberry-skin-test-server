@@ -950,6 +950,7 @@ public sealed partial class ZoneService
         if (state.Match != MatchStep.Menu)
             return ConsoleReply.Refused($"not now: {state.Match} (needs Menu or Lobby)");
 
+        if (LocalManaged) return QuickStart(connection, state);   // the panel's "start" from the menu: see QuickStart
         // The dev auto-match path (:1201-1211), run by hand.
         state.Match = MatchStep.Transferring;
         EnterMatch(connection, state, sendTransferReply: false);

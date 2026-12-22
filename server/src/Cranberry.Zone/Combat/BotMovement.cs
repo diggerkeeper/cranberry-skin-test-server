@@ -7,18 +7,20 @@ namespace Cranberry.Zone.Combat;
 public static class BotMovement
 {
     public static byte[] Record(CombatBot bot, long nowMs) =>
-        Record(bot.Body.Position, bot.Heading, bot.Speed, nowMs);
+        Record(bot.Body.Position, bot.Heading, bot.Speed, nowMs,
+            // On ground, with movement input, and the sprint bit: the words real clients send (0x10401, 0x10405).
+            bot.Speed <= 0.01f ? 0x0441u : bot.Sprinting ? 0x10405u : 0x10401u);
 
     /// <summary>One ordinary movement record: where a body stands, which way it faces (radians,
     /// atan2(x, z) like the player's own heading) and how fast it moves.</summary>
-    public static byte[] Record(System.Numerics.Vector3 position, float heading, float speed, long nowMs)
+    public static byte[] Record(System.Numerics.Vector3 position, float heading, float speed, long nowMs, uint? posture = null)
     {
         using var w = new PacketWriter();
         w.WriteUInt16((ushort)(MovementFieldMask.Posture | MovementFieldMask.Position
             | MovementFieldMask.Orientation | MovementFieldMask.HorizontalSpeed | MovementFieldMask.Rotation));
         w.WriteUInt32(unchecked((uint)nowMs));
         w.WriteByte(0);
-        ClientVarInt.Write(w, speed > 0.01f ? 0x0401u : 0x0441u);
+        ClientVarInt.Write(w, posture ?? (speed > 0.01f ? 0x0401u : 0x0441u));
         Signed(w, position.X * 100); Signed(w, position.Y * 100); Signed(w, position.Z * 100);
         w.WriteSingle(heading);
         Signed(w, speed * 10);

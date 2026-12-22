@@ -144,21 +144,25 @@ public sealed partial class ZoneService
             ConsoleReply lobby = ConsoleAbandonMatch(connection, state, ended: false);
             if (state.Match != MatchStep.Transferring) return lobby;
         }
-        else if (state.Match == MatchStep.Menu)
-        {
-            ConsoleReply start = ConsoleStartMatch(connection, state);
-            if (state.Match != MatchStep.Transferring) return start;
-        }
-        else if (state.Match != MatchStep.Lobby)
+        else if (state.Match is not (MatchStep.Menu or MatchStep.Queued or MatchStep.Transferring or MatchStep.Zoning or MatchStep.Lobby))
             return ConsoleReply.Refused($"not now: {state.Match}");
+        // From the menu the client has to press PLAY itself. Zoning it from here leaves it in its menu
+        // state: it reopens the main menu inside the match and waits on the loading screen for ever.
+        bool fromMenu = state.Match is MatchStep.Menu or MatchStep.Queued;
 
         int attempt = ++state.QuickStartAttempt;
-        long until = Environment.TickCount64 + 90_000;
+        long until = Environment.TickCount64 + (fromMenu ? 600_000 : 90_000);
+        long lobbySince = 0;
         void Wait()
         {
             if (state.QuickStartAttempt != attempt || Environment.TickCount64 > until
-                || state.Match is MatchStep.Menu or MatchStep.Dropping or MatchStep.InMatch) return;
-            if (state.Match == MatchStep.Lobby && state.PregameClientReady && state.LobbyHudSent)
+                || state.Match is MatchStep.Dropping or MatchStep.InMatch
+                || (state.Match == MatchStep.Menu && !fromMenu)) return;
+            // Give the client a moment on its feet: a drop in the same tick as the lobby arrival has no
+            // finished world to leave.
+            if (state.Match != MatchStep.Lobby || !state.PregameClientReady || !state.LobbyHudSent) lobbySince = 0;
+            else if (lobbySince == 0) lobbySince = Environment.TickCount64;
+            else if (Environment.TickCount64 - lobbySince >= 2500)
             {
                 ConsoleStartMatch(connection, state);
                 if (state.Match != MatchStep.Lobby) return;
@@ -166,7 +170,7 @@ public sealed partial class ZoneService
             Later(connection, 500, Wait);
         }
         Later(connection, 1500, Wait);
-        return ConsoleReply.Did("loading a fresh match; it starts by itself");
+        return ConsoleReply.Did(fromMenu ? "press PLAY; the match then starts by itself" : "loading a fresh match; it starts by itself");
     }
 
     /// <summary>

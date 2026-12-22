@@ -56,3 +56,10 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 - Emotes can be put on the F keys from Appearance > Emotes and are kept per character (`EmoteLoadout`, `ZoneService.HandleEmoteSelection`; request ac/36).
 - Menu vehicle previews carry the same draw distance as cars on the map. The panel can repaint the nearest car.
 - Returning from a match to the lobby re-places the character once it has loaded, against the invisible-character bug; the panel has the same reset as a button.
+
+## Local testing (skin.16)
+- Quick start from the main menu no longer hangs on the loading screen. Zoning a client that never pressed PLAY left it in its menu state; the panel now asks for PLAY and starts the match by itself once the lobby is up, and gives the client 2.5 s on its feet before the drop (`ZoneService.LocalPlay.cs`).
+- Bots move the way they face, at the speeds a player has (run 4.3, sprint 6.03, aimed 1.5 m/s). They used to slide sideways while facing the player, so the client's prediction and the next record disagreed ten times a second and the body flickered. They raise the rifle (`Character.WeaponStance` 2) 0.7 s before firing (`CombatBot.cs`, `BotMovement.cs`).
+- The vehicle page can be opened for every vehicle: the client builds its category column from the selected skins only, so a vehicle without a choice is now listed with its first owned paint (`ZoneService.VehicleSkins.cs`). The chosen parachute is the one you drop with.
+- Vehicle paints made in Asset Studio: `mods/vehicles.json` (`CranberrySkinMods.Vehicles`, `VehicleSkinCatalog.All`).
+- Game language: the launcher passes the language in `%LOCALAPPDATA%/CranberryCommunity/game-language.txt` to the client when its text files are installed (`GameProcess.GameLocale`).

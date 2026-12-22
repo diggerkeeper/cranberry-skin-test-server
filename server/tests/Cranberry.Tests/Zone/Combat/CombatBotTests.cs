@@ -58,11 +58,31 @@ public sealed class CombatBotTests
         Assert.InRange(Vector3.Distance(bot.Body.Position, record.Position!.Value), 0, 0.02f);
         Assert.Equal(bot.Heading, record.Orientation);
         Assert.InRange(Math.Abs(bot.Speed - record.HorizontalSpeed!.Value), 0, 0.051f);
-        Assert.Equal(0x0401u, record.Posture);
+        Assert.Equal(0x10401u, record.Posture);
         // the head looks where the body faces: lookInfo (yaw, pitch, 0, 0)
         Assert.NotNull(record.Rotation);
         Assert.InRange(Math.Abs(record.Rotation!.Value.X - bot.Heading), 0, 0.01f);
         Assert.Equal(0f, record.Rotation!.Value.Y);
+    }
+
+    [Fact]
+    public void BotMovesTheWayItFacesAndOnlyFiresAtTheAimedWalk()
+    {
+        var bot = Create();
+        BotOpponent[] players = [new(1, new(0, 0, 60))];
+        for (long time = 100; time < 60000; time += 100)
+        {
+            Vector3 from = bot.Body.Position;
+            bool fired = bot.Tick(time, players, (_, _) => 0, false) is not null;
+            Vector3 step = bot.Body.Position - from;
+            // What a client extrapolates from heading and speed is where the next record puts the body.
+            Vector3 told = new Vector3(MathF.Sin(bot.Heading), 0, MathF.Cos(bot.Heading)) * (bot.Speed * 0.1f);
+            Assert.InRange(Vector3.Distance(step, told), 0, 0.001f);
+            if (!fired) continue;
+            Assert.Equal(2u, bot.Stance);
+            Assert.InRange(bot.Speed, 0, 1.52f);
+        }
+        Assert.True(bot.ShotsFired > 20);
     }
 
     [Theory]

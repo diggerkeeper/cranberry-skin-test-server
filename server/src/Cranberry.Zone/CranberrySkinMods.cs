@@ -24,7 +24,17 @@ public static class CranberrySkinMods
         uint Effect = 0, string? Name = null, ModAcquire? Acquire = null, uint NameId = 0, uint ImageSet = 0);
     public sealed record ModModel(uint Id, string File);
 
+    /// <summary>A vehicle paint made in Asset Studio: one account item (cloned from the game paint
+    /// <paramref name="Base"/>) that puts its own shader group on the vehicle. The client reads the same
+    /// link from VehicleSkinMods.txt and the item's PARAM1; the group ships in mods/appearance.bin.</summary>
+    public sealed record ModVehicle(uint Vehicle, uint Base, uint Item, uint Shader, string? Name = null, uint NameId = 0, uint ImageSet = 0);
+
     private static readonly ModSkin[] Mods = Load<ModSkin>(FilePath);
+
+    public static readonly ModVehicle[] Vehicles =
+        [.. Load<ModVehicle>(Path.Combine(Path.GetDirectoryName(FilePath) ?? ".", "vehicles.json"))
+            .Where(v => v.Vehicle is 1 or 2 or 5 or 13 && v.Base != 0 && v.Item != 0 && v.Shader != 0)
+            .DistinctBy(v => v.Item)];
 
     public static readonly ModModel[] Models =
         [.. Load<ModModel>(Path.Combine(Path.GetDirectoryName(FilePath) ?? ".", "models.json"))
@@ -47,7 +57,7 @@ public static class CranberrySkinMods
     public static bool ShipsModel(string fileName, out string canonical) =>
         ModelNames.TryGetValue(fileName, out canonical!);
 
-    public static readonly HashSet<uint> AccountItemIds = [.. Mods.Select(m => m.Account)];
+    public static readonly HashSet<uint> AccountItemIds = [.. Mods.Select(m => m.Account), .. Vehicles.Select(v => v.Item)];
 
     /// <summary>Store bundle ids of mod skins: StoreBundleBase + account item id.</summary>
     public const uint StoreBundleBase = 70_000;
@@ -57,7 +67,8 @@ public static class CranberrySkinMods
 
     private static readonly ModSkin[] Unique = [.. Mods.GroupBy(m => m.Account).Select(g => g.First())];
 
-    private static readonly HashSet<uint> FreeAccounts = [.. Unique.Where(m => Mode(m) == "free").Select(m => m.Account)];
+    private static readonly HashSet<uint> FreeAccounts =
+        [.. Unique.Where(m => Mode(m) == "free").Select(m => m.Account), .. Vehicles.Select(v => v.Item)];
 
     /// <summary>True for a mod skin every account owns without buying it.</summary>
     public static bool OwnedByEveryone(uint accountItemId) => FreeAccounts.Contains(accountItemId);
@@ -65,7 +76,9 @@ public static class CranberrySkinMods
     /// <summary>Every mod skin as an economy cosmetic, so it can be sold, granted and recognised as owned.</summary>
     public static IEnumerable<Economy.EconomySkin> CatalogSkins() => Unique.Select(m =>
         new Economy.EconomySkin(m.Account, m.Reward, string.IsNullOrWhiteSpace(m.Name) ? $"Studio skin {m.Reward}" : m.Name!,
-            5u, 0, false, m.NameId, m.ImageSet));
+            5u, 0, false, m.NameId, m.ImageSet))
+        .Concat(Vehicles.Select(v => new Economy.EconomySkin(v.Item, v.Item,
+            string.IsNullOrWhiteSpace(v.Name) ? $"Studio paint {v.Item}" : v.Name!, 5u, 0, false, v.NameId, v.ImageSet)));
 
     /// <summary>The economy catalogue with the mod skins added (the release catalogue stays as it is).</summary>
     public static Economy.EconomyCatalog ExtendCatalog(Economy.EconomyCatalog source)
@@ -107,7 +120,8 @@ public static class CranberrySkinMods
     public static bool IsMod(uint rewardItemId) => NameByReward.ContainsKey(rewardItemId);
 
     private static readonly Dictionary<uint, uint> BaseByReward =
-        Mods.GroupBy(m => m.Reward).ToDictionary(g => g.Key, g => g.First().Base);
+        Mods.Select(m => (Item: m.Reward, m.Base)).Concat(Vehicles.Select(v => (v.Item, v.Base)))
+            .GroupBy(m => m.Item).ToDictionary(g => g.Key, g => g.First().Base);
 
     /// <summary>
     /// The catalogue skin a mod skin was copied from. A skinned item is sent to the client under its
@@ -187,23 +201,28 @@ public static class CranberrySkinMods
     /// Without this the client never receives the account items and shows no wardrobe tiles.</summary>
     public static IReadOnlyList<Economy.OwnedAccountItem> WithModItems(IReadOnlyList<Economy.OwnedAccountItem> items)
     {
-        if (Mods.Length == 0) return items;
+        if (Mods.Length == 0 && Vehicles.Length == 0) return items;
         var have = items.Select(item => item.AccountItemId).ToHashSet();
         var list = new List<Economy.OwnedAccountItem>(items);
         foreach (ModSkin mod in Mods)
             if (OwnedByEveryone(mod.Account) && have.Add(mod.Account))
                 list.Add(new Economy.OwnedAccountItem(SetSkinItemManager.CatalogInstanceBase + mod.Account,
                     mod.Account, mod.Reward, 1, "skin-mod", Scrappable: false));
+        foreach (ModVehicle paint in Vehicles)
+            if (have.Add(paint.Item))
+                list.Add(new Economy.OwnedAccountItem(SetSkinItemManager.CatalogInstanceBase + paint.Item,
+                    paint.Item, paint.Item, 1, "skin-mod", Scrappable: false));
         return list;
     }
 
     /// <summary>Owned instance ids with the mod skins' synthetic instances added.</summary>
     public static IReadOnlyDictionary<uint, ulong> WithModInstances(IReadOnlyDictionary<uint, ulong> owned)
     {
-        if (Mods.Length == 0) return owned;
+        if (Mods.Length == 0 && Vehicles.Length == 0) return owned;
         var map = new Dictionary<uint, ulong>(owned);
         foreach (ModSkin mod in Mods)
             if (OwnedByEveryone(mod.Account)) map.TryAdd(mod.Account, SetSkinItemManager.CatalogInstanceBase + mod.Account);
+        foreach (ModVehicle paint in Vehicles) map.TryAdd(paint.Item, SetSkinItemManager.CatalogInstanceBase + paint.Item);
         return map;
     }
 

@@ -61,8 +61,22 @@ public sealed partial class ZoneService
         }
     }
 
-    private void SendVehicleSkinManager(SoeConnection connection, GatewaySessionState state) =>
-        SendTunnel(connection, writer => VehicleSkinPackets.WriteManager(writer, state.VehicleSkins.Snapshot()));
+    /// <summary>
+    /// The client's vehicle page (uiroot.gfx UICustomizationManager) builds its category column from the
+    /// SELECTED skins alone: "VehicleSkinsSelected a JOIN ItemDefinitions b ... WHERE a.vehicleid = n".
+    /// A vehicle nothing was ever chosen for has no category to open, so its skins cannot be reached.
+    /// Such a vehicle is listed with its first owned paint, the classic one; nothing is saved.
+    /// </summary>
+    private void SendVehicleSkinManager(SoeConnection connection, GatewaySessionState state)
+    {
+        var chosen = state.VehicleSkins.Snapshot();
+        var account = _economy is null ? null : ReadAccountEconomy(state);
+        var first = VehicleSkinCatalog.All
+            .Where(s => chosen.All(c => c.VehicleId != s.VehicleId) && (account?.Owns(s.ItemId) ?? true))
+            .DistinctBy(s => s.VehicleId);
+        VehicleSkinChoice[] shown = [.. chosen, .. first];
+        SendTunnel(connection, writer => VehicleSkinPackets.WriteManager(writer, shown));
+    }
 
     private void ApplyPreviewVehicleSkin(SoeConnection connection, GatewaySessionState state)
     {

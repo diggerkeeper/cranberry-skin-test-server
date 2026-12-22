@@ -19,6 +19,18 @@ public sealed class CombatBot
     private ulong _opponent;
     private int _burst;
     private int _rounds = 30;
+    private long _legUntilMs;
+    private float _legAngle;
+    private float _side = 1;
+    private int _leg;
+
+    // The speeds this server gives a player's own body (MovementProfile), so a bot is as easy to lead.
+    private const float WalkSpeed = 1.3f, RunSpeed = 4.3f, SprintSpeed = 6.03f;
+    /// <summary>The run times 0.35, the captured weapon table's MOVEMENT_MODIFIER for a rifle's aimed fire mode.</summary>
+    private const float AimSpeed = RunSpeed * 0.35f;
+    private const float Acceleration = 14f, TurnRate = 7f, FiringMetres = 65f;
+    /// <summary>How long before a shot the bot has stopped and raised its rifle.</summary>
+    private const int AimMs = 700;
 
     public CombatBot(PracticeTarget body, string difficulty, long nowMs)
     {
@@ -28,6 +40,7 @@ public sealed class CombatBot
         // Adjacent small seeds give xorshift strongly correlated opening rolls, and OR 1
         // aliases adjacent even/odd IDs. Mix the whole identity before generating any rolls.
         _random = SeedFor(body.WorldGuid);
+        _side = (body.WorldGuid & 1) == 0 ? 1 : -1;
         _spawnReadyMs = nowMs + SpawnGraceMs;
         _nextShotMs = _spawnReadyMs;
     }
@@ -36,6 +49,9 @@ public sealed class CombatBot
     public string Difficulty { get; }
     public float Heading { get; private set; }
     public float Speed { get; private set; }
+    /// <summary>Character.WeaponStance as real clients report it: 0 lowered, 1 ready, 2 aiming down the sights.</summary>
+    public uint Stance { get; private set; }
+    public bool Sprinting => Speed > RunSpeed + 0.2f;
     public int ShotsFired { get; private set; }
     public int Hits { get; private set; }
     public int Magazine => _rounds;
@@ -47,9 +63,9 @@ public sealed class CombatBot
     {
         float dt = Math.Clamp((nowMs - _lastTickMs) / 1000f, 0, 0.2f);
         _lastTickMs = nowMs;
-        Speed = 0;
         if (!Body.IsAlive || frozen)
         {
+            Speed = 0;
             _nextShotMs = Math.Max(_nextShotMs, nowMs + 1000);
             return null;
         }
@@ -63,6 +79,8 @@ public sealed class CombatBot
         if (nearest is not { } target)
         {
             _opponent = 0;
+            Speed = 0;
+            Stance = 0;
             return null;
         }
         if (_opponent != target.Guid)
@@ -75,29 +93,62 @@ public sealed class CombatBot
             _nextShotMs = Math.Max(_nextShotMs, Math.Max(nowMs, _spawnReadyMs) + reactionMs + staggerMs);
         }
         Vector3 delta = target.Position - Body.Position;
-        Heading = MathF.Atan2(delta.X, delta.Z);
-        Vector3 forward = new(MathF.Sin(Heading), 0, MathF.Cos(Heading));
-        // Approach, then strafe with a changing direction. Leave a comfortable firing distance.
-        float side = ((nowMs / 2400 + (long)(Body.WorldGuid & 7)) & 1) == 0 ? 1 : -1;
-        Vector3 strafe = new(forward.Z * side, 0, -forward.X * side);
-        Vector3 direction = distance > 28 ? forward : distance < 10 ? -forward : strafe;
-        float speed = distance > 50 ? 5.5f : 3f;
-        Vector3 next = Body.Position + direction * (speed * dt);
-        if (!TryGroundedStep(Body.Position, ref next, ground))
+        float toTarget = MathF.Atan2(delta.X, delta.Z);
+        bool sight = HasTerrainSight(Body.Position + Vector3.UnitY * 1.5f, target.Position + Vector3.UnitY, ground);
+
+        // Run, stop, aim, fire. The client carries another character on along its heading between two
+        // records, so a body that slid sideways while facing its opponent was pulled back ten times a
+        // second. A bot therefore always moves the way it faces, and slows to the aimed walk to shoot.
+        bool inRange = distance <= FiringMetres && sight;
+        bool aiming = inRange && nowMs >= _spawnReadyMs && nowMs >= _nextShotMs - AimMs;
+        if (aiming)
         {
-            next = Body.Position + strafe * (speed * dt);
-            if (!TryGroundedStep(Body.Position, ref next, ground)) next = Body.Position;
+            _legUntilMs = 0;
+            Heading = Turn(Heading, toTarget, TurnRate * dt);
+            // Press on slowly behind the sights, and stand once the range is comfortable.
+            bool facing = MathF.Abs(MathF.IEEERemainder(toTarget - Heading, MathF.Tau)) < 0.12f;
+            Speed = Approach(Speed, facing && distance > 16 ? AimSpeed : 0, Acceleration * 2 * dt);
         }
-        Speed = dt > 0 ? Vector3.Distance(next, Body.Position) / dt : 0;
-        Body.Move(next, Heading);
-        if (distance > 65 || nowMs < _spawnReadyMs || nowMs < _nextShotMs
-            || !HasTerrainSight(Body.Position + Vector3.UnitY * 1.5f, target.Position + Vector3.UnitY, ground))
-            return null;
+        else
+        {
+            if (nowMs >= _legUntilMs)
+            {
+                // A new leg: close in, circle, or make room, never the same line twice running.
+                _side = -_side;
+                float sway = 0.75f + (_leg++ % 3) * 0.12f;
+                _legAngle = _side * (distance > 45 ? 0.15f : distance > 28 ? 0.7f * sway : distance > 10 ? 1.5f * sway : 2.3f);
+                _legUntilMs = nowMs + 1200 + (_leg * 7 + (long)(Body.WorldGuid & 7)) % 5 * 220;
+            }
+            float wanted = toTarget + _legAngle;
+            Heading = Turn(Heading, wanted, TurnRate * dt);
+            // Slow through a sharp turn, sprint only in a straight line with ground to cover.
+            float off = MathF.Abs(MathF.IEEERemainder(wanted - Heading, MathF.Tau));
+            float top = off > 0.9f ? WalkSpeed : distance > 50 || !sight ? SprintSpeed : RunSpeed;
+            Speed = Approach(Speed, top, Acceleration * dt);
+        }
+        Stance = aiming ? 2u : Speed > RunSpeed + 0.2f ? 0u : 1u;
+
+        if (Speed > 0)
+        {
+            Vector3 next = Body.Position + new Vector3(MathF.Sin(Heading), 0, MathF.Cos(Heading)) * (Speed * dt);
+            if (!TryGroundedStep(Body.Position, ref next, ground))
+            {
+                next = Body.Position;
+                Speed = 0;
+                _legUntilMs = 0;        // blocked: leave on the other side
+            }
+            Body.Move(next, Heading);
+        }
+        else Body.Move(Body.Position, Heading);
+
+        if (!aiming || nowMs < _nextShotMs || Speed > AimSpeed + 0.01f
+            || MathF.Abs(MathF.IEEERemainder(toTarget - Heading, MathF.Tau)) > 0.12f) return null;
+        Vector3 forward = new(MathF.Sin(toTarget), 0, MathF.Cos(toTarget));
         if (Reloading) { Reloading = false; _rounds = 30; }
         _rounds--;
         ShotsFired++;
         if (_rounds == 0) { Reloading = true; _nextShotMs = nowMs + 2500; }
-        else _nextShotMs = nowMs + (++_burst % 3 == 0 ? 900 : 250);
+        else _nextShotMs = nowMs + (++_burst % 3 == 0 ? 2100 : 250);
         float chance = Difficulty == "easy" ? 0.18f : Difficulty == "hard" ? 0.65f : 0.35f;
         chance *= Math.Clamp(35f / Math.Max(1, distance), 0.4f, 1f);
         bool hit = RandomUnit() < chance;
@@ -105,6 +156,15 @@ public sealed class CombatBot
         Vector3 aim = target.Position + Vector3.UnitY;
         if (!hit) aim += new Vector3(forward.Z * 2.5f, 0.5f, -forward.X * 2.5f);
         return new(target.Guid, aim, hit);
+    }
+
+    private static float Approach(float value, float goal, float step) =>
+        value < goal ? MathF.Min(goal, value + step) : MathF.Max(goal, value - step);
+
+    private static float Turn(float from, float to, float step)
+    {
+        float turn = MathF.IEEERemainder(to - from, MathF.Tau);
+        return MathF.IEEERemainder(from + Math.Clamp(turn, -step, step), MathF.Tau);
     }
 
     public static bool HasTerrainSight(Vector3 from, Vector3 to, Func<float, float, float?> ground)
