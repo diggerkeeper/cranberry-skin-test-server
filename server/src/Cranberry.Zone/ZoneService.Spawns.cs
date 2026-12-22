@@ -23,7 +23,7 @@ public sealed partial class ZoneService
             if (match.PopulationPlan is null)
             {
                 match.PopulationPlan = PopulationMatchPlan.Create(places, _options.Drop, _options.Gas,
-                    _options.EnableGas, state.MatchSeed, SpawnRoster(match), TeamSize(state));
+                    GasAtDrop, state.MatchSeed, SpawnRoster(match), TeamSize(state));
                 match.Spawns = match.PopulationPlan.Spawns;
                 var plan = match.PopulationPlan;
                 _log.Info($"match area: {id}, frozen population {plan.Population}, dynamic {plan.Dynamic}, "
@@ -44,13 +44,18 @@ public sealed partial class ZoneService
         var places = _drop.Places(out reason);
         if (places is null || places.Count == 0) return false;
         if (!_sharedLootMembership.TryGetValue(state, out ulong id))
-            return _drop.TryPlan(_options.EnableGas ? state.Schedule : null, state.MatchSeed, out plan, out reason);
+            {
+            if (!_drop.TryPlan(GasAtDrop ? state.Schedule : null, state.MatchSeed, out plan, out reason)) return false;
+            plan = LocalDrop(plan);
+            return true;
+        }
         var match = _sharedLootMatches[id];
         match.Spawns ??= new(places, _options.Drop,
-            _options.EnableGas ? state.Schedule?.Phase(1).Target : null, state.MatchSeed);
+            GasAtDrop ? state.Schedule?.Phase(1).Target : null, state.MatchSeed);
         var roster = SpawnRoster(match);
         match.Spawns.Assign(roster, TeamSize(state));
         if (!match.Spawns.Players.TryGetValue(state.Guid, out plan!)) return false;
+        plan = LocalDrop(plan);
         _log.Info($"match spawns: {id}, {match.Spawns.Players.Count} players, radius {match.Spawns.RadiusMetres:F0} m, "
             + $"expanded {match.Spawns.ExpandedPlacements}, reduced spacing {match.Spawns.ReducedSpacingPlacements}");
         return true;

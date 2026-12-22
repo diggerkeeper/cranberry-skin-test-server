@@ -312,7 +312,8 @@ public sealed partial class ZoneService
     /// accessor so a backend answers <c>- no vehicles streamed</c> instead of dereferencing null
     /// inside a packet handler.
     /// </summary>
-    private ConsoleContext BuildConsoleContext(SoeConnection connection, GatewaySessionState state)
+    private ConsoleContext BuildConsoleContext(SoeConnection connection, GatewaySessionState state,
+        IConsoleSurface? heard = null)
     {
         ConsoleOptions options = _options.Console;
         ConsoleSession session = state.DevConsole;
@@ -327,13 +328,13 @@ public sealed partial class ZoneService
         // Hosted-game invitations use the same slash-command transport as development
         // commands. Ordinary accounts receive those replies in chat, with no console flag.
         bool development = ConsoleAccessPolicy.HasDevelopmentAccess(session.Tier);
-        IConsoleSurface surface = SurfaceFactory.For(
+        IConsoleSurface surface = heard ?? SurfaceFactory.For(
             development ? session.SurfaceKind(options) : ConsoleSurfaceKind.Chat0, Send);
 
         return new ConsoleContext
         {
             Surface = surface,
-            SurfaceFor = kind => development ? SurfaceFactory.For(kind, Send) : surface,
+            SurfaceFor = kind => heard is null && development ? SurfaceFactory.For(kind, Send) : surface,
             Send = Send,
             Log = message => _log.Info($"{connection} {message}"),
             Warn = message => _log.Warn($"{connection} {message}"),
@@ -968,6 +969,7 @@ public sealed partial class ZoneService
         AbandonMatch(connection, state, "console /lobby");
         state.Match = MatchStep.Transferring;
         EnterMatch(connection, state, sendTransferReply: false);
+        ResetViewAtLobby(connection, state);
         return ConsoleReply.Did("returning to a fresh pregame lobby");
     }
 

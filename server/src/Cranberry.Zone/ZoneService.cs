@@ -540,6 +540,7 @@ public sealed partial class ZoneService : ISoeService
                 : new AugustWardrobeState());
         LogMenuOutfitOrigin(connection, state);
         state.VehicleSkins = VehicleSkinState.Load(_options.Skins.WardrobeStoreRoot, state.Guid, _log.Warn);
+        state.Emotes = EmoteLoadout.Load(_options.Skins.WardrobeStoreRoot, state.Guid, _log.Warn);
         state.AccountId = admission.AccountId;
         if (!InitializeAccountEconomy(connection, state))
         {
@@ -1082,6 +1083,10 @@ public sealed partial class ZoneService : ISoeService
                         or SkinItemSelectionRequest.RequestUnsetSkinItem)
                     {
                         HandleSkinItemRequest(connection, movementState, payload);
+                    }
+                    else if (subOpcode == EmoteSelectionRequest.SubOpcode)
+                    {
+                        HandleEmoteSelection(connection, movementState, payload);
                     }
                     else if (RequestUseItem.Matches(payload))
                     {
@@ -3122,17 +3127,19 @@ public sealed partial class ZoneService : ISoeService
         // The green widget counts down to the moment the first circle is revealed, so it has to
         // promise what the gas schedule will actually do: with the gas running that is
         // GasSettings.FirstRevealDelayMs, otherwise the static SafeZoneRevealMs placeholder.
-        uint revealInMs = _options.EnableGas ? matchGas.FirstRevealDelayMs : _options.SafeZoneRevealMs;
+        bool gasAtDrop = GasAtDrop;
+        uint revealInMs = gasAtDrop ? matchGas.FirstRevealDelayMs : LocalPlay is null ? _options.SafeZoneRevealMs : 0;
         SendTunnel(connection, writer => GameModeHud.WriteCountdown(
             writer,
             revealInMs,
-            labelId: GameModeHud.RevealingSafeZoneLabelId));
+            // No gas this match: the same cleared countdown /gas stop leaves behind.
+            labelId: revealInMs == 0 && !gasAtDrop ? 0 : GameModeHud.RevealingSafeZoneLabelId));
         // Wave 9, docs/87 §4.1-4.2 and §7 edit 5. The three BR banners the owner's own server
         // broadcasts at the drop, on the capture-proven TextAlert channel (11 31, byte-identical
         // in 1087 and 1148), in his order: Proceed follows the safe-zone sentence because that
         // is the moment the circle exists on the map (Z1 ZoneMatchFlow.cs:1416-1419). Every
         // sentence is the August client's own locale text.
-        if (_options.EnableGas && _options.Gas.SendBanners)
+        if (gasAtDrop && _options.Gas.SendBanners)
         {
             uint releasedInSeconds = GasAlerts.SecondsOf(
                 (long)matchGas.FirstRevealDelayMs + matchGas.HoldMsForPhase(1));
@@ -3192,7 +3199,10 @@ public sealed partial class ZoneService : ISoeService
         // parachute-landing burst instead (docs/32's two regressions were both equipment-shaped
         // packets injected into a transition).
         SendParachute(connection, state, air);
-        StartGas(connection, state);
+        if (gasAtDrop) StartGas(connection, state);
+        else if (LocalPlay is not null)
+            _log.Info($"{connection} gas: off for this match (F8 panel, Match) — /gas start opens it");
+        else StartGas(connection, state);
     }
 
     /// <summary>
@@ -7739,7 +7749,7 @@ public sealed partial class ZoneService : ISoeService
             Resources = CharacterResource.Starter,
             // SendSelf clears the native skin manager, including its current F-key map.
             // Carry defaults on both admission and zoning, not just in the menu's ac23 burst.
-            Emotes = AugustEmotes.DefaultSlots,
+            Emotes = state.Emotes.Slots,
             // docs/62 §3 stage 2, ON by default (D289). Blob offset 0x11a is the recipe list, and
             // per DIAG-recipes-vehicles §A this is the ONLY delivery that publishes a UI row: the
             // August crafting window reads its rows exclusively from this list (FUN_141513580 <-
@@ -8484,10 +8494,10 @@ public sealed partial class ZoneService : ISoeService
         SendTunnel(connection, writer =>
             new SetSkinItemManager(IncludeCatalog: true, WornItems: worn,
                 SelectedItems: state.Wardrobe.Snapshot(), OwnedInstanceIds: ownedInstances,
-                Emotes: AugustEmotes.DefaultSlots).WriteTo(writer));
+                Emotes: state.Emotes.Slots).WriteTo(writer));
         SendTunnel(connection, writer => new SetCurrentSkinItemCollection(
             SelectedItems: state.Wardrobe.Snapshot().Where(AugustWardrobeCatalog.IsApparel).ToArray(),
-            OwnedInstanceIds: ownedInstances, Emotes: AugustEmotes.DefaultSlots).WriteTo(writer));
+            OwnedInstanceIds: ownedInstances, Emotes: state.Emotes.Slots).WriteTo(writer));
         SendWornSkinItems(connection, state, "skin-manager state");
     }
 
@@ -9567,6 +9577,8 @@ public sealed partial class ZoneService : ISoeService
     private sealed class GatewaySessionState
     {
         public bool StudioPanelStarted;
+        public int QuickStartAttempt;
+        public Emotes.EmoteLoadout Emotes = new();
         public SessionDiagnostics? ProductionMetrics;
         public int WorldGeneration { get; set; }
         public PendingMeleeGlass? PendingGlassSwing { get; set; }

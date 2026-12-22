@@ -41,6 +41,7 @@ public sealed partial class ZoneService
                     return;
                 }
                 state.VehicleSkins.Save(_options.Skins.WardrobeStoreRoot, state.Guid, _log.Warn);
+                _log.Info($"{connection} vehicle skin: vehicle {request.VehicleId} wears item {request.ItemId}");
                 SendVehicleSkinManager(connection, state);
                 ApplyPreviewVehicleSkin(connection, state);
                 return;
@@ -109,7 +110,10 @@ public sealed partial class ZoneService
             modelId, position, vehicle?.Rotation ?? new Vector4(0, 0, 0, 1), vehicleId, 0,
             PositionUpdate: PositionUpdateBlock.AtRest(position, 0),
             ShaderParameterGroupId: parachute ? _options.ParachuteShaderParameterGroupId : 0,
-            BodyShaderGroupId: state.VehicleSkins.ShaderFor(vehicleId)).WriteTo);
+            BodyShaderGroupId: state.VehicleSkins.ShaderFor(vehicleId),
+            // As a car on the map is sent: without the draw-distance override the menu actor could be
+            // built ("Mountable npc ready") and never drawn.
+            RenderDistance: parachute ? 0f : _options.VehicleRenderDistance).WriteTo);
         SendTunnel(connection, preview.FullState.WriteTo);
         // The selection callback resolves an actor GUID; publish it after the actor exists.
         SendTunnel(connection, writer => VehicleSkinPackets.WritePreviewResponse(writer, guid));

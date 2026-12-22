@@ -48,3 +48,11 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 - `CRANBERRY_TIME_FLOW` sets game seconds per real second (positive, e.g. 60, or 0 for frozen). Defaults to 0. Match timers are independent.
 - A weapon skin with its own Studio mesh is drawn with that mesh when it applies to a picked-up weapon. Before, only its appearance rows were swapped in, so a looted combat knife with a custom knife selected stayed the stock mesh, untextured white (`ZoneService.BuildActiveHandAttachment`, `CranberrySkinMods.HasOwnMesh`).
 - A dropped weapon skin lies on the ground as the weapon it skins instead of a burlap bag (`DroppedItemCatalogue.TryGet`).
+
+## Local testing (skin.15)
+- Skinned melee weapons swing again: a Studio skin's id was missing from the ability manager, so the client had no ability to animate (`AbilityPackets`). A slot-1 weapon with its own ability no longer stands behind the hardcoded machete entry.
+- F8 panel rewritten (`launcher/.../GamePanel.cs`): a multi-level menu drawn over the game window, steered with the arrow keys. It never takes the focus. The server answers it with `reply`, `state`, `places` and `skins` files (`ZoneService.Studio.cs`).
+- The managed local edition opens matches without gas, 60 m above the parking spot nearest a random town's loot; gas, height and place are switches in the panel and are kept in `state/wardrobe/local-play.json` (`ZoneService.LocalPlay.cs`). "Quick start" goes from menu, lobby or match straight into a new match.
+- Emotes can be put on the F keys from Appearance > Emotes and are kept per character (`EmoteLoadout`, `ZoneService.HandleEmoteSelection`; request ac/36).
+- Menu vehicle previews carry the same draw distance as cars on the map. The panel can repaint the nearest car.
+- Returning from a match to the lobby re-places the character once it has loaded, against the invisible-character bug; the panel has the same reset as a button.

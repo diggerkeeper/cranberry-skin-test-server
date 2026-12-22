@@ -97,6 +97,10 @@ public static class CranberrySkinMods
         }
     }
 
+    /// <summary>"reward|name" for the F8 panel's skin list, newest first.</summary>
+    public static IEnumerable<string> PanelRows() => Mods.GroupBy(m => m.Reward).OrderByDescending(g => g.Key)
+        .Select(g => $"{g.Key}|{(string.IsNullOrWhiteSpace(g.First().Name) ? $"Studio {g.Key}" : g.First().Name!.Trim().ReplaceLineEndings(" "))}");
+
     private static readonly Dictionary<uint, string?> NameByReward =
         Mods.GroupBy(m => m.Reward).ToDictionary(g => g.Key, g => g.First().Name);
 

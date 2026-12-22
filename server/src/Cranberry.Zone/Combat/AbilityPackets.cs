@@ -153,9 +153,17 @@ public static class AbilityPackets
         {
             uint itemDefinitionId = entry.Slot.ItemDefinitionId;
 
-            if (itemDefinitionId == 0 || !AugustAbilityFacts.HasRow(itemDefinitionId))
+            if (itemDefinitionId == 0 || !AugustAbilityFacts.HasRow(BaseItemOf(itemDefinitionId)))
             {
                 continue;
+            }
+
+            // The swing animation runs from the ability of the slot's own item. A knife in slot 1
+            // must not stand behind the head entry's machete ability.
+            if (entry.Slot.SlotId == HeadEntryLoadoutSlotId
+                && AbilityIdOf(itemDefinitionId) is not (0 or HeadEntryAbilityId))
+            {
+                entries.RemoveAt(0);
             }
 
             entries.Add((entry.Slot.SlotId, itemDefinitionId));
@@ -216,7 +224,15 @@ public static class AbilityPackets
     public static uint AbilityIdOf(uint itemDefinitionId) =>
         itemDefinitionId == FistsItemDefinitionId && FistsAbilityOverride != 0
             ? FistsAbilityOverride
-            : AugustAbilityFacts.AbilityIdOf(itemDefinitionId);
+            : AugustAbilityFacts.AbilityIdOf(BaseItemOf(itemDefinitionId));
+
+    /// <summary>
+    /// A Studio skin's id is not in August's ability table, but the item it skins is and the skin
+    /// has the same ability. Without this a skinned knife was left out of the ability manager: it
+    /// did damage, and the swing never animated.
+    /// </summary>
+    private static uint BaseItemOf(uint itemDefinitionId) =>
+        CranberrySkinMods.TryGetBase(itemDefinitionId, out uint baseItem) ? baseItem : itemDefinitionId;
 
     /// <summary>
     /// The inbound half. Both <c>a0 01</c> and <c>a0 02</c> carry the ability id as a

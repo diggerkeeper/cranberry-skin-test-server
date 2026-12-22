@@ -19,9 +19,9 @@ public sealed partial class ZoneService
 
     private void StartEmote(SoeConnection connection, GatewaySessionState state, uint animationId)
     {
-        // Only the default F-key animations are available until account emote equipment is
-        // implemented. A request never grants control over another character or arbitrary clips.
-        if (!AugustEmotes.TryGetAnimation(animationId, out AugustEmote emote)
+        // Only the twelve emotes on this character's F keys play. A request never grants control
+        // over another character or arbitrary clips.
+        if (!state.Emotes.TryGetAnimation(animationId, out AugustEmote emote)
             || state.Guid == 0 || !state.Authenticated
             || state.Match is not (MatchStep.Lobby or MatchStep.InMatch)
             || state.DeathSent || state.MountRequested
@@ -39,6 +39,34 @@ public sealed partial class ZoneService
         state.LastEmoteStartAtMs = now;
         int viewers = SendEmote(connection, state, EmotePackets.Start(state.Guid, animationId));
         _log.Info($"{connection} emote: start {emote.Name} id={animationId} F{emote.SlotId}; locally predicted, {viewers} viewer(s)");
+    }
+
+    /// <summary>Appearance &gt; Emotes: put the clicked emote on the selected F key and keep it.</summary>
+    private void HandleEmoteSelection(SoeConnection connection, GatewaySessionState state, byte[] payload)
+    {
+        if (!EmoteSelectionRequest.TryParse(payload, out var request) || !state.Authenticated)
+        {
+            _log.Warn($"{connection} emote: malformed selection ({payload.Length} bytes)");
+            return;
+        }
+        // Defaults belong to everyone; the rest of the client's emotes are account items.
+        if (_economy is not null && !AugustEmotes.DefaultSlots.Any(e => e.ItemDefinitionId == request.ItemDefinitionId)
+            && !ReadAccountEconomy(state).Owns(request.ItemDefinitionId))
+        {
+            _log.Warn($"{connection} emote: refused unowned item {request.ItemDefinitionId}");
+            return;
+        }
+        if (!state.Emotes.Set(request.SlotId, request.ItemDefinitionId))
+        {
+            _log.Warn($"{connection} emote: refused item {request.ItemDefinitionId} on slot {request.SlotId}");
+            return;
+        }
+        state.Emotes.Save(_options.Skins.WardrobeStoreRoot, state.Guid, _log.Warn);
+        // The same manager burst the Appearance editor gets when it opens; it carries the F-key map.
+        SendSkinManagerState(connection, state);
+        SendCharacterAppearance(connection, state, "emote selected");
+        _log.Info($"{connection} emote: F{request.SlotId} is now item {request.ItemDefinitionId} "
+            + EmoteLoadout.Items[request.ItemDefinitionId].Name);
     }
 
     private void StopEmote(SoeConnection connection, GatewaySessionState state, bool includeSelf = false)
