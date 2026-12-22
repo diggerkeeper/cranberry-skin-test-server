@@ -192,6 +192,17 @@ public sealed class DroppedItemCatalogue
             return true;
         }
 
+        // A weapon skin is not in the loot tables under its own id, but the weapon it skins is:
+        // drop a skinned knife as a knife on the floor, not as a bag.
+        if (AugustSkinCatalog.Weapons.Any(skin => skin.RewardItemId == itemDefinitionId)
+            && Appearance.AugustWornSkins.TryGetCategory(itemDefinitionId, out uint weapon)
+            && _byItem.TryGetValue(weapon, out (uint GroundModelId, uint NameId) baseRow))
+        {
+            groundModelId = baseRow.GroundModelId;
+            source = GroundActorSource.LootTable;
+            return true;
+        }
+
         groundModelId = BurlapBagModel;
         source = GroundActorSource.BurlapBag;
         return true;

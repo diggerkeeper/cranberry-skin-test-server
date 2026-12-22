@@ -8992,6 +8992,18 @@ public sealed partial class ZoneService : ISoeService
                 }
             }
 
+            // A Studio skin with its own mesh (a butterfly knife over the combat knife) is not a
+            // re-tint: its rows and textures belong to its own model. Drawn on the looted item's
+            // mesh they composite untextured, so a picked-up knife was a white combat knife while
+            // the same skin given directly (its own definition id) looked right.
+            if (rowItem != itemDefinitionId
+                && CranberrySkinMods.HasOwnMesh(rowItem)
+                && AugustWornSkins.ModelForReward(rowItem, state.Gender) is { Length: > 0 } ownMesh)
+            {
+                modelName = ownMesh;
+                meshShaderGroup = 0;
+            }
+
             handRows = _dynamicAppearance.AppearanceRowsFor(rowItem, rowGender);
             // D338: the reward's material effect (Infernal fire, Showdown shimmer) rides the
             // attachment's effectId; a plain tint skin leaves it 0.

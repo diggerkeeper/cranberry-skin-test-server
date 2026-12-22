@@ -113,6 +113,12 @@ public static class CranberrySkinMods
     public static bool TryGetBase(uint rewardItemId, out uint baseRewardItemId) =>
         BaseByReward.TryGetValue(rewardItemId, out baseRewardItemId);
 
+    private static readonly HashSet<uint> OwnMeshRewards =
+        [.. Mods.Where(m => !string.IsNullOrEmpty(m.Male) || !string.IsNullOrEmpty(m.Female)).Select(m => m.Reward)];
+
+    /// <summary>True for a mod skin that ships its own mesh instead of re-texturing the base one.</summary>
+    public static bool HasOwnMesh(uint rewardItemId) => OwnMeshRewards.Contains(rewardItemId);
+
     /// <summary>The wardrobe name a mod skin was built with (skins.json "Name"), if any.</summary>
     public static string? NameFor(uint rewardItemId) =>
         NameByReward.TryGetValue(rewardItemId, out string? name) && !string.IsNullOrWhiteSpace(name) ? name : null;

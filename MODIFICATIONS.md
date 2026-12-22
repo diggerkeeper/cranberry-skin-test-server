@@ -46,3 +46,5 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 - `CRANBERRY_SKY=Aug2017Clear` starts with the retail August 2017 sky including clouds (upstream default is cloudless).
 - `CRANBERRY_TIME_HOUR` sets the initial UTC hour (0..23). Omit it to keep the preset hour, normally 12.
 - `CRANBERRY_TIME_FLOW` sets game seconds per real second (positive, e.g. 60, or 0 for frozen). Defaults to 0. Match timers are independent.
+- A weapon skin with its own Studio mesh is drawn with that mesh when it applies to a picked-up weapon. Before, only its appearance rows were swapped in, so a looted combat knife with a custom knife selected stayed the stock mesh, untextured white (`ZoneService.BuildActiveHandAttachment`, `CranberrySkinMods.HasOwnMesh`).
+- A dropped weapon skin lies on the ground as the weapon it skins instead of a burlap bag (`DroppedItemCatalogue.TryGet`).
