@@ -18,6 +18,8 @@ public sealed class WeaponSkinKillFeedTests
     private const uint Ar15 = 10;
     private const uint WildstyleAr15 = 2601; // Reward item; the account unlock is 2602.
     private const uint RoyaltyAr15 = 4072;
+    private const uint Knife = 84;
+    private const uint SkinnedKnife = 25001;    // a Studio skin's reward item
 
     [Theory]
     [InlineData(false, false, Ar15)]
@@ -90,6 +92,28 @@ public sealed class WeaponSkinKillFeedTests
         f.AssertFeed(mark, 2, Ar15, practice: false);
     }
 
+    /// <summary>The kill box draws the knife that killed, in the skin it wore.</summary>
+    [Theory]
+    [InlineData(Knife)]
+    [InlineData(SkinnedKnife)]
+    public void MeleeKillFeedUsesTheHeldBladeAndItsSkin(uint displayItem)
+    {
+        using var f = new Fixture();
+        f.KnifeDisplayId = displayItem;
+        f.Inventory.TryPickUp(Knife, 1, out var knife);
+        Assert.NotNull(knife);
+        Assert.True(f.Inventory.TrySelectLoadoutSlot(knife.LoadoutSlotId, out _));
+        Assert.Equal(displayItem, knife.DisplayDefinitionId);
+        f.FaceVictim(new(1, 0, 0));
+        Set(f.Victim.Tag!, "Hitpoints", 1u);
+        int mark = f.Recorder.Routed.Count;
+
+        f.Gateway(ShootingPacketBuilder.FireStateUpdate(knife.Guid, 0x11));
+
+        Assert.Equal(0u, f.TargetHealth(practice: false));
+        f.AssertFeed(mark, 2, displayItem, practice: false, headshot: false);
+    }
+
     private sealed class Fixture : IDisposable
     {
         public Recorder Recorder { get; } = new();
@@ -101,6 +125,7 @@ public sealed class WeaponSkinKillFeedTests
         public PlayerInventory Inventory { get; }
         public InventoryItemInstance Rifle { get; }
         public uint RifleDisplayId { get; set; } = Ar15;
+        public uint KnifeDisplayId { get; set; } = Knife;
         private readonly List<SoeConnection> _connections = [];
         private PracticeTarget? _dummy;
 
@@ -123,7 +148,7 @@ public sealed class WeaponSkinKillFeedTests
 
             Inventory = new(1, Get<LootWorld>(Shooter.Tag!, "Loot").NextItemGuid,
                 new InventoryOptions { StarterOutfit = [], BaseCarryBulk = 10000 })
-            { SkinDefinition = id => id == Ar15 ? RifleDisplayId : id };
+            { SkinDefinition = id => id == Ar15 ? RifleDisplayId : id == Knife ? KnifeDisplayId : id };
             Inventory.Bootstrap();
             Inventory.TryPickUp(Ar15, 1, out var rifle);
             Rifle = Assert.IsType<InventoryItemInstance>(rifle);
@@ -178,6 +203,20 @@ public sealed class WeaponSkinKillFeedTests
             return target;
         }
 
+        /// <summary>Stands the victim at an arm's length and turns the shooter to it.</summary>
+        public void FaceVictim(Vector3 position)
+        {
+            byte[] movement = MovementRecord.Position(position);
+            Get<SessionMovementState>(Victim.Tag!, "Movement").ApplyPlayer(ClientMovementUpdate.Parse(movement));
+            Get<PeerSession>(Victim.Tag!, "Peer").Position = position;
+            using var turn = new PacketWriter();
+            turn.WriteUInt16((ushort)MovementFieldMask.Orientation);
+            turn.WriteUInt32(1);
+            turn.WriteByte(0);
+            turn.WriteSingle(MathF.Atan2(position.X, position.Z));
+            Get<SessionMovementState>(Shooter.Tag!, "Movement").ApplyPlayer(ClientMovementUpdate.Parse(turn.Written));
+        }
+
         public uint TargetHealth(bool practice) => practice
             ? checked((uint)_dummy!.Health) : Service.ForTest(Victim).Hitpoints;
 
@@ -195,7 +234,7 @@ public sealed class WeaponSkinKillFeedTests
             Call(Service, "DrainCombatArm", Shooter, state);
         }
 
-        public void AssertFeed(int mark, ulong target, uint expectedItem, bool practice)
+        public void AssertFeed(int mark, ulong target, uint expectedItem, bool practice, bool headshot = true)
         {
             var feeds = Recorder.Routed.Skip(mark).Where(record => IsFeed(record.Packet)).ToArray();
             SoeConnection[] recipients = practice ? [Shooter] : [Shooter, Victim, Observer];
@@ -203,7 +242,7 @@ public sealed class WeaponSkinKillFeedTests
             foreach (var recipient in recipients)
             {
                 var feed = Assert.Single(feeds, record => ReferenceEquals(record.Connection, recipient));
-                Assert.Equal((target, 1UL, expectedItem, true), ReadFeed(feed.Packet));
+                Assert.Equal((target, 1UL, expectedItem, headshot), ReadFeed(feed.Packet));
             }
             Assert.DoesNotContain(feeds, record => ReferenceEquals(record.Connection, OtherMatch));
         }

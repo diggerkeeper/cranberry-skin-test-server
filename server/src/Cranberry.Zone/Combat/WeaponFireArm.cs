@@ -451,7 +451,7 @@ public static partial class WeaponFireArm
             case WeaponBaseDecoder.SubFireStateUpdate:
                 return OnFireState(
                     session, packet, header, options, heldWeaponItemDefinitionId,
-                    heldWeaponItemGuid, shooterPosition, nowMs, ammo);
+                    heldWeaponItemGuid, shooterPosition, nowMs, ammo, heldWeaponDisplayDefinitionId);
 
             case WeaponBaseDecoder.SubWeaponFireHint when options.ActOnWeaponFireHint:
                 return OnWeaponFireHint(
@@ -547,7 +547,8 @@ public static partial class WeaponFireArm
         ulong heldWeaponItemGuid,
         Vector3 shooterPosition,
         long nowMs,
-        PlayerAmmoContext? ammo)
+        PlayerAmmoContext? ammo,
+        uint heldWeaponDisplayDefinitionId)
     {
         if (!WeaponBaseDecoder.TryReadFireStateUpdate(packet, out FireStateUpdate update))
         {
@@ -583,7 +584,8 @@ public static partial class WeaponFireArm
                 update.WeaponGuid,
                 shooterPosition,
                 nowMs,
-                header.GameTime);
+                header.GameTime,
+                heldWeaponDisplayDefinitionId);
         }
 
         // THE MAGAZINE RESYNC (D223, docs/107 §10). This packet is the first thing the client sends

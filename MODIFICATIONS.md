@@ -63,3 +63,8 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 - The vehicle page can be opened for every vehicle: the client builds its category column from the selected skins only, so a vehicle without a choice is now listed with its first owned paint (`ZoneService.VehicleSkins.cs`). The chosen parachute is the one you drop with.
 - Vehicle paints made in Asset Studio: `mods/vehicles.json` (`CranberrySkinMods.Vehicles`, `VehicleSkinCatalog.All`).
 - Game language: the launcher passes the language in `%LOCALAPPDATA%/CranberryCommunity/game-language.txt` to the client when its text files are installed (`GameProcess.GameLocale`).
+
+## Kill box shows the blade (skin.17)
+- A melee kill of a player sends the held weapon in the kill feed, in the skin it wears; before, the box had no
+  picture (`ZoneService.Scoring.cs`). Bots killed with a skinned blade show the skin instead of the plain weapon.
+  The skin travels with the hit: `MeleeArm.Handle` / `ResolveTriggerSwing` take the displayed item, as shots do.

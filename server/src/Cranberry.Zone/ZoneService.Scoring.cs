@@ -76,7 +76,8 @@ public sealed partial class ZoneService
         KillFeedPlayer? killerIdentity = killer is not null ? FeedPlayer(killer)
             : killerBot is not null ? new(killerBot.WorldGuid, killerBot.Name, killerBot.Badge) : null;
         var feed = new RetailKillFeed(FeedPlayer(victim), killerIdentity,
-            cause == DamageCause.Bullet ? victim.LastDamageWeapon : 0, (uint)DeathCauseCodes.For(cause),
+            // The kill box draws this item's picture: a gun or a blade, with the skin on it.
+            cause is DamageCause.Bullet or DamageCause.Melee ? victim.LastDamageWeapon : 0, (uint)DeathCauseCodes.For(cause),
             cause == DamageCause.Bullet && victim.LastDamageHeadshot,
             killerIdentity is null ? FeedDeathKey(cause) : "BR.PlayerKilledPlayerWith",
             killerIdentity is null ? FeedSelfDeathKey(cause) : "");

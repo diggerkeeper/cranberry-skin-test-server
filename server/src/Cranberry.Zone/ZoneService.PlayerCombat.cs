@@ -58,7 +58,7 @@ public sealed partial class ZoneService
         if (_options.Combat.EnableCombatDamage && CanTakeGameplayDamage(victim))
         {
             appliedDamage = Math.Min(damage, victim.Hitpoints);
-            victim.LastDamageWeapon = hit.ItemDefinitionId;
+            victim.LastDamageWeapon = hit.FeedItemDefinitionId != 0 ? hit.FeedItemDefinitionId : hit.ItemDefinitionId;
             victim.LastDamageHeadshot = false;
             killed = ApplyDamage(sink.Connection, victim, damage, DamageCause.Melee,
                 shooter.Guid, shooter.CharacterName, shooter.Hitpoints);

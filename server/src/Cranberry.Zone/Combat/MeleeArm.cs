@@ -3,7 +3,8 @@ using System.Numerics;
 namespace Cranberry.Zone.Combat;
 
 public readonly record struct MeleePlayerTarget(ulong Guid, Vector3 Position);
-public readonly record struct MeleePlayerHit(ulong Guid, uint Damage, uint ItemDefinitionId);
+/// <param name="FeedItemDefinitionId">What the kill feed draws: the weapon's worn skin, or the weapon itself.</param>
+public readonly record struct MeleePlayerHit(ulong Guid, uint Damage, uint ItemDefinitionId, uint FeedItemDefinitionId = 0);
 
 /// <summary>
 /// Resolves close-contact melee against practice targets and eligible live players. September 6
@@ -98,7 +99,8 @@ public static class MeleeArm
         ulong weaponGuid,
         Vector3 swingerPosition,
         long nowMs,
-        uint gameTime)
+        uint gameTime,
+        uint heldDisplayDefinitionId = 0)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(options);
@@ -113,7 +115,7 @@ public static class MeleeArm
             $"{Tag} 82 01 melee swing gameTime={gameTime} item={weaponItemId} weapon={weaponGuid} "
             + $"dmg={damage} (trigger-down; ability copies do not apply damage)";
 
-        return ResolveHit(session, options, weaponItemId, swingerPosition, nowMs, seen);
+        return ResolveHit(session, options, weaponItemId, swingerPosition, nowMs, seen, heldDisplayDefinitionId);
     }
 
     /// <summary>
@@ -128,6 +130,7 @@ public static class MeleeArm
     /// <param name="swingerPosition">Where the swinger is, for the range gate.</param>
     /// <param name="nowMs">Server clock.</param>
     /// <param name="results">One entry per packet handled, in order.</param>
+    /// <param name="heldDisplayDefinitionId">The skin on the held weapon, for the kill feed; 0 uses the weapon.</param>
     public static void Handle(
         SessionCombat session,
         ReadOnlySpan<byte> packet,
@@ -135,7 +138,8 @@ public static class MeleeArm
         uint heldItemDefinitionId,
         Vector3 swingerPosition,
         long nowMs,
-        List<WeaponArmResult> results)
+        List<WeaponArmResult> results,
+        uint heldDisplayDefinitionId = 0)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(options);
@@ -189,7 +193,7 @@ public static class MeleeArm
             case AbilityOpcodes.UpdateAbilitySub:
                 results.Add(Resolve(
                     session, abilityId, hitLocation, options, heldItemDefinitionId,
-                    swingerPosition, nowMs));
+                    swingerPosition, nowMs, heldDisplayDefinitionId));
                 return;
 
             default:
@@ -210,7 +214,8 @@ public static class MeleeArm
         CombatOptions options,
         uint heldItemDefinitionId,
         Vector3 swingerPosition,
-        long nowMs)
+        long nowMs,
+        uint heldDisplayDefinitionId)
     {
         if (session.MeleeArmedAtMs == 0)
         {
@@ -240,11 +245,11 @@ public static class MeleeArm
             $"{Tag} a0 02 UpdateAbility ability={abilityId} item={weaponItemId} "
             + $"hitLocation=\"{where}\" swing={armedForMs} ms dmg={damage}";
 
-        return ResolveHit(session, options, weaponItemId, swingerPosition, nowMs, seen);
+        return ResolveHit(session, options, weaponItemId, swingerPosition, nowMs, seen, heldDisplayDefinitionId);
     }
 
     private static WeaponArmResult ResolveHit(SessionCombat session, CombatOptions options,
-        uint weaponItemId, Vector3 origin, long nowMs, string seen)
+        uint weaponItemId, Vector3 origin, long nowMs, string seen, uint displayItemId)
     {
         if (!IsMeleeItem(weaponItemId))
             return new WeaponArmResult($"{seen} - active item cannot melee", null, false, null);
@@ -288,7 +293,7 @@ public static class MeleeArm
 
         if (player is { } peer)
             return new WeaponArmResult($"{seen} - player {peer.Guid}", null, false, null)
-            { MeleeHit = new(peer.Guid, (uint)damage, weaponItemId) };
+            { MeleeHit = new(peer.Guid, (uint)damage, weaponItemId, displayItemId != 0 ? displayItemId : weaponItemId) };
 
         if (victim is null)
         {
@@ -302,7 +307,7 @@ public static class MeleeArm
         bool killed = options.EnableCombatDamage && victim.Damage(damage, nowMs);
         if (options.EnableCombatDamage)
         {
-            victim.LastWeaponItemId = weaponItemId;
+            victim.LastWeaponItemId = displayItemId != 0 ? displayItemId : weaponItemId;
             victim.LastHeadshot = false;
         }
 

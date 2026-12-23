@@ -2176,7 +2176,8 @@ public sealed partial class ZoneService : ISoeService
                         HeldItemDefinitionId(meleeState),
                         meleeState.Movement.Player?.Position ?? default,
                         Environment.TickCount64,
-                        meleeState.WeaponArmResults);
+                        meleeState.WeaponArmResults,
+                        HeldItemDisplayDefinitionId(meleeState));
 
                     DrainCombatArm(connection, meleeState);
                     return;
