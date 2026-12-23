@@ -68,3 +68,9 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 - A melee kill of a player sends the held weapon in the kill feed, in the skin it wears; before, the box had no
   picture (`ZoneService.Scoring.cs`). Bots killed with a skinned blade show the skin instead of the plain weapon.
   The skin travels with the hit: `MeleeArm.Handle` / `ResolveTriggerSwing` take the displayed item, as shots do.
+
+## Alt look (skin.18)
+- F8 > Skin testing (also under Player): "Alt look: stay still". While Alt is held the character keeps its pose and only the camera
+  turns, all the way round to the front; the original turns head, chest and weapon along and stops at 144 degrees. Off by default,
+  kept in `%LOCALAPPDATA%/CranberryCommunity/alt-look.txt`. Two displacements of the August third-person controller change in the
+  running game, after its hash is checked; the executable on disk stays as it is (`AltLook.cs`, `GamePanel.cs`).

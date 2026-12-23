@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using Cranberry.Launcher.Core;
 
 namespace Cranberry.Launcher;
 
@@ -54,6 +56,7 @@ internal sealed class GamePanel : Form
     private (Row Row, long At)? _slid;
     private bool _open;
     private long _toggled;
+    private bool _altWanted, _altSet, _altBusy;
 
     public GamePanel(string folder, int gameProcess)
     {
@@ -66,6 +69,9 @@ internal sealed class GamePanel : Form
         FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true;
         StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None;
         BackColor = Back; Opacity = 0.95; DoubleBuffered = true;
+        try { _altWanted = File.ReadAllText(AltFile).Trim() == "on"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        _state["altlook"] = _altWanted ? "on" : "off";
         _pages.Push(new Page(T("测试面板", "Test panel", "Panneau de test"), Main()));
         _ = Handle; // the hook posts to this window before it is ever shown
         _hook = new KeyboardHook(OnKey);
@@ -100,6 +106,7 @@ internal sealed class GamePanel : Form
     private static Row Slide(string label, string key, float min, float max, float step, float value,
         Func<float, string> show, Func<float, string> send) =>
         new() { Kind = Kind.Slider, Label = label, StateKey = key, Min = min, Max = max, Step = step, Value = value, Show = show, Send = send };
+    private Row AltRow() => Flip(T("按 Alt 时人物不动", "Alt look: stay still", "Alt : personnage immobile"), "altlook", AltOn, AltOff);
     private static Row Id(string label, string command) => new() { Kind = Kind.Number, Label = label, Command = command };
     private static Row Give(uint id, string label, int count = 1) =>
         Act(label, count == 1 ? $"give {id}" : $"give {id} {count}", count == 1 ? $"{id}" : $"{id} ×{count}");
@@ -189,6 +196,7 @@ internal sealed class GamePanel : Form
         Sub(T("我的皮肤", "My skins", "Mes skins"), MySkins),
         Id(T("按 ID 穿戴", "Wear by ID", "Équiper par ID"), "wear "),
         Id(T("按 ID 卸下", "Remove by ID", "Retirer par ID"), "wear off "),
+        AltRow(),
         Act(T("四面展示模型", "Show from four sides", "Voir sous quatre angles"), "model"),
         Act(T("移除展示模型", "Remove display models", "Retirer les modèles"), "model clear"),
         Act(T("给附近的车换漆", "Repaint nearest car", "Repeindre la voiture"), "play carskin", T("按一次换一款", "next paint", "suivante")),
@@ -211,6 +219,7 @@ internal sealed class GamePanel : Form
     private IReadOnlyList<Row> Player() =>
     [
         Flip(T("无敌", "God mode", "Invincible"), "god", "godmode on", "godmode off"),
+        AltRow(),
         Slide(T("移动速度", "Movement speed", "Vitesse"), "speed", 0.5f, 5, 0.25f, 1, v => $"×{v:0.##}",
             v => "speed " + v.ToString("0.##", CultureInfo.InvariantCulture)),
         Act(T("回满血", "Heal", "Soigner"), "heal"),
@@ -290,9 +299,51 @@ internal sealed class GamePanel : Form
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
     }
 
+    // ------------------------------------------------------------------ Alt look (AltLook.cs): set in the game itself, not by the server
+
+    private const string AltOn = "client altlook on", AltOff = "client altlook off";
+    private static string AltFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CranberryCommunity", "alt-look.txt");
+
+    private void WantAlt(bool on)
+    {
+        _altWanted = on;
+        _state["altlook"] = on ? "on" : "off";
+        try { Directory.CreateDirectory(Path.GetDirectoryName(AltFile)!); File.WriteAllText(AltFile, on ? "on" : "off"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // then only for this game
+        Say(on ? T("按住 Alt 转视角，人物保持不动，可以转到正面", "Hold Alt to look all round; the character stays still", "Alt : tournez autour, le personnage ne bouge pas")
+            : T("恢复原版：按住 Alt 时人物跟着转头", "As in the original: the character looks along", "Comme l'original : le personnage suit du regard"));
+    }
+
+    /// <summary>Bring the running game in line with the switch, once it is in a world. It starts switched off.</summary>
+    private void ApplyAlt()
+    {
+        if (_altBusy || _altWanted == _altSet || !File.Exists(Path.Combine(_folder, "ready"))) return;
+        bool on = _altWanted;
+        _altBusy = true;
+        Task.Run(() =>
+        {
+            string? problem = null;
+            try { using var game = Process.GetProcessById(_game); AltLook.Set(game, on); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or ArgumentException
+                or System.ComponentModel.Win32Exception or UnauthorizedAccessException) { problem = ex.Message; }
+            try { BeginInvoke(() => AltDone(on, problem)); }
+            catch (InvalidOperationException) { } // the panel closed with the game
+        });
+    }
+
+    private void AltDone(bool on, string? problem)
+    {
+        _altBusy = false;
+        if (problem is null) { _altSet = on; return; }
+        _altWanted = _altSet; // not tried again until it is switched again
+        _state["altlook"] = _altSet ? "on" : "off";
+        Say(T("没能切换：", "Could not switch: ", "Échec : ") + problem);
+    }
+
     private void Run(string command)
     {
         if (command.Length == 0) return;
+        if (command is AltOn or AltOff) { WantAlt(command == AltOn); return; }
         if (!File.Exists(Path.Combine(_folder, "ready"))) { Say(T("请先进入大厅或地图", "Enter a lobby or match first", "Rejoignez d'abord le salon")); return; }
         if (_outbox.Count < 8) _outbox.Enqueue(command);
         Say("…");
@@ -304,6 +355,7 @@ internal sealed class GamePanel : Form
     public void Tick()
     {
         _hook.Keep();
+        ApplyAlt();
         if (_slid is { } slid && Environment.TickCount64 - slid.At > 300)
         {
             _slid = null;
