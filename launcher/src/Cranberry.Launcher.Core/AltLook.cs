@@ -7,13 +7,14 @@ using Microsoft.Win32.SafeHandles;
 namespace Cranberry.Launcher.Core;
 
 /// <summary>
-/// Hold Alt and look around while the survivor stays as he is: a switch of the F8 menu, off by default.
+/// Hold Alt and look around while the survivor stays as he is: a switch of the F8 menu, on by default.
 /// The August third-person controller keeps its own heading while Alt is held and leaves the body alone,
 /// but it still hands that heading to the survivor as the direction he looks in; head, chest and weapon
 /// follow it. The hand-over already has a "not for this controller" test on byte +0x88. Its displacement is
 /// pointed at the controller's own "free look is active" byte (+0x256) instead, so nothing is handed over
 /// while Alt is held. Letting go puts the camera back behind the body, as the game always did.
-/// The camera's free-look limit of 144 degrees to either side becomes 180, to see the front as well.
+/// A second switch takes away the camera's free-look limit of 144 degrees to either side, to see the front
+/// as well; the limit stays unless it is switched off.
 /// (+0x88 marks a controller that only watches somebody else; it is not used while playing.)
 /// Only these two displacements change, in memory; the executable on disk is untouched.
 /// </summary>
@@ -27,31 +28,30 @@ public static class AltLook
     private static ReadOnlySpan<byte> HandOverOriginal => [0x88, 0x00];
     private static ReadOnlySpan<byte> HandOverPatched => [0x56, 0x02];
 
-    /// <summary>Whether the switch is on; refuses any function that is not the reviewed one.</summary>
-    public static bool IsOn(ReadOnlySpan<byte> function)
+    /// <summary>Which of the two changes are in; refuses any function that is not the reviewed one.</summary>
+    public static (bool Still, bool AllRound) State(ReadOnlySpan<byte> function)
     {
         if (function.Length != FunctionSize) throw new InvalidDataException("Unrecognized August free-look function.");
-        bool limit = function.Slice(LimitIndex, 4).SequenceEqual(LimitPatched), held = function.Slice(HandOverIndex, 2).SequenceEqual(HandOverPatched);
+        bool allRound = function.Slice(LimitIndex, 4).SequenceEqual(LimitPatched), still = function.Slice(HandOverIndex, 2).SequenceEqual(HandOverPatched);
         byte[] original = function.ToArray();
-        if (limit) LimitOriginal.CopyTo(original.AsSpan(LimitIndex));
-        if (held) HandOverOriginal.CopyTo(original.AsSpan(HandOverIndex));
+        if (allRound) LimitOriginal.CopyTo(original.AsSpan(LimitIndex));
+        if (still) HandOverOriginal.CopyTo(original.AsSpan(HandOverIndex));
         if (Convert.ToHexString(SHA256.HashData(original)) != FunctionSha256)
             throw new InvalidDataException("The August free-look function differs; nothing changed.");
-        return limit && held;
+        return (still, allRound);
     }
 
-    /// <summary>Set the switch through guarded writes. True when something changed.</summary>
-    public static bool Set(bool on, Func<byte[]> read, Action<int, byte[]> write)
+    /// <summary>Set both through guarded writes; only what differs is written.</summary>
+    public static void Set(bool still, bool allRound, Func<byte[]> read, Action<int, byte[]> write)
     {
-        if (IsOn(read()) == on) return false;
-        write(LimitIndex, (on ? LimitPatched : LimitOriginal).ToArray());
-        write(HandOverIndex, (on ? HandOverPatched : HandOverOriginal).ToArray());
-        if (IsOn(read()) != on) throw new IOException("The free-look switch could not be verified.");
-        return true;
+        var now = State(read());
+        if (now.AllRound != allRound) write(LimitIndex, (allRound ? LimitPatched : LimitOriginal).ToArray());
+        if (now.Still != still) write(HandOverIndex, (still ? HandOverPatched : HandOverOriginal).ToArray());
+        if (State(read()) != (still, allRound)) throw new IOException("The free-look switches could not be verified.");
     }
 
-    /// <summary>Set the switch in the running game. Throws when this is not the reviewed August client.</summary>
-    public static void Set(Process game, bool on)
+    /// <summary>Set both in the running game. Throws when this is not the reviewed August client.</summary>
+    public static void Set(Process game, bool still, bool allRound)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         var module = game.MainModule ?? throw new InvalidOperationException("The game is not running.");
@@ -59,7 +59,7 @@ public static class AltLook
         long start = module.BaseAddress.ToInt64() + FunctionRva;
         using var process = OpenProcess(0x438, false, game.Id);     // query, read, write, VM operation
         if (process.IsInvalid || game.HasExited) throw new Win32Exception(Marshal.GetLastWin32Error());
-        Set(on, () => Read(process, start, FunctionSize), (index, bytes) => Write(process, start + index, bytes));
+        Set(still, allRound, () => Read(process, start, FunctionSize), (index, bytes) => Write(process, start + index, bytes));
     }
 
     private static byte[] Read(SafeProcessHandle process, long address, int size)

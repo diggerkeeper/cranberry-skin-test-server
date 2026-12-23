@@ -74,3 +74,7 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
   turns, all the way round to the front; the original turns head, chest and weapon along and stops at 144 degrees. Off by default,
   kept in `%LOCALAPPDATA%/CranberryCommunity/alt-look.txt`. Two displacements of the August third-person controller change in the
   running game, after its hash is checked; the executable on disk stays as it is (`AltLook.cs`, `GamePanel.cs`).
+
+## Alt look (skin.19)
+- "Alt look: stay still" is on unless it is switched off. The 144 degree limit has a switch of its own, "Alt look: angle limit",
+  and stays on unless it is switched off; skin.18 lifted it together with the first. Both are kept in `alt-look.txt`.
