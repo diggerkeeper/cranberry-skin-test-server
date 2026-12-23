@@ -8,7 +8,7 @@
 
 <p align="center">Compare the wardrobe preview with what your character wears in a match. Test locally in H1Z1: King of the Kill, August 2017, before the Combat Update.</p>
 
-<p align="center"><a href="https://github.com/diggerkeeper/cranberry-skin-test-server/releases/latest"><b>Download server</b></a> &nbsp; / &nbsp; <a href="https://github.com/diggerkeeper/h1z1-asset-studio-releases">Studio Hub</a> &nbsp; / &nbsp; <a href="PLAYER-GUIDE.txt">Player guide</a> &nbsp; / &nbsp; <a href="MODIFICATIONS.md">Changes</a></p>
+<p align="center"><a href="https://github.com/diggerkeeper/cranberry-skin-test-server/releases/latest"><b>Download server</b></a> &nbsp; / &nbsp; <a href="https://github.com/diggerkeeper/h1z1-studio-hub/releases/latest">Studio Hub</a> &nbsp; / &nbsp; <a href="PLAYER-GUIDE.txt">Player guide</a> &nbsp; / &nbsp; <a href="MODIFICATIONS.md">Changes</a></p>
 
 ---
 
@@ -28,6 +28,10 @@ It is a testing tool, not a public game service.
 | **Worn and held in a match** | Custom textures stay on when items are worn or carried in a match; weapon skins apply to the weapons you pick up. |
 | **One-click play** | Asset Studio's **Play** button signs in with the local owner account and starts the game, skipping the launcher login. `Start-Cranberry-FastPlay.cmd` does the same without Studio. |
 | **Instant lobby exit** | Leaving the pre-match lobby takes you straight back to the main menu, with no 10-second countdown. The drop and the match keep it. |
+| **Quick start** | From the menu, the lobby or a match, one choice puts you straight into a new match. Gas, drop height and place are switches. |
+| **F8 panel** | A menu over the game window, steered with the arrow keys: places, skins, weather, bots, vehicles and more, without typing commands. |
+| **Vehicle paints** | Every vehicle has its own page in the wardrobe, paints made in Asset Studio included. The parachute you choose is the one you drop with. |
+| **Kill box** | Shows the weapon of every kill in the skin it wears, blades included. |
 | **Showcase mannequins** | `/model` shows four copies of your outfit, front, left, right and back, and they follow every change you make. |
 | **Practice dummies** | `/dummies` spawns targets in a preset kit or in your own outfit, custom skins included. |
 | **Weather on demand** | Switch sky, clouds, rain and fog during a session; start every session with the August 2017 sky if you like. |
@@ -46,6 +50,7 @@ Local development tools. Availability depends on your console permissions and th
 | `/dummies [count] [spread] [rank] [me]` | Spawn practice targets; `me` dresses them in your outfit. |
 | `/dummies dress me\|kit` · `/dummies clear` | Change the dummies' outfit or remove them. |
 | `/sky clear\|cloudy\|rain\|fog\|vivid\|none\|<preset>\|list\|reset` | Change or inspect the sky. |
+| `/time dawn\|noon\|dusk\|night` · `/time 6:30` · `/time flow 60` | Set the time of day, or let it run. |
 | `/startmatch` | Start a local match as administrator. |
 
 ## Get started

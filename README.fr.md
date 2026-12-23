@@ -8,7 +8,7 @@
 
 <p align="center">Comparez l’aperçu du vestiaire et le rendu en partie sur votre PC avec le client H1Z1: King of the Kill d’août 2017, avant la Combat Update.</p>
 
-<p align="center"><a href="https://github.com/diggerkeeper/cranberry-skin-test-server/releases/latest"><b>Télécharger le serveur</b></a> &nbsp; / &nbsp; <a href="https://github.com/diggerkeeper/h1z1-asset-studio-releases/blob/main/README.fr.md">Studio Hub</a> &nbsp; / &nbsp; <a href="PLAYER-GUIDE.txt">Guide de jeu</a> &nbsp; / &nbsp; <a href="MODIFICATIONS.md">Modifications</a></p>
+<p align="center"><a href="https://github.com/diggerkeeper/cranberry-skin-test-server/releases/latest"><b>Télécharger le serveur</b></a> &nbsp; / &nbsp; <a href="https://github.com/diggerkeeper/h1z1-studio-hub/releases/latest">Studio Hub</a> &nbsp; / &nbsp; <a href="PLAYER-GUIDE.txt">Guide de jeu</a> &nbsp; / &nbsp; <a href="MODIFICATIONS.md">Modifications</a></p>
 
 ---
 
@@ -28,6 +28,10 @@ C’est un outil de test, pas un service de jeu public.
 | **Portées et tenues en partie** | Les textures personnalisées restent en place quand les objets sont portés ou tenus en partie ; les apparences d’armes s’appliquent aux armes ramassées. |
 | **Jouer en un clic** | Le bouton **Jouer** d’Asset Studio se connecte avec le compte propriétaire local et lance le jeu, sans passer par la connexion du lanceur. `Start-Cranberry-FastPlay.cmd` fait de même sans Studio. |
 | **Sortie immédiate du lobby** | Quitter le lobby d’avant-partie ramène directement au menu principal, sans compte à rebours de 10 secondes. Le saut et la partie le conservent. |
+| **Départ rapide** | Depuis le menu, le lobby ou une partie, un choix vous envoie directement dans une nouvelle partie. Gaz, hauteur de saut et lieu se règlent. |
+| **Panneau F8** | Un menu par-dessus la fenêtre du jeu, dirigé avec les flèches : lieux, apparences, météo, bots, véhicules et plus, sans taper de commandes. |
+| **Peintures de véhicules** | Chaque véhicule a sa page dans la garde-robe, avec les peintures créées dans Asset Studio. Le parachute choisi est celui du saut. |
+| **Encadré d’élimination** | Affiche l’arme de chaque élimination avec son apparence, armes blanches comprises. |
 | **Mannequins de présentation** | `/model` affiche quatre copies de votre tenue, de face, de gauche, de droite et de dos, qui suivent chacun de vos changements. |
 | **Cibles d’entraînement** | `/dummies` fait apparaître des cibles en tenue prédéfinie ou dans votre propre tenue, apparences personnalisées comprises. |
 | **Météo à la demande** | Changez le ciel, les nuages, la pluie et le brouillard en cours de session ; démarrez chaque session avec le ciel d’août 2017 si vous voulez. |
@@ -46,6 +50,7 @@ Outils de développement locaux. Leur disponibilité dépend de vos droits de co
 | `/dummies [nombre] [écart] [rang] [me]` | Faire apparaître des cibles ; `me` leur met votre tenue. |
 | `/dummies dress me\|kit` · `/dummies clear` | Changer la tenue des cibles ou les retirer. |
 | `/sky clear\|cloudy\|rain\|fog\|vivid\|none\|<préréglage>\|list\|reset` | Changer ou afficher le ciel. |
+| `/time dawn\|noon\|dusk\|night` · `/time 6:30` · `/time flow 60` | Régler l’heure du jour ou la laisser avancer. |
 | `/startmatch` | Lancer une partie locale en tant qu’administrateur. |
 
 ## Bien démarrer

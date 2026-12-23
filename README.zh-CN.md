@@ -8,7 +8,7 @@
 
 <p align="center">在本机运行 Combat Update 前的 H1Z1: King of the Kill（2017 年 8 月版），对比衣柜、角色和局内的显示效果。</p>
 
-<p align="center"><a href="https://github.com/diggerkeeper/cranberry-skin-test-server/releases/latest"><b>下载服务器</b></a> &nbsp; / &nbsp; <a href="https://github.com/diggerkeeper/h1z1-asset-studio-releases/blob/main/README.zh-CN.md">Studio Hub</a> &nbsp; / &nbsp; <a href="PLAYER-GUIDE.txt">玩家指南</a> &nbsp; / &nbsp; <a href="MODIFICATIONS.md">改动记录</a></p>
+<p align="center"><a href="https://github.com/diggerkeeper/cranberry-skin-test-server/releases/latest"><b>下载服务器</b></a> &nbsp; / &nbsp; <a href="https://github.com/diggerkeeper/h1z1-studio-hub/releases/latest">Studio Hub</a> &nbsp; / &nbsp; <a href="PLAYER-GUIDE.txt">玩家指南</a> &nbsp; / &nbsp; <a href="MODIFICATIONS.md">改动记录</a></p>
 
 ---
 
@@ -28,6 +28,10 @@
 | **比赛中穿着、手持** | 物品穿在身上或拿在手里进入比赛时，自定义贴图不会丢；武器皮肤会套用到你捡起的武器上。 |
 | **一键进游戏** | Asset Studio 的 **开始游戏** 按钮用本机所有者账号登录并直接启动游戏，跳过启动器登录。不用 Studio 时，`Start-Cranberry-FastPlay.cmd` 也能做到。 |
 | **大厅秒退** | 在开赛前的大厅点退出，直接回到主菜单，不用等 10 秒倒计时。跳伞和比赛中仍保留倒计时。 |
+| **快速开始** | 在主菜单、大厅或比赛里选一下，直接进入新的一局。毒圈、跳伞高度和地点都可以开关。 |
+| **F8 面板** | 叠在游戏窗口上的菜单，用方向键操作：地点、皮肤、天气、机器人、载具等，不用输指令。 |
+| **载具涂装** | 衣柜里每种载具都有自己的页面，包括 Asset Studio 做的涂装。选好的降落伞就是跳伞时用的那顶。 |
+| **击杀框** | 显示每次击杀用的武器和它的皮肤，近战刀具也一样。 |
 | **展示模特** | `/model` 在正面、左侧、右侧、背面摆出四个穿着你当前装扮的模特，你换装它们也跟着换。 |
 | **练习假人** | `/dummies` 生成穿预设套装或穿你当前装扮（包括自定义皮肤）的靶子。 |
 | **随时换天气** | 游戏中切换天空、云、雨、雾；也可以每次都用 2017 年 8 月的天空开局。 |
@@ -46,6 +50,7 @@
 | `/dummies [数量] [间距] [等级] [me]` | 生成练习靶子；加 `me` 让它们穿你的装扮。 |
 | `/dummies dress me\|kit` · `/dummies clear` | 更换假人装扮，或移除假人。 |
 | `/sky clear\|cloudy\|rain\|fog\|vivid\|none\|<预设>\|list\|reset` | 更换或查看天空。 |
+| `/time dawn\|noon\|dusk\|night` · `/time 6:30` · `/time flow 60` | 设置一天中的时间，或让时间流动。 |
 | `/startmatch` | 以管理员身份开始一局本地比赛。 |
 
 ## 快速开始
