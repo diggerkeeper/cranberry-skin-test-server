@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using Cranberry.Launcher.Core;
 
 namespace Cranberry.Launcher;
 
@@ -54,6 +56,8 @@ internal sealed class GamePanel : Form
     private (Row Row, long At)? _slid;
     private bool _open;
     private long _toggled;
+    private (bool Still, bool AllRound) _altWanted, _altSet;     // off at every start, and not kept
+    private bool _altBusy;
 
     public GamePanel(string folder, int gameProcess)
     {
@@ -66,6 +70,7 @@ internal sealed class GamePanel : Form
         FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true;
         StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None;
         BackColor = Back; Opacity = 0.95; DoubleBuffered = true;
+        ShowAlt();
         _pages.Push(new Page(T("测试面板", "Test panel", "Panneau de test"), Main()));
         _ = Handle; // the hook posts to this window before it is ever shown
         _hook = new KeyboardHook(OnKey);
@@ -95,11 +100,14 @@ internal sealed class GamePanel : Form
     private static Row Act(string label, string command, string detail = "", bool confirm = false, bool accent = false) =>
         new() { Kind = Kind.Action, Label = label, Command = command, Detail = detail, Confirm = confirm, Accent = accent };
     private static Row Sub(string label, Func<IReadOnlyList<Row>> children) => new() { Kind = Kind.Menu, Label = label, Children = children };
-    private static Row Flip(string label, string key, string on, string off) =>
-        new() { Kind = Kind.Toggle, Label = label, StateKey = key, Command = on, Off = off };
+    private static Row Flip(string label, string key, string on, string off, string detail = "") =>
+        new() { Kind = Kind.Toggle, Label = label, StateKey = key, Command = on, Off = off, Detail = detail };
     private static Row Slide(string label, string key, float min, float max, float step, float value,
         Func<float, string> show, Func<float, string> send) =>
         new() { Kind = Kind.Slider, Label = label, StateKey = key, Min = min, Max = max, Step = step, Value = value, Show = show, Send = send };
+    private Row AltRow() => Flip(T("按 Alt 时人物不动", "Alt look: stay still", "Alt : personnage immobile"), "altlook", AltOn, AltOff, AltRisk);
+    private Row AltLimitRow() => Flip(T("Alt 视角不限角度", "Alt look: no angle limit", "Alt : sans limite d'angle"), "altfree", FreeOn, FreeOff, AltRisk);
+    private string AltRisk => T("可能闪退", "may crash", "peut planter");
     private static Row Id(string label, string command) => new() { Kind = Kind.Number, Label = label, Command = command };
     private static Row Give(uint id, string label, int count = 1) =>
         Act(label, count == 1 ? $"give {id}" : $"give {id} {count}", count == 1 ? $"{id}" : $"{id} ×{count}");
@@ -189,6 +197,7 @@ internal sealed class GamePanel : Form
         Sub(T("我的皮肤", "My skins", "Mes skins"), MySkins),
         Id(T("按 ID 穿戴", "Wear by ID", "Équiper par ID"), "wear "),
         Id(T("按 ID 卸下", "Remove by ID", "Retirer par ID"), "wear off "),
+        AltRow(), AltLimitRow(),
         Act(T("四面展示模型", "Show from four sides", "Voir sous quatre angles"), "model"),
         Act(T("移除展示模型", "Remove display models", "Retirer les modèles"), "model clear"),
         Act(T("给附近的车换漆", "Repaint nearest car", "Repeindre la voiture"), "play carskin", T("按一次换一款", "next paint", "suivante")),
@@ -211,6 +220,7 @@ internal sealed class GamePanel : Form
     private IReadOnlyList<Row> Player() =>
     [
         Flip(T("无敌", "God mode", "Invincible"), "god", "godmode on", "godmode off"),
+        AltRow(), AltLimitRow(),
         Slide(T("移动速度", "Movement speed", "Vitesse"), "speed", 0.5f, 5, 0.25f, 1, v => $"×{v:0.##}",
             v => "speed " + v.ToString("0.##", CultureInfo.InvariantCulture)),
         Act(T("回满血", "Heal", "Soigner"), "heal"),
@@ -290,10 +300,64 @@ internal sealed class GamePanel : Form
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
     }
 
+    // ------------------------------------------------------------------ Alt look (AltLook.cs): set in the game itself, not by the server
+
+    private const string AltOn = "client altlook on", AltOff = "client altlook off", FreeOn = "client altfree on", FreeOff = "client altfree off";
+
+    private void ShowAlt()
+    {
+        _state["altlook"] = _altWanted.Still ? "on" : "off";
+        _state["altfree"] = _altWanted.AllRound ? "on" : "off";
+    }
+
+    private void WantAlt(string command)
+    {
+        _altWanted = command switch
+        {
+            AltOn => _altWanted with { Still = true }, AltOff => _altWanted with { Still = false },
+            FreeOn => _altWanted with { AllRound = true }, _ => _altWanted with { AllRound = false },
+        };
+        ShowAlt();
+        Say(command switch
+        {
+            AltOn or FreeOn => T("已打开。游戏会检查自己的代码，几分钟后可能闪退；重开游戏后是关闭的。",
+                "On. The game checks its own code and may crash within minutes; off again after a restart.",
+                "Activé. Le jeu vérifie son code et peut planter en quelques minutes ; désactivé au redémarrage."),
+            _ => T("已关闭，恢复原版", "Off, as in the original", "Désactivé, comme l'original"),
+        });
+    }
+
+    /// <summary>Bring the running game in line with the two switches, once it is in a world.</summary>
+    private void ApplyAlt()
+    {
+        if (_altBusy || _altWanted == _altSet || !File.Exists(Path.Combine(_folder, "ready"))) return;
+        var wanted = _altWanted;
+        _altBusy = true;
+        Task.Run(() =>
+        {
+            string? problem = null;
+            try { using var game = Process.GetProcessById(_game); AltLook.Set(game, wanted.Still, wanted.AllRound); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or ArgumentException
+                or System.ComponentModel.Win32Exception or UnauthorizedAccessException) { problem = ex.Message; }
+            try { BeginInvoke(() => AltDone(wanted, problem)); }
+            catch (InvalidOperationException) { } // the panel closed with the game
+        });
+    }
+
+    private void AltDone((bool Still, bool AllRound) made, string? problem)
+    {
+        _altBusy = false;
+        if (problem is null) { _altSet = made; return; }
+        _altWanted = _altSet; // not tried again until it is switched again
+        ShowAlt();
+        Say(T("没能切换：", "Could not switch: ", "Échec : ") + problem);
+    }
+
     private void Run(string command)
     {
         if (command.Length == 0) return;
         if (!File.Exists(Path.Combine(_folder, "ready"))) { Say(T("请先进入大厅或地图", "Enter a lobby or match first", "Rejoignez d'abord le salon")); return; }
+        if (command is AltOn or AltOff or FreeOn or FreeOff) { WantAlt(command); return; }
         if (_outbox.Count < 8) _outbox.Enqueue(command);
         Say("…");
     }
@@ -304,6 +368,7 @@ internal sealed class GamePanel : Form
     public void Tick()
     {
         _hook.Keep();
+        ApplyAlt();
         if (_slid is { } slid && Environment.TickCount64 - slid.At > 300)
         {
             _slid = null;
@@ -567,10 +632,11 @@ internal sealed class GamePanel : Form
                 Kind.Number => row.Typed.Length > 0 ? row.Typed : T("输入 ID", "type ID", "saisir l'ID"),
                 _ => row.Detail,
             };
-            float taken = right.Length == 0 ? 24 : Math.Min(170, g.MeasureString(right, small).Width + 26);
+            float pillRoom = row.Kind == Kind.Toggle ? 40 : 0; // the note stands left of the switch
+            float taken = right.Length == 0 ? 24 : Math.Min(170, g.MeasureString(right, small).Width + 26 + pillRoom);
             g.DrawString(row.Label, label, row.Accent ? red : ink, new RectangleF(17, y, PanelWidth - 30 - taken, text), near);
             if (right.Length > 0)
-                g.DrawString(right, small, armed ? red : row.Kind == Kind.Slider || row.Typed.Length > 0 ? ink : soft, new RectangleF(PanelWidth - 190, y, 172, text), far);
+                g.DrawString(right, small, armed ? red : row.Kind == Kind.Slider || row.Typed.Length > 0 ? ink : soft, new RectangleF(PanelWidth - 190 - pillRoom, y, 172, text), far);
             if (row.Kind == Kind.Menu)
             {
                 using var pen = new Pen(Soft, 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
