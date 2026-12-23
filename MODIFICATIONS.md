@@ -69,12 +69,7 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
   picture (`ZoneService.Scoring.cs`). Bots killed with a skinned blade show the skin instead of the plain weapon.
   The skin travels with the hit: `MeleeArm.Handle` / `ResolveTriggerSwing` take the displayed item, as shots do.
 
-## Alt look (skin.18)
-- F8 > Skin testing (also under Player): "Alt look: stay still". While Alt is held the character keeps its pose and only the camera
-  turns, all the way round to the front; the original turns head, chest and weapon along and stops at 144 degrees. Off by default,
-  kept in `%LOCALAPPDATA%/CranberryCommunity/alt-look.txt`. Two displacements of the August third-person controller change in the
-  running game, after its hash is checked; the executable on disk stays as it is (`AltLook.cs`, `GamePanel.cs`).
-
-## Alt look (skin.19)
-- "Alt look: stay still" is on unless it is switched off. The 144 degree limit has a switch of its own, "Alt look: angle limit",
-  and stays on unless it is switched off; skin.18 lifted it together with the first. Both are kept in `alt-look.txt`.
+## Alt look (skin.18 and skin.19, taken out in skin.20)
+- skin.18 and skin.19 could keep the character still while Alt is held by changing the running game's third-person controller in memory.
+  The August client checks that part of its own code and ends itself when it differs: every crash dump with the switch on stops at the
+  same place. The switches and `AltLook.cs` are gone, the client's code there is left alone, and `alt-look.txt` is no longer read.
