@@ -21,7 +21,8 @@ public static class CranberrySkinMods
     public sealed record ModAcquire(string? Mode, uint Price);
 
     public sealed record ModSkin(uint Base, uint Reward, uint Account, string? Alias, string? Male = null, string? Female = null,
-        uint Effect = 0, string? Name = null, ModAcquire? Acquire = null, uint NameId = 0, uint ImageSet = 0);
+        uint Effect = 0, string? Name = null, ModAcquire? Acquire = null, uint NameId = 0, uint ImageSet = 0,
+        uint Composite = 0, bool Library = false);
     public sealed record ModModel(uint Id, string File);
 
     /// <summary>A vehicle paint made in Asset Studio: one account item (cloned from the game paint
@@ -29,6 +30,8 @@ public static class CranberrySkinMods
     /// link from VehicleSkinMods.txt and the item's PARAM1; the group ships in mods/appearance.bin.</summary>
     public sealed record ModVehicle(uint Vehicle, uint Base, uint Item, uint Shader, string? Name = null, uint NameId = 0, uint ImageSet = 0);
 
+    // Library: the skins of the Asset Library shown in Asset Studio (another game version), hundreds of them.
+    // They are owned and worn like the others, but not listed in the store or the F8 panel.
     private static readonly ModSkin[] Mods = Load<ModSkin>(FilePath);
 
     public static readonly ModVehicle[] Vehicles =
@@ -95,7 +98,7 @@ public static class CranberrySkinMods
     {
         foreach (ModSkin mod in Unique)
         {
-            if (mod.NameId == 0 || mod.ImageSet == 0 || !catalog.TryGetSkin(mod.Account, out var skin)) continue;
+            if (mod.Library || mod.NameId == 0 || mod.ImageSet == 0 || !catalog.TryGetSkin(mod.Account, out var skin)) continue;
             uint price = Math.Max(1u, mod.Acquire?.Price ?? 0);
             (uint currency, uint amount) = Mode(mod) switch
             {
@@ -111,7 +114,7 @@ public static class CranberrySkinMods
     }
 
     /// <summary>"reward|name" for the F8 panel's skin list, newest first.</summary>
-    public static IEnumerable<string> PanelRows() => Mods.GroupBy(m => m.Reward).OrderByDescending(g => g.Key)
+    public static IEnumerable<string> PanelRows() => Mods.Where(m => !m.Library).GroupBy(m => m.Reward).OrderByDescending(g => g.Key)
         .Select(g => $"{g.Key}|{(string.IsNullOrWhiteSpace(g.First().Name) ? $"Studio {g.Key}" : g.First().Name!.Trim().ReplaceLineEndings(" "))}");
 
     private static readonly Dictionary<uint, string?> NameByReward =
@@ -146,6 +149,24 @@ public static class CranberrySkinMods
 
     /// <summary>Material effect (ActorModelMaterialDefinitions id) a mod skin composites, or 0.</summary>
     public static uint EffectFor(uint rewardItemId) => EffectByReward.GetValueOrDefault(rewardItemId);
+
+    /// <summary>Particles of worn skins: the August client's own items whose effect its tables name
+    /// (ClientItemDefinitions COMPOSITE_EFFECT_ID), and those of mod skins.</summary>
+    private static readonly Dictionary<uint, uint> CompositeByReward =
+        Mods.Where(m => m.Composite != 0).Select(m => (m.Reward, m.Composite))
+            .Concat([
+                (3439u, 5700u),     // Rainbow Unicorn Mask: sparkles
+                (3440u, 5701u),     // Nightmare Mask: smoking eyes
+                (3727u, 5669u),     // Red Infernal Demon Mask: glowing eyes
+                (3862u, 5668u),     // Green Infernal Demon Mask
+                (3900u, 5697u),     // Holiday Hoodie: lights
+            ])
+            .GroupBy(m => m.Item1).ToDictionary(g => g.Key, g => g.First().Item2);
+
+    public static bool AnyComposites => CompositeByReward.Count != 0;
+
+    /// <summary>The composite effect (particles) of a worn skin, or 0.</summary>
+    public static uint CompositeFor(uint rewardItemId) => CompositeByReward.GetValueOrDefault(rewardItemId);
 
     public static string FilePath =>
         Environment.GetEnvironmentVariable("CRANBERRY_SKIN_MODS") is { Length: > 0 } custom

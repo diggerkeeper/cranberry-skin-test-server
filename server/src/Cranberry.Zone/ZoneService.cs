@@ -2993,6 +2993,8 @@ public sealed partial class ZoneService : ISoeService
                 state.BountyWorldId == 0 ? 1u : state.BountyWorldId, string.Empty, 0, 1, 1))) return;
         int lobbyGeneration = ++state.DevConsole.LobbyGeneration;
         state.Match = MatchStep.Lobby;
+        state.WornComposites = [];                      // a new actor: it carries none yet
+        state.WornCompositesInMenu = false;
         NotePublicMatchPhase(state, PublicMatchPhase.PRE_GAME);
         ResetPlayerVitals(connection, state);
         JoinSharedLoot(connection, state);
@@ -3005,6 +3007,7 @@ public sealed partial class ZoneService : ISoeService
         }
         state.LobbyHudSent = true;
         RefreshWornEffects(connection, state, "worn effects at lobby arrival");
+        SyncWornComposites(connection, state);
         // ClientIsReady has created the Z2 actor. Pregame players participate in the
         // same visibility and voice projection as released players.
         NotePeerInMatch(state, inMatch: true);
@@ -7777,6 +7780,15 @@ public sealed partial class ZoneService : ISoeService
         GatewaySessionState state,
         string reason)
     {
+        SendCharacterDress(connection, state, reason);
+        SyncWornComposites(connection, state);
+    }
+
+    private void SendCharacterDress(
+        SoeConnection connection,
+        GatewaySessionState state,
+        string reason)
+    {
         StopReloadIfWeaponChanged(connection, state);
         TrackWeaponDraw(state);
         SendInventoryActionState(connection, state);
@@ -7791,6 +7803,7 @@ public sealed partial class ZoneService : ISoeService
                 _options.Skins.OrderAppearanceRowsByGender,
                 _options.Skins.SendWardrobeShaderGroups);
 
+        state.MenuShown = default;
         if (state.Match == MatchStep.Menu)
         {
             if (state.MenuView != "kotkappearancegearfeet"
@@ -7823,6 +7836,7 @@ public sealed partial class ZoneService : ISoeService
                         ShaderParameterGroupId: _dynamicAppearance?.ShaderGroupFor(selectedPreview.RewardItemId, state.Gender) ?? 0,
                         AppearanceIds: _dynamicAppearance?.AppearanceRowsFor(selectedPreview.RewardItemId, state.Gender));
                     attachments = [.. attachments.Where(a => a.SlotId != previewSlot), preview];
+                    state.MenuShown = (previewSlot, selectedPreview.RewardItemId);
                 }
             }
         }
@@ -9989,6 +10003,13 @@ public sealed partial class ZoneService : ISoeService
         public int BleedGeneration { get; set; }
         public int QueueWaitGeneration { get; set; } = -1;
         public uint BleedEffect { get; set; }
+
+        /// <summary>Composite effects of worn skins that the client has on this person now.</summary>
+        public HashSet<uint> WornComposites { get; set; } = [];
+        public bool WornCompositesInMenu { get; set; } = true;
+
+        /// <summary>The piece the Gear editor shows on the menu body in place of the worn one.</summary>
+        public (uint Slot, uint Reward) MenuShown { get; set; }
         public ulong BleedHudInstance { get; set; }
         public ulong WoundAttacker { get; set; }
         public string? WoundAttackerName { get; set; }

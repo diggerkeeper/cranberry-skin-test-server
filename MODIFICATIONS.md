@@ -75,3 +75,12 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 - The August client checks that part of its own code and ends itself some minutes after it differs: every crash dump with a switch on
   stops at the same place. skin.18 kept the switch and skin.19 turned it on by itself; since skin.20 both are off at every start, are
   not saved (`alt-look.txt` is no longer read), and say so when they are turned on.
+
+## Worn particle effects and library skins (skin.21)
+- `ZoneService.WornComposites.cs` (new): items with a composite effect (mist, smoke, fire, rainbow, glowing eyes) show it on whoever
+  wears them. The client does not start these by itself, so the server sends `AddEffectTagCompositeEffect` in the menu, the lobby
+  and the match, for the player and for players that come into view, and `RemoveEffectTagCompositeEffect` when the item comes off.
+  On by default; `CRANBERRY_WORN_PARTICLES=0` turns it off.
+- Five masks of the August client have such an effect without anything having played it before: 3439, 3440, 3727, 3862, 3900.
+- `skins.json` entries may carry `Composite` (the effect's id) and `Library: true` (a skin of the Asset Library shown in Asset
+  Studio, up to several hundred): owned and worn like the others, but not listed in the store or the F8 panel.
