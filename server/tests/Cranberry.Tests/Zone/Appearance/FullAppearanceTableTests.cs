@@ -60,6 +60,7 @@ public sealed class FullAppearanceTableTests
     private static bool RepairedTexture(uint group, string name) =>
         (group == 1862 && name == "Pattern0TintMap")
         || (group is 1747 or 1919 && name == "PatternTintMask")
+        || (group is 1568 or 1573 && (name.StartsWith("DecalTint", StringComparison.Ordinal) || name == "PunchThroughDecal"))
         || Absent.Value.Contains((group, name));
 
     private static readonly Lazy<HashSet<(uint, string)>> Absent = new(() =>

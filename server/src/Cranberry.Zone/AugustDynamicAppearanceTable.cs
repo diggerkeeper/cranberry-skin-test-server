@@ -712,6 +712,20 @@ public sealed class AugustDynamicAppearanceTable
                 if (parameterName is "DecalTint" or "TilingTint") withoutLayer.Add((groupId, "Show" + parameterName));
             }
 
+            // The capture draws the Twitch (2375) and Pro Gamer (2378) hoodies through one channel of their picture, in
+            // one colour: grey, and light blue where the icon is white. The pictures are whole coloured ones; show them
+            // as they are, like that of their sister, 2374 (group 1572).
+            if (groupId is 1568 or 1573)
+            {
+                int values = textureStart - start - 21;
+                float? level = parameterName switch { "DecalTintShadow" => 0f, "DecalTintMidtone" => 0.5f, "DecalTintHighlight" => 1f, _ => null };
+                if (level is float value)
+                {
+                    for (int n = 0; n < 3; n++) BitConverter.TryWriteBytes(parameterBytes.AsSpan(values + n * 4), value);
+                }
+                else if (parameterName == "PunchThroughDecal") parameterBytes[values + 20] = 0;
+            }
+
             if (parameterName is "ShowDecalTint" or "ShowTilingTint")
             {
                 layerSwitches[(groupId, parameterName)] = (parameters.Count, textureStart - start - 1);

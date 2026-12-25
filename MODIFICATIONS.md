@@ -122,3 +122,7 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 ## Bringing a faded-out character back (skin.25)
 - "My character is invisible" in the F8 panel, and the return to the lobby, also stand doors around the player for 1.2 seconds. They push the camera up to
   the character and let it go, which is what makes the client show it again. Only that client is told of them.
+
+## Twitch and Pro Gamer hoodies in their colours (skin.25)
+- The capture tints both through one channel of their picture, so the first is grey and the white of the second light blue. Their shader groups (1568,
+  1573) now show the picture as it is, like group 1572 does, which is what the game's own icons show.
