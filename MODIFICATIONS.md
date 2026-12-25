@@ -91,3 +91,9 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
   the whole table before: every skin of the game was white or grey and some characters stood there naked.
 - If the merged table is still not usable, the server now takes the release's own table and leaves the mods' part out, instead of
   falling back to the starter palette. The first lines of the log say so.
+
+## Worn particles sit on the body (skin.22)
+- The client puts a body together anew after every dress packet. Effects that were started before that hung beside the head, did not
+  move with it or were not seen until something was picked up a few times. They are now put on again 0.9 s and 4 s after the last dress
+  (`ZoneService.WornComposites.cs`), for the wearer and for everybody who sees them, and the same time after a player comes into view.
+- Dummies in the player's clothes (`/dummies ... me`, `/dummies dress me`) and `/model` mannequins show the particles too.

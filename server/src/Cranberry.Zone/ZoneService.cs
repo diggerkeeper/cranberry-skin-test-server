@@ -10006,6 +10006,7 @@ public sealed partial class ZoneService : ISoeService
 
         /// <summary>Composite effects of worn skins that the client has on this person now.</summary>
         public HashSet<uint> WornComposites { get; set; } = [];
+        public int WornCompositesTurn { get; set; }
         public bool WornCompositesInMenu { get; set; } = true;
 
         /// <summary>The piece the Gear editor shows on the menu body in place of the worn one.</summary>

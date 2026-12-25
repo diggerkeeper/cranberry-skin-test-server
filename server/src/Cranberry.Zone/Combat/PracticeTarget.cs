@@ -57,6 +57,8 @@ public sealed class PracticeTarget
 
     /// <summary>Clothes copied from a player (/dummies ... me); null wears the practice kit.</summary>
     public IReadOnlyList<CharacterEquipmentAttachment>? Outfit { get; set; }
+    /// <summary>The effects (particles) that go with <see cref="Outfit"/>.</summary>
+    public IReadOnlyCollection<uint> Composites { get; set; } = [];
     public string Name { get; set; } = "Practice Dummy";
     /// <summary>A /model mannequin's view (front, left, right, back); null for a practice dummy.
     /// A mannequin wears exactly <see cref="Outfit"/> and nothing of the practice kit.</summary>

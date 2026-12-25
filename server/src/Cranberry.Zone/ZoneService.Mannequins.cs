@@ -82,6 +82,7 @@ public sealed partial class ZoneService
             SendTunnel(connection, w => w.WriteRaw(PracticeTargetKit.FullCharacter(target)));
             ArmMannequin(connection, peer, target);
             FaceMannequin(connection, target);
+            DressTargetComposites(connection, target, state);
             state.FullNpcSent.Add(target.WorldGuid);
             _log.Info($"{connection} model: {view} mannequin {target.WorldGuid} at {target.Position}");
         }
@@ -116,6 +117,7 @@ public sealed partial class ZoneService
         {
             target.Outfit = peer.Dress;
             SendTunnel(connection, w => PracticeTargetKit.WriteDress(w, target));
+            DressTargetComposites(connection, target, state);
             if (rearm) { ArmMannequin(connection, peer, target); FaceMannequin(connection, target); }
         }
         return peer.Dress.Count;

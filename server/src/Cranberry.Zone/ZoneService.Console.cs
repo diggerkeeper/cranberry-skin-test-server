@@ -1251,6 +1251,7 @@ public sealed partial class ZoneService
         {
             target.Outfit = outfit;
             SendTunnel(connection, w => Combat.PracticeTargetKit.WriteDress(w, target));
+            DressTargetComposites(connection, target, how == "me" ? state : null);
         }
         return ConsoleReply.Did(how == "me"
             ? $"{targets.Length} dummies now wear your outfit ({outfit!.Count} pieces)"
@@ -1310,6 +1311,7 @@ public sealed partial class ZoneService
                 w => Combat.PracticeTargetKit.WriteSpawn(w, target),
                 w => Combat.PracticeTargetKit.WriteDress(w, target),
                 $"combat: scattered dummy {target.WorldGuid} at {target.Position}, {target.Health} hp"));
+            if (me) DressTargetComposites(connection, target, state);
             state.FullNpcSent.Add(target.WorldGuid);
         }
         state.Combat.TargetsArmed = true;

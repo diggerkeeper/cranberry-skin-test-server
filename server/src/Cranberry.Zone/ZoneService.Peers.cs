@@ -484,8 +484,7 @@ public sealed partial class ZoneService
             SendTunnel(connection, new Vehicles.AddEffectTagCompositeEffect(
                 subject.CharacterGuid, wounded.State.BleedEffect).WriteTo);
         if (_throwableSessions.TryGetValue(subject.CharacterGuid, out var dressed) && dressed.State.Match != MatchStep.Menu)
-            foreach (uint effect in dressed.State.WornComposites)
-                SendTunnel(connection, new Vehicles.AddEffectTagCompositeEffect(subject.CharacterGuid, effect).WriteTo);
+            SettlePeerComposites(connection, dressed.State);
         if (_throwableSessions.TryGetValue(subject.CharacterGuid, out var burning)
             && burning.State.CharacterFireActive)
             SendTunnel(connection, new Vehicles.AddEffectTagCompositeEffect(
