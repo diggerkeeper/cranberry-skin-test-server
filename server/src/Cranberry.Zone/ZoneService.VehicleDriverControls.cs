@@ -86,7 +86,8 @@ public sealed partial class ZoneService
     {
         if (vehicle.HornOn == on) return;
         vehicle.HornOn = on;
-        uint effect = VehicleDriverControls.HornEffect(vehicle.Definition.BaseId);
+        uint effect = vehicle.Definition.HornEffect;
+        if (effect == 0) return;
         if (on)
             SendVehicleControlToViewers(connection, state, vehicle, new AddEffectTagCompositeEffect(vehicle.Guid, effect).WriteTo);
         else
@@ -125,7 +126,7 @@ public sealed partial class ZoneService
     {
         if (vehicle.HeadlightsOn == on) return;
         vehicle.HeadlightsOn = on;
-        uint effect = VehicleDriverControls.HeadlightsEffect(vehicle.Definition.BaseId);
+        uint effect = vehicle.Definition.HeadlightsEffect;
         if (on)
             SendVehicleControlToViewers(connection, state, vehicle, new AddEffectTagCompositeEffect(vehicle.Guid, effect).WriteTo);
         else
@@ -155,16 +156,16 @@ public sealed partial class ZoneService
         }
         if (vehicle.HeadlightsOn)
             SendTunnel(connection, new AddEffectTagCompositeEffect(vehicle.Guid,
-                VehicleDriverControls.HeadlightsEffect(vehicle.Definition.BaseId)).WriteTo);
-        if (vehicle.HornOn)
+                vehicle.Definition.HeadlightsEffect).WriteTo);
+        if (vehicle.HornOn && vehicle.Definition.HornEffect != 0)
             SendTunnel(connection, new AddEffectTagCompositeEffect(vehicle.Guid,
-                VehicleDriverControls.HornEffect(vehicle.Definition.BaseId)).WriteTo);
+                vehicle.Definition.HornEffect).WriteTo);
         if (vehicle.SirenOn)
             SendTunnel(connection, new AddEffectTagCompositeEffect(vehicle.Guid,
                 VehicleDriverControls.SirenEffect).WriteTo);
         if (vehicle.BoostingCharacterGuid != 0)
             SendTunnel(connection, new AddEffectTagCompositeEffect(vehicle.Guid,
-                AugustVehicleBoostFacts.TurboCompositeEffect(vehicle.Definition.BaseId)).WriteTo);
+                vehicle.Definition.BoostEffect).WriteTo);
     }
 
     private void StopVehicleEngineForViewers(SoeConnection connection, GatewaySessionState state, MatchVehicle vehicle)

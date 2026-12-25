@@ -33,9 +33,11 @@ public static class CranberrySkinMods
     /// <summary>A vehicle of the user's own made in Asset Studio (mods/new-vehicles.json): a model of its own with its own
     /// row in the client's Vehicles.txt (<paramref name="Id"/>), built like the game vehicle <paramref name="Base"/>.
     /// Move: its first MoveInfo row; Speed, Health, Fuel: percent of the base's; Share: percent of the base's places on
-    /// the map that it takes.</summary>
+    /// the map that it takes. Lights, Boost, Damage (four stages), Horn: composite effects with their places on this model;
+    /// Wreck: the model it turns into. 0 or missing: the base's. Silent: no horn at all.</summary>
     public sealed record ModNewVehicle(uint Id, uint Base, uint ModelId, string File, string? Name = null, uint NameId = 0,
-        uint Seats = 0, uint Move = 0, float Speed = 100f, float Health = 100f, float Fuel = 100f, float Share = 0f);
+        uint Seats = 0, uint Move = 0, float Speed = 100f, float Health = 100f, float Fuel = 100f, float Share = 0f,
+        uint Lights = 0, uint Boost = 0, uint[]? Damage = null, uint Wreck = 0, uint Horn = 0, bool Silent = false);
 
     // Library: the skins of the Asset Library shown in Asset Studio (another game version), hundreds of them.
     // They are owned and worn like the others, but not listed in the store or the F8 panel.

@@ -419,7 +419,7 @@ public sealed partial class ZoneService
     private void SendBoostTags(
         SoeConnection connection, GatewaySessionState state, MatchVehicle vehicle, bool on)
     {
-        uint tag = AugustVehicleBoostFacts.TurboCompositeEffect(vehicle.Definition.BaseId);
+        uint tag = vehicle.Definition.BoostEffect;
         if (tag == 0)
         {
             return;

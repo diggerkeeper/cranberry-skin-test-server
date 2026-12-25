@@ -971,7 +971,7 @@ public sealed partial class VehicleFleet
         if (stage != vehicle.DamageStage)
         {
             vehicle.DamageStage = stage;
-            effect = AugustVehicleDamageFacts.DamageStageEffect(vehicle.Definition.BaseId, stage);
+            effect = vehicle.Definition.DamageStageEffect(stage);
         }
 
         if (condition != VehicleCondition.Destroyed)

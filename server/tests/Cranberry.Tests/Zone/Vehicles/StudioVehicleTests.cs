@@ -14,6 +14,17 @@ public sealed class StudioVehicleTests
     private static VehicleRoster With(params CranberrySkinMods.ModNewVehicle[] mods) => VehicleRoster.LoadDefault().With(mods);
 
     [Fact]
+    public void ItsLampsHornSmokeAndWreckAreItsOwn()
+    {
+        var mod = Fast with { Lights = 6030, Boost = 6028, Damage = [6031, 0, 6033, 6034], Wreck = 30013, Horn = 5558 };
+        VehicleDefinition own = With(mod).Require(101), plain = With(Fast).Require(101);
+        Assert.Equal((6030u, 6028u, 5558u, 30013u), (own.HeadlightsEffect, own.BoostEffect, own.HornEffect, own.WreckModel));
+        Assert.Equal((6031u, 324u, 6033u, 6034u), (own.DamageStageEffect(1), own.DamageStageEffect(2), own.DamageStageEffect(3), own.DamageStageEffect(4)));
+        Assert.Equal((321u, 319u, 5557u, 9315u, 325u), (plain.HeadlightsEffect, plain.BoostEffect, plain.HornEffect, plain.WreckModel, plain.DamageStageEffect(1)));
+        Assert.Equal(0u, With(mod with { Silent = true }).Require(101).HornEffect);
+    }
+
+    [Fact]
     public void ItHasItsOwnNumbersAndIsBuiltLikeItsBase()
     {
         VehicleRoster roster = With(Fast);

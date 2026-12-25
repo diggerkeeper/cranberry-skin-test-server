@@ -95,6 +95,21 @@ public sealed class VehicleDefinition
 
     public float FuelRange { get; internal init; } = 1f;
 
+    /// <summary>What a vehicle of H1Z1 Asset Studio has in the place of its base's effects and wreck; null for the game's own.</summary>
+    public CranberrySkinMods.ModNewVehicle? Mod { get; internal init; }
+
+    public uint HeadlightsEffect => Mod is { Lights: > 0 } mod ? mod.Lights : VehicleDriverControls.HeadlightsEffect(BaseId);
+
+    public uint HornEffect => Mod is { Silent: true } ? 0 : Mod is { Horn: > 0 } mod ? mod.Horn : VehicleDriverControls.HornEffect(BaseId);
+
+    public uint BoostEffect => Mod is { Boost: > 0 } mod ? mod.Boost : AugustVehicleBoostFacts.TurboCompositeEffect(BaseId);
+
+    public uint WreckModel => Mod is { Wreck: > 0 } mod ? mod.Wreck : VehicleCombatBalance.DestroyedModel(BaseId);
+
+    public uint DamageStageEffect(int stage) =>
+        Mod?.Damage is { } own && stage >= 1 && stage <= own.Length && own[stage - 1] != 0
+            ? own[stage - 1] : AugustVehicleDamageFacts.DamageStageEffect(BaseId, stage);
+
     /// <summary>The datasheet's own name — for logs, never on the wire.</summary>
     public string Name { get; }
 
@@ -295,6 +310,7 @@ public sealed class VehicleRoster
             {
                 Toughness = mod.Health > 0f ? mod.Health / 100f : 1f,
                 FuelRange = mod.Fuel > 0f ? mod.Fuel / 100f : 1f,
+                Mod = mod,
             });
         }
 

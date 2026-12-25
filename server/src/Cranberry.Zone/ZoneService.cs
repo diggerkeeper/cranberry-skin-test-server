@@ -8341,6 +8341,8 @@ public sealed partial class ZoneService : ISoeService
         while (state.Watchdog.TryTakeExpired(out ClientProgressStall stall))
         {
             _log.Warn($"{connection} {stall}");
+            if (stall.Milestone == ClientMilestone.ZoningClientIsReady)
+                Later(connection, StuckLoadingRetryMs, () => DressStuckClient(connection, state, 1));
         }
 
         if (!state.Watchdog.NeedsPolling)
@@ -8350,6 +8352,25 @@ public sealed partial class ZoneService : ISoeService
         }
 
         Later(connection, WatchdogPollMs, () => PumpWatchdog(connection, state));
+    }
+
+    private const int StuckLoadingRetryMs = 8_000;
+
+    /// <summary>
+    /// A client can wait for the textures of its own character for ever ("ActorReadyToDraw=0 ... TextureAliasesLoaded: 0" in its
+    /// log): seen on the first start after a rebuild of the content, gone after a restart with the same clothes. The dress is sent
+    /// again, in full, so that it builds the attachments anew and asks for their textures once more. Twice at most, and only
+    /// while it has not said that it is ready.
+    /// </summary>
+    private void DressStuckClient(SoeConnection connection, GatewaySessionState state, int attempt)
+    {
+        if (state.Match != MatchStep.Zoning || !state.Watchdog.IsStalled) return;
+        state.Dress.Forget();
+        state.EquipmentDress = null;
+        _log.Warn($"{connection} match: the client is still loading its character; its clothes are sent again ({attempt} of 2)");
+        SendCharacterAppearance(connection, state, "stuck loading");
+        SendWornSkinItems(connection, state, "stuck loading");
+        if (attempt < 2) Later(connection, StuckLoadingRetryMs * 2, () => DressStuckClient(connection, state, attempt + 1));
     }
 
     private void HandleSkinItemRequest(

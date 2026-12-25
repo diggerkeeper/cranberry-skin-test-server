@@ -7,7 +7,7 @@ public sealed partial class ZoneService
 {
     private void SendVehicleWreckState(SoeConnection connection, MatchVehicle vehicle)
     {
-        uint model = VehicleCombatBalance.DestroyedModel(vehicle.Definition.BaseId);
+        uint model = vehicle.Definition.WreckModel;
         if (vehicle.Health != 0 || model == 0) return;
         SendTunnel(connection, new VehicleDestroyedPacket(vehicle.Guid, model).WriteTo);
         // The model replacement clears attached damage effects. Attach the native corpse loop

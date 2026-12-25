@@ -44,7 +44,7 @@ public sealed partial class ZoneService
                     SendTunnel(link, new PlayWorldCompositeEffect(vehicle.Guid, effect, vehicle.Position).WriteTo);
                 if (wasBoosting && (occupant || victim.StreamedVehicles.IsSpawned(vehicle.Guid) || ReferenceEquals(victim, state)))
                     SendTunnel(link, new RemoveEffectTagCompositeEffect(vehicle.Guid,
-                        AugustVehicleBoostFacts.TurboCompositeEffect(vehicle.Definition.BaseId)).WriteTo);
+                        vehicle.Definition.BoostEffect).WriteTo);
                 if (victim.Boost.Clear(vehicle.Guid))
                     SendTunnel(link, new CharacterTurbo(victim.Guid, _options.VehicleBoost.TurboOffValue).WriteTo);
                 if (occupant)
