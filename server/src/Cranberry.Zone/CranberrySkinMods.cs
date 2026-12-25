@@ -30,6 +30,13 @@ public static class CranberrySkinMods
     /// link from VehicleSkinMods.txt and the item's PARAM1; the group ships in mods/appearance.bin.</summary>
     public sealed record ModVehicle(uint Vehicle, uint Base, uint Item, uint Shader, string? Name = null, uint NameId = 0, uint ImageSet = 0);
 
+    /// <summary>A vehicle of the user's own made in Asset Studio (mods/new-vehicles.json): a model of its own with its own
+    /// row in the client's Vehicles.txt (<paramref name="Id"/>), built like the game vehicle <paramref name="Base"/>.
+    /// Move: its first MoveInfo row; Speed, Health, Fuel: percent of the base's; Share: percent of the base's places on
+    /// the map that it takes.</summary>
+    public sealed record ModNewVehicle(uint Id, uint Base, uint ModelId, string File, string? Name = null, uint NameId = 0,
+        uint Seats = 0, uint Move = 0, float Speed = 100f, float Health = 100f, float Fuel = 100f, float Share = 0f);
+
     // Library: the skins of the Asset Library shown in Asset Studio (another game version), hundreds of them.
     // They are owned and worn like the others, but not listed in the store or the F8 panel.
     private static readonly ModSkin[] Mods = Load<ModSkin>(FilePath);
@@ -38,6 +45,11 @@ public static class CranberrySkinMods
         [.. Load<ModVehicle>(Path.Combine(Path.GetDirectoryName(FilePath) ?? ".", "vehicles.json"))
             .Where(v => v.Vehicle is 1 or 2 or 5 or 13 && v.Base != 0 && v.Item != 0 && v.Shader != 0)
             .DistinctBy(v => v.Item)];
+
+    public static readonly ModNewVehicle[] NewVehicles =
+        [.. Load<ModNewVehicle>(Path.Combine(Path.GetDirectoryName(FilePath) ?? ".", "new-vehicles.json"))
+            .Where(v => v.Id > 100 && v.Base is 1 or 2 or 3 or 5 && v.ModelId != 0 && !string.IsNullOrWhiteSpace(v.File))
+            .DistinctBy(v => v.Id)];
 
     public static readonly ModModel[] Models =
         [.. Load<ModModel>(Path.Combine(Path.GetDirectoryName(FilePath) ?? ".", "models.json"))
@@ -116,6 +128,10 @@ public static class CranberrySkinMods
     /// <summary>"reward|name" for the F8 panel's skin list, newest first.</summary>
     public static IEnumerable<string> PanelRows() => Mods.Where(m => !m.Library).GroupBy(m => m.Reward).OrderByDescending(g => g.Key)
         .Select(g => $"{g.Key}|{(string.IsNullOrWhiteSpace(g.First().Name) ? $"Studio {g.Key}" : g.First().Name!.Trim().ReplaceLineEndings(" "))}");
+
+    /// <summary>"id|name" of the user's own vehicles for the F8 panel.</summary>
+    public static IEnumerable<string> PanelVehicles() => NewVehicles.Select(v =>
+        $"{v.Id}|{(string.IsNullOrWhiteSpace(v.Name) ? $"Studio {v.Id}" : v.Name!.Trim().ReplaceLineEndings(" "))}");
 
     private static readonly Dictionary<uint, string?> NameByReward =
         Mods.GroupBy(m => m.Reward).ToDictionary(g => g.Key, g => g.First().Name);

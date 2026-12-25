@@ -97,3 +97,15 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
   move with it or were not seen until something was picked up a few times. They are now put on again 0.9 s and 4 s after the last dress
   (`ZoneService.WornComposites.cs`), for the wearer and for everybody who sees them, and the same time after a player comes into view.
 - Dummies in the player's clothes (`/dummies ... me`, `/dummies dress me`) and `/model` mannequins show the particles too.
+
+## Vehicles of one's own (skin.23)
+- H1Z1 Asset Studio writes `mods/new-vehicles.json`: vehicles with a model of their own, each with its own id (101 and up) and row in the
+  client's `Vehicles.txt`, built like one of the game's (`Base`). They join the roster (`VehicleRoster.With`), are spawned by `/car <id>` or
+  `/car <name>` and from F8 > Vehicles, and can take a share of their base's places on the map (`Share`, off by default).
+- On the wire they have their own id and model. Engine, lights, horn, turbo, trunk, wreck and damage effects are the base's
+  (`VehicleDefinition.BaseId`). Health and tank are a percentage of the base's.
+- Without the file nothing changes: the roster, the parking plan and every packet are as before.
+
+## Clouds that do not stand in rows (skin.23)
+- `/sky clear`, `cloudy`, `rain`, `fog` and `vivid` (also in the F8 panel) mix more cloud channels in two layers whose pictures repeat at
+  frequencies that never line up. `/sky retail` and the full preset names are the August 2017 skies as they were. The default stays the cloudless sky.

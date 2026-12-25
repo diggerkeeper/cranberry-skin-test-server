@@ -169,7 +169,7 @@ public sealed class MatchVehicle
         Health = health;
         Fuel = fuel;
         _seats = new ulong[definition.SeatCount];
-        Inventory = new VehicleInventory(guid, transientId, definition.VehicleId);
+        Inventory = new VehicleInventory(guid, transientId, definition.BaseId);
     }
 
     public VehicleInventory Inventory { get; }
@@ -902,7 +902,7 @@ public sealed partial class VehicleFleet
                 continue;
             }
 
-            vehicle.Fuel = MathF.Max(0f, vehicle.Fuel - burn);
+            vehicle.Fuel = MathF.Max(0f, vehicle.Fuel - (burn / vehicle.Definition.FuelRange));
             if (vehicle.Fuel > 0f)
             {
                 continue;
@@ -955,9 +955,12 @@ public sealed partial class VehicleFleet
         {
             // COLLISION_RESISTANCE: 100 on the PickupTruck, 0 on the other three. The client's own
             // column, applied as flat points off a crash and nothing else.
-            uint resistance = AugustVehicleDamageFacts.CollisionResistance(vehicle.Definition.VehicleId);
+            uint resistance = AugustVehicleDamageFacts.CollisionResistance(vehicle.Definition.BaseId);
             amount = amount > resistance ? amount - resistance : 0;
         }
+
+        if (vehicle.Definition.Toughness != 1f)
+            amount = (uint)MathF.Ceiling(amount / vehicle.Definition.Toughness);
 
         vehicle.Health = amount >= vehicle.Health ? 0 : vehicle.Health - amount;
         uint charged = before - vehicle.Health;
@@ -968,7 +971,7 @@ public sealed partial class VehicleFleet
         if (stage != vehicle.DamageStage)
         {
             vehicle.DamageStage = stage;
-            effect = AugustVehicleDamageFacts.DamageStageEffect(vehicle.Definition.VehicleId, stage);
+            effect = AugustVehicleDamageFacts.DamageStageEffect(vehicle.Definition.BaseId, stage);
         }
 
         if (condition != VehicleCondition.Destroyed)
@@ -1028,7 +1031,7 @@ public sealed partial class VehicleFleet
                 continue;
             }
 
-            uint pulse = options.FlipDamageFor(vehicle.Definition.VehicleId);
+            uint pulse = options.FlipDamageFor(vehicle.Definition.BaseId);
             vehicle.LastFlipPulseMs = nowMs;
             if (pulse == 0)
             {

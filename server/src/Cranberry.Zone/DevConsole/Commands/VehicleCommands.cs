@@ -31,7 +31,16 @@ public static class VehicleCommands
         ("atv", 5u, "ATV"),
         ("quad", 5u, "ATV"),
         ("5", 5u, "ATV"),
+        .. CranberrySkinMods.NewVehicles.SelectMany(ModWords),
     ];
+
+    /// <summary>A vehicle of H1Z1 Asset Studio is called by its number, or by its name without spaces.</summary>
+    internal static IEnumerable<(string Word, uint VehicleId, string Label)> ModWords(CranberrySkinMods.ModNewVehicle mod)
+    {
+        string label = string.IsNullOrWhiteSpace(mod.Name) ? $"Studio vehicle {mod.Id}" : mod.Name!.Trim().ReplaceLineEndings(" ");
+        yield return (mod.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), mod.Id, label);
+        yield return (string.Concat(label.Where(c => !char.IsWhiteSpace(c))), mod.Id, label);
+    }
 
     /// <summary>The four canonical words, for a usage line.</summary>
     public static IReadOnlyList<string> Canonical { get; } = ["offroader", "pickup", "policecar", "atv"];
@@ -143,6 +152,7 @@ public static class VehicleCommands
         string word = call.Line.Word(0, "offroader");
         if (word is "list" or "help")
             return ConsoleReply.Plain(["* Vehicles: 1 offroader (jeep), 2 pickup (truck), 3 policecar (copcar), 5 atv (quad)",
+                .. CranberrySkinMods.NewVehicles.Select(v => $"  Studio: {v.Id} {v.Name}"),
                 "  Native: /vehicle <id> [reward set id=0] [auto mount=0] [faction id=0]"]);
         if (ResolveVehicle(word) is null)
         {

@@ -20,7 +20,7 @@ public sealed partial class ZoneService
             ? _sharedLootMatches[id] : null;
         KeyValuePair<GatewaySessionState, SoeConnection>[] members = match is null
             ? [new(state, connection)] : match.Members.ToArray();
-        uint effect = VehicleCombatBalance.ExplosionEffect(vehicle.Definition.VehicleId);
+        uint effect = VehicleCombatBalance.ExplosionEffect(vehicle.Definition.BaseId);
         bool wasBoosting = vehicle.BoostingCharacterGuid != 0;
         vehicle.BoostingCharacterGuid = 0;
         // The wreck's model/effect path owns its presentation; do not replay stale driving input.
@@ -44,7 +44,7 @@ public sealed partial class ZoneService
                     SendTunnel(link, new PlayWorldCompositeEffect(vehicle.Guid, effect, vehicle.Position).WriteTo);
                 if (wasBoosting && (occupant || victim.StreamedVehicles.IsSpawned(vehicle.Guid) || ReferenceEquals(victim, state)))
                     SendTunnel(link, new RemoveEffectTagCompositeEffect(vehicle.Guid,
-                        AugustVehicleBoostFacts.TurboCompositeEffect(vehicle.Definition.VehicleId)).WriteTo);
+                        AugustVehicleBoostFacts.TurboCompositeEffect(vehicle.Definition.BaseId)).WriteTo);
                 if (victim.Boost.Clear(vehicle.Guid))
                     SendTunnel(link, new CharacterTurbo(victim.Guid, _options.VehicleBoost.TurboOffValue).WriteTo);
                 if (occupant)

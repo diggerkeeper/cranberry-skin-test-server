@@ -12,6 +12,7 @@ public sealed partial class ZoneService
     private void ApplyDriverVehicleSkin(SoeConnection connection, GatewaySessionState state, MatchVehicle vehicle)
     {
         if (vehicle.DriverGuid != state.Guid || vehicle.OwnerGuid != state.Guid) return;
+        if (vehicle.Definition.IsMod) return;       // its own model has no room for the paints of its base
         uint shader = state.VehicleSkins.ShaderFor(vehicle.Definition.VehicleId);
         if (vehicle.SkinShaderGroup == shader) return;
 

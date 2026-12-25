@@ -110,6 +110,45 @@ public static class EnvironmentPresets
     };
 
     /// <summary>
+    /// DESIGNED: a preset with its clouds laid out less regularly, for the short names of <c>/sky</c>. The rainy-day
+    /// clouds repeat at frequency 4 in both layers, which shows as a grid; the layers get larger tiles that do not line
+    /// up. A sky without clouds stays as it is.
+    /// </summary>
+    public static EnvironmentSettings Scattered(EnvironmentSettings preset)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        SkySettings sky = preset.Sky;
+        if (sky.CloudWeight0 + sky.CloudWeight1 + sky.CloudWeight2 + sky.CloudWeight3 <= 0f) return preset;
+        bool heavy = sky.CumulusCloudTiling > 2f;
+        return preset with
+        {
+            Sky = sky with
+            {
+                CloudWeight0 = heavy ? 0.22f : 0.07f,
+                CloudWeight1 = heavy ? 0.40f : 0.02f,
+                CloudWeight2 = heavy ? 0.36f : 0.12f,
+                CloudWeight3 = heavy ? 0.14f : 0.11f,
+                CumulusCloudTiling = heavy ? 1.13f : 0.73f,
+                StratusCloudTiling = heavy ? 0.47f : 0.31f,
+                StratusCloudScrollU = 0.0015f,
+                StratusCloudScrollV = 0.0007f,
+            },
+        };
+    }
+
+    /// <summary>
+    /// DESIGNED, not derived: <see cref="Aug2017Clear"/> with its clouds laid out less regularly. There one 512 px
+    /// cloud picture repeats at frequency 1.30, nearly all of it from one channel, so the same clouds stand in rows
+    /// across the sky. Here three channels are mixed, the cumulus tile is larger (0.73) and the stratus layer runs at a
+    /// frequency (0.31) and in a direction that never line up with it. Sun, fog and shadows are the author's.
+    /// </summary>
+    public static EnvironmentSettings Aug2017ScatteredClouds { get; } = Scattered(Aug2017Clear) with
+    {
+        Name = "Aug2017ScatteredClouds",
+        Provenance = "Aug2017Clear with mixed cloud channels and frequencies that do not line up",
+    };
+
+    /// <summary>
     /// <see cref="Aug2017KotkClear"/> on the owner's <em>literal</em> "~2 pm" clock, so his ruling
     /// and docs/82 §5's counter-argument can be settled by two screenshots instead of by prose.
     /// </summary>
@@ -353,6 +392,7 @@ public static class EnvironmentPresets
         Aug2017KotkClear,
         Aug2017KotkClear1400,
         Aug2017Clear,
+        Aug2017ScatteredClouds,
         Aug2017Vivid,
         Aug2017VividClarity50,
         Aug2017VividClarity75,

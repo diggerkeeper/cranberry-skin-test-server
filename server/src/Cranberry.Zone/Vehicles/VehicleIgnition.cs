@@ -274,7 +274,7 @@ public sealed class VehicleIgnition
             return new VehicleIgnitionOutcome(VehicleIgnitionResult.NoFuel, vehicle, 0, 0, false);
         }
 
-        if (vehicle.Definition.VehicleId == 5 || !options.Required || IsKeyed(vehicle, matchSeed, options))
+        if (vehicle.Definition.BaseId == 5 || !options.Required || IsKeyed(vehicle, matchSeed, options))
         {
             KeyedStarts++;
             vehicle.EngineOn = true;

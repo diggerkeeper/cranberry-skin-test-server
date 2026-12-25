@@ -20,7 +20,7 @@ public sealed partial class ZoneService
             SyncDriverEngineRuntime(connection, state, vehicle);
             if (vehicle.HeadlightsOn)
                 SendTunnel(connection, writer => writer.WriteRaw(VehicleDriverControls.Ability(
-                    VehicleDriverControls.HeadlightsAbility(vehicle.Definition.VehicleId), VehicleDriverControls.HeadlightsKey, true)));
+                    VehicleDriverControls.HeadlightsAbility(vehicle.Definition.BaseId), VehicleDriverControls.HeadlightsKey, true)));
             if (vehicle.HornOn)
                 SendTunnel(connection, writer => writer.WriteRaw(VehicleDriverControls.Ability(
                     VehicleDriverControls.HornAbility, VehicleDriverControls.HornKey, true)));

@@ -237,6 +237,8 @@ internal sealed class GamePanel : Form
     [
         Act(T("越野车", "Off-roader", "Tout-terrain"), "car offroader"), Act(T("皮卡", "Pickup", "Pick-up"), "car pickup"),
         Act(T("警车", "Police car", "Voiture de police"), "car policecar"), Act(T("四轮摩托", "ATV", "Quad"), "car atv"),
+        .. Read("vehicles").Select(line => line.Split('|', 2)).Where(part => part.Length == 2 && uint.TryParse(part[0], out _))
+            .Select(part => Act(part[1], $"car {part[0]}", part[0])),
         Act(T("换车漆", "Next paint", "Peinture suivante"), "play carskin"),
         Act(T("恢复原漆", "Stock paint", "Peinture d'origine"), "play carskin off"),
         Act(T("上车", "Enter", "Monter"), "enter"), Act(T("下车", "Exit", "Descendre"), "exit"),

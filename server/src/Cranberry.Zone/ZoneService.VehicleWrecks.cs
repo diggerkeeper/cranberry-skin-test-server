@@ -7,12 +7,12 @@ public sealed partial class ZoneService
 {
     private void SendVehicleWreckState(SoeConnection connection, MatchVehicle vehicle)
     {
-        uint model = VehicleCombatBalance.DestroyedModel(vehicle.Definition.VehicleId);
+        uint model = VehicleCombatBalance.DestroyedModel(vehicle.Definition.BaseId);
         if (vehicle.Health != 0 || model == 0) return;
         SendTunnel(connection, new VehicleDestroyedPacket(vehicle.Guid, model).WriteTo);
         // The model replacement clears attached damage effects. Attach the native corpse loop
         // afterwards, without a second explosion on a late join or return to streaming range.
-        uint effect = VehicleCombatBalance.CorpseEffect(vehicle.Definition.VehicleId);
+        uint effect = VehicleCombatBalance.CorpseEffect(vehicle.Definition.BaseId);
         if (effect != 0) SendTunnel(connection, new PlayDialogEffect(vehicle.Guid, effect).WriteTo);
     }
 

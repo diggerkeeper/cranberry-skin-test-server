@@ -1170,7 +1170,7 @@ public sealed partial class ZoneService
 
     private static readonly Dictionary<string, string> SkyShortNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["clear"] = "Aug2017Clear", ["clouds"] = "Aug2017Clear", ["cloudy"] = "Aug2017CloudyDay",
+        ["clear"] = "Aug2017ScatteredClouds", ["retail"] = "Aug2017Clear", ["clouds"] = "Aug2017ScatteredClouds", ["cloudy"] = "Aug2017CloudyDay",
         ["rain"] = "Aug2017RainyDay", ["fog"] = "Aug2017FoggyDay", ["vivid"] = "Aug2017Vivid",
         ["none"] = "Aug2017KotkClear", ["noclouds"] = "Aug2017KotkClear",
     };
@@ -1219,6 +1219,9 @@ public sealed partial class ZoneService
             string name = SkyShortNames.TryGetValue(what, out string? full) ? full : what;
             if (!Lighting.EnvironmentPresets.TryByName(name, out var preset))
                 return ConsoleReply.Failed($"unknown sky '{what}'; /sky list shows the names");
+            // the short names have clouds that do not stand in rows; "retail" and the full names are the client's own
+            if (full is not null && !what.Equals("retail", StringComparison.OrdinalIgnoreCase))
+                preset = Lighting.EnvironmentPresets.Scattered(preset);
             weather = preset.Sky.ToWeatherSettings() with { TransitionTime = 3f };
             _skyOverride = weather; label = preset.Name;
         }

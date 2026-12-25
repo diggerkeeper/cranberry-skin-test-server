@@ -2450,7 +2450,7 @@ public sealed partial class ZoneService : ISoeService
                     driven.LastSpeed = 0;
                     StopVehicleEngineForViewers(connection, state, driven);
                     SendTunnel(connection, writer => writer.WriteRaw(VehicleDriverControls.RemoveMotorEffect(driven, state.Guid)));
-                    SendTunnel(connection, writer => writer.WriteRaw(VehicleDriverControls.StopEngineRuntime(driven.Definition.VehicleId)));
+                    SendTunnel(connection, writer => writer.WriteRaw(VehicleDriverControls.StopEngineRuntime(driven.Definition.BaseId)));
                     ReleaseVehicleSimulation(connection, state, driven, broadcastParked: false);
                     relay = VehiclePoseRelay.Parked(driven);
                 }

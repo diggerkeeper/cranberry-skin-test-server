@@ -222,7 +222,7 @@ public sealed partial class ZoneService
             + $"(up·world-up {VehicleFlipDetector.UpDot(rotation):0.00} against "
             + $"{_options.VehicleDamage.UpsideDownDotThreshold:0.00})"
             + (vehicle.UpsideDown
-                ? $", pulsing {AugustVehicleDamageFacts.UpsideDownDamagePulse(vehicle.Definition.VehicleId)} "
+                ? $", pulsing {AugustVehicleDamageFacts.UpsideDownDamagePulse(vehicle.Definition.BaseId)} "
                     + $"every {_options.VehicleDamage.FlipPulseIntervalMs} ms"
                 : string.Empty));
     }
@@ -419,7 +419,7 @@ public sealed partial class ZoneService
     private void SendBoostTags(
         SoeConnection connection, GatewaySessionState state, MatchVehicle vehicle, bool on)
     {
-        uint tag = AugustVehicleBoostFacts.TurboCompositeEffect(vehicle.Definition.VehicleId);
+        uint tag = AugustVehicleBoostFacts.TurboCompositeEffect(vehicle.Definition.BaseId);
         if (tag == 0)
         {
             return;

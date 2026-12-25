@@ -61,9 +61,11 @@ public sealed class VehicleDefinition
         uint decaySeconds,
         float maxDismountSpeed,
         IReadOnlyList<VehicleSeatDefinition> seats,
-        IReadOnlyList<VehicleDriveMode> driveModes)
+        IReadOnlyList<VehicleDriveMode> driveModes,
+        uint baseId = 0)
     {
         VehicleId = vehicleId;
+        BaseId = baseId == 0 ? vehicleId : baseId;
         Name = name;
         NameId = nameId;
         ModelId = modelId;
@@ -79,6 +81,19 @@ public sealed class VehicleDefinition
     /// <summary>The <c>Vehicles.txt</c> row id: the value that rides in <c>0xd7</c>'s vehicle id
     /// field and selects the vehicle actor class client-side.</summary>
     public uint VehicleId { get; }
+
+    /// <summary>Which of the game's vehicles this one is built like: its engine, lights, horn, damage, wreck and
+    /// trunk. The same as <see cref="VehicleId"/> except for a vehicle of H1Z1 Asset Studio
+    /// (<see cref="CranberrySkinMods.NewVehicles"/>). Never on the wire.</summary>
+    public uint BaseId { get; }
+
+    /// <summary>True for a vehicle of H1Z1 Asset Studio.</summary>
+    public bool IsMod => BaseId != VehicleId;
+
+    /// <summary>How much damage it takes for one point of health, and how far a tank goes, against the game's own (1).</summary>
+    public float Toughness { get; internal init; } = 1f;
+
+    public float FuelRange { get; internal init; } = 1f;
 
     /// <summary>The datasheet's own name — for logs, never on the wire.</summary>
     public string Name { get; }
@@ -247,7 +262,46 @@ public sealed class VehicleRoster
                 $"Vehicle {vehicleId} is not a drivable land vehicle. The roster holds "
                 + string.Join(", ", _vehicles.Select(v => v.VehicleId)) + ".");
 
-    public static VehicleRoster LoadDefault() => Load(VehicleDataPaths.Require(DefaultFileName));
+    public static VehicleRoster LoadDefault() =>
+        Load(VehicleDataPaths.Require(DefaultFileName)).With(CranberrySkinMods.NewVehicles);
+
+    /// <summary>The roster with the vehicles of H1Z1 Asset Studio: each a copy of the game vehicle it is built like,
+    /// with its own id, model, seats and drive modes. One whose number is taken or whose base is unknown is left out.</summary>
+    public VehicleRoster With(IEnumerable<CranberrySkinMods.ModNewVehicle> mods)
+    {
+        ArgumentNullException.ThrowIfNull(mods);
+        var all = new List<VehicleDefinition>(_vehicles);
+        foreach (CranberrySkinMods.ModNewVehicle mod in mods)
+        {
+            VehicleDefinition? source = _vehicles.FirstOrDefault(v => v.VehicleId == mod.Base);
+            if (source is null || all.Exists(v => v.VehicleId == mod.Id)) continue;
+            float speed = mod.Speed > 0f ? mod.Speed / 100f : 1f;
+            uint move = mod.Move == 0 ? source.PhysicsFamily : mod.Move;
+            all.Add(new VehicleDefinition(
+                mod.Id,
+                string.IsNullOrWhiteSpace(mod.Name) ? $"Studio vehicle {mod.Id}" : mod.Name!,
+                mod.NameId == 0 ? source.NameId : mod.NameId,
+                mod.ModelId, mod.File, source.DestroyedModelId, move, source.DecaySeconds, source.MaxDismountSpeed,
+                [.. source.Seats.Take(mod.Seats is > 0 ? (int)mod.Seats : source.Seats.Count)
+                    .Select(s => s.LoopNextSeatIndex >= (mod.Seats is > 0 ? (int)mod.Seats : source.Seats.Count)
+                        ? s with { LoopNextSeatIndex = -1 } : s)],
+                [.. source.DriveModes.Select(m => m with
+                {
+                    MoveInfoId = m.MoveInfoId - source.PhysicsFamily + move,
+                    MaxForward = m.MaxForward * speed,
+                    EstimatedMaxSpeed = m.EstimatedMaxSpeed * speed,
+                })],
+                baseId: source.VehicleId)
+            {
+                Toughness = mod.Health > 0f ? mod.Health / 100f : 1f,
+                FuelRange = mod.Fuel > 0f ? mod.Fuel / 100f : 1f,
+            });
+        }
+
+        if (all.Count == _vehicles.Length) return this;
+        all.Sort((left, right) => left.VehicleId.CompareTo(right.VehicleId));
+        return new VehicleRoster([.. all], Constants);
+    }
 
     public static VehicleRoster Load(string path)
     {

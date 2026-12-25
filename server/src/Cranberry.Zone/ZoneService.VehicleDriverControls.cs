@@ -13,7 +13,7 @@ public sealed partial class ZoneService
             && failedSource == state.Guid && state.VehicleEngineRuntimeGuid == failedTarget
             && state.Fleet?.TryGet(failedTarget, out var failedVehicle) == true
             && failedVehicle.DriverGuid == state.Guid
-            && failedAbility == VehicleDriverControls.EngineAbility(failedVehicle.Definition.VehicleId))
+            && failedAbility == VehicleDriverControls.EngineAbility(failedVehicle.Definition.BaseId))
         {
             _log.Warn($"{connection} vehicles: client rejected motor runtime {failedAbility} for {failedTarget}, status {status}");
             SetDriverEngine(connection, state, failedVehicle, false);
@@ -27,13 +27,13 @@ public sealed partial class ZoneService
             return false;
 
         if (key == VehicleDriverControls.EngineKey
-            && ability == VehicleDriverControls.EngineAbility(vehicle.Definition.VehicleId))
+            && ability == VehicleDriverControls.EngineAbility(vehicle.Definition.BaseId))
         {
             SetDriverEngine(connection, state, vehicle, on);
             return true;
         }
         if (key == VehicleDriverControls.HeadlightsKey
-            && ability == VehicleDriverControls.HeadlightsAbility(vehicle.Definition.VehicleId)
+            && ability == VehicleDriverControls.HeadlightsAbility(vehicle.Definition.BaseId)
             && vehicle.Inventory.HasSlot(18))
         {
             SetVehicleHeadlights(connection, state, vehicle, on);
@@ -41,7 +41,7 @@ public sealed partial class ZoneService
             return true;
         }
         if (key == VehicleDriverControls.SirenKey && ability == VehicleDriverControls.SirenAbility
-            && vehicle.Definition.VehicleId == 3 && vehicle.Inventory.HasSlot(35))
+            && vehicle.Definition.BaseId == 3 && vehicle.Inventory.HasSlot(35))
         {
             SetVehicleSiren(connection, state, vehicle, on);
             SendTunnel(connection, writer => writer.WriteRaw(VehicleDriverControls.Ability(ability, key, on)));
@@ -86,7 +86,7 @@ public sealed partial class ZoneService
     {
         if (vehicle.HornOn == on) return;
         vehicle.HornOn = on;
-        uint effect = VehicleDriverControls.HornEffect(vehicle.Definition.VehicleId);
+        uint effect = VehicleDriverControls.HornEffect(vehicle.Definition.BaseId);
         if (on)
             SendVehicleControlToViewers(connection, state, vehicle, new AddEffectTagCompositeEffect(vehicle.Guid, effect).WriteTo);
         else
@@ -106,7 +106,7 @@ public sealed partial class ZoneService
         }
         else if (!vehicle.EngineOn) StopDriverEngineRuntime(connection, state, vehicle);
         SendTunnel(connection, writer => writer.WriteRaw(VehicleDriverControls.Ability(
-            VehicleDriverControls.EngineAbility(vehicle.Definition.VehicleId), VehicleDriverControls.EngineKey, vehicle.EngineOn)));
+            VehicleDriverControls.EngineAbility(vehicle.Definition.BaseId), VehicleDriverControls.EngineKey, vehicle.EngineOn)));
     }
 
     private void StopDriverEngineRuntime(SoeConnection connection, GatewaySessionState state, MatchVehicle vehicle)
@@ -116,16 +116,16 @@ public sealed partial class ZoneService
         // MotorRun is an independent, non-expiring client effect. Destroying its ability
         // alone waits for a later client removal request and can leave the motor active.
         SendTunnel(connection, writer => writer.WriteRaw(VehicleDriverControls.RemoveMotorEffect(vehicle, state.Guid)));
-        SendTunnel(connection, writer => writer.WriteRaw(VehicleDriverControls.StopEngineRuntime(vehicle.Definition.VehicleId)));
+        SendTunnel(connection, writer => writer.WriteRaw(VehicleDriverControls.StopEngineRuntime(vehicle.Definition.BaseId)));
         SendTunnel(connection, writer => writer.WriteRaw(VehicleDriverControls.Ability(
-            VehicleDriverControls.EngineAbility(vehicle.Definition.VehicleId), VehicleDriverControls.EngineKey, false)));
+            VehicleDriverControls.EngineAbility(vehicle.Definition.BaseId), VehicleDriverControls.EngineKey, false)));
     }
 
     private void SetVehicleHeadlights(SoeConnection connection, GatewaySessionState state, MatchVehicle vehicle, bool on)
     {
         if (vehicle.HeadlightsOn == on) return;
         vehicle.HeadlightsOn = on;
-        uint effect = VehicleDriverControls.HeadlightsEffect(vehicle.Definition.VehicleId);
+        uint effect = VehicleDriverControls.HeadlightsEffect(vehicle.Definition.BaseId);
         if (on)
             SendVehicleControlToViewers(connection, state, vehicle, new AddEffectTagCompositeEffect(vehicle.Guid, effect).WriteTo);
         else
@@ -155,16 +155,16 @@ public sealed partial class ZoneService
         }
         if (vehicle.HeadlightsOn)
             SendTunnel(connection, new AddEffectTagCompositeEffect(vehicle.Guid,
-                VehicleDriverControls.HeadlightsEffect(vehicle.Definition.VehicleId)).WriteTo);
+                VehicleDriverControls.HeadlightsEffect(vehicle.Definition.BaseId)).WriteTo);
         if (vehicle.HornOn)
             SendTunnel(connection, new AddEffectTagCompositeEffect(vehicle.Guid,
-                VehicleDriverControls.HornEffect(vehicle.Definition.VehicleId)).WriteTo);
+                VehicleDriverControls.HornEffect(vehicle.Definition.BaseId)).WriteTo);
         if (vehicle.SirenOn)
             SendTunnel(connection, new AddEffectTagCompositeEffect(vehicle.Guid,
                 VehicleDriverControls.SirenEffect).WriteTo);
         if (vehicle.BoostingCharacterGuid != 0)
             SendTunnel(connection, new AddEffectTagCompositeEffect(vehicle.Guid,
-                AugustVehicleBoostFacts.TurboCompositeEffect(vehicle.Definition.VehicleId)).WriteTo);
+                AugustVehicleBoostFacts.TurboCompositeEffect(vehicle.Definition.BaseId)).WriteTo);
     }
 
     private void StopVehicleEngineForViewers(SoeConnection connection, GatewaySessionState state, MatchVehicle vehicle)

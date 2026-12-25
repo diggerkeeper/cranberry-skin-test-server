@@ -41,6 +41,7 @@ public sealed partial class ZoneService
             File.WriteAllLines(Path.Combine(folder, "places"),
                 _drop.Places(out _)?.Places.Where(p => p.AnchorNeighbours >= TownMarkers).Select(p => p.Area) ?? []);
             File.WriteAllLines(Path.Combine(folder, "skins"), CranberrySkinMods.PanelRows());
+            File.WriteAllLines(Path.Combine(folder, "vehicles"), CranberrySkinMods.PanelVehicles());
             File.WriteAllText(Path.Combine(folder, "ready"), "1");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }

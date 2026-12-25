@@ -40,6 +40,28 @@ public sealed class EnvironmentPresetTests
     }
 
     [Fact]
+    public void ScatteredCloudsRepeatLessOftenAndInLayersThatDoNotLineUp()
+    {
+        foreach (var preset in EnvironmentPresets.All)
+        {
+            var sky = EnvironmentPresets.Scattered(preset).Sky;
+            if (preset.Sky.CloudWeight0 + preset.Sky.CloudWeight1 + preset.Sky.CloudWeight2 + preset.Sky.CloudWeight3 <= 0f)
+            {
+                Assert.Equal(preset.Sky, sky);
+                continue;
+            }
+
+            Assert.True(sky.CumulusCloudTiling <= preset.Sky.CumulusCloudTiling);
+            Assert.True(sky.StratusCloudTiling < sky.CumulusCloudTiling / 2);
+            Assert.Equal(preset.Sky.FogDensity, sky.FogDensity);
+            Assert.Equal(preset.Sky.GlobalPrecipitation, sky.GlobalPrecipitation);
+        }
+
+        Assert.Equal(1.30f, EnvironmentPresets.Aug2017Clear.Sky.CumulusCloudTiling);
+        Assert.Equal(0.73f, EnvironmentPresets.Aug2017ScatteredClouds.Sky.CumulusCloudTiling);
+    }
+
+    [Fact]
     public void PresetLookupIsCaseInsensitiveAndFallsBackToTheDefault()
     {
         Assert.Same(EnvironmentPresets.Aug2017Clear, EnvironmentPresets.ByName("aug2017clear"));

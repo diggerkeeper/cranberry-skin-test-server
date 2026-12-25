@@ -126,7 +126,8 @@ public static class VehicleSpawnPlanner
         VehicleAnchorSet anchors,
         VehicleRoster roster,
         ulong matchSeed,
-        VehicleSpawnPlanOptions? options = null)
+        VehicleSpawnPlanOptions? options = null,
+        IReadOnlyList<CranberrySkinMods.ModNewVehicle>? mods = null)
     {
         ArgumentNullException.ThrowIfNull(anchors);
         ArgumentNullException.ThrowIfNull(roster);
@@ -181,6 +182,7 @@ public static class VehicleSpawnPlanner
             ref readonly VehicleAnchor anchor = ref anchors[chosen[i]];
             VehicleDefinition definition = roster.Require(options.RespectAuthoredTypes && anchor.VehicleId != 0
                 ? anchor.VehicleId : types[i]);
+            definition = Exchanged(definition, roster, mods ?? CranberrySkinMods.NewVehicles, matchSeed, anchor.InstanceId);
             plan.Add(new PlannedVehicle(
                 VehicleId: definition.VehicleId,
                 ModelId: definition.ModelId,
@@ -193,6 +195,24 @@ public static class VehicleSpawnPlanner
         }
 
         return plan;
+    }
+
+    /// <summary>The vehicle of H1Z1 Asset Studio that takes this place instead, by its share of its base's places;
+    /// rolled apart from everything else, so that a plan without such vehicles is what it always was.</summary>
+    private static VehicleDefinition Exchanged(VehicleDefinition definition, VehicleRoster roster,
+        IReadOnlyList<CranberrySkinMods.ModNewVehicle> mods, ulong matchSeed, uint anchorInstanceId)
+    {
+        if (mods.Count == 0) return definition;
+        var roll = new SplitMix64(matchSeed ^ ((ulong)anchorInstanceId << 32) ^ 0x4E45575645484943UL);
+        double at = (roll.Next() >> 11) * (1.0 / (1UL << 53)) * 100;
+        foreach (CranberrySkinMods.ModNewVehicle mod in mods)
+        {
+            if (mod.Base != definition.VehicleId || mod.Share <= 0f || !roster.TryGet(mod.Id, out VehicleDefinition? own)) continue;
+            if (at < mod.Share) return own;
+            at -= mod.Share;
+        }
+
+        return definition;
     }
 
     private static void Select(

@@ -23,7 +23,7 @@ public static class VehicleDriverControls
     // ClientEffects.txt MotorRun rows: client id + SERVER_EFFECT_ID, not composite tags.
     public static byte[] RemoveMotorEffect(MatchVehicle vehicle, ulong driver)
     {
-        var (clientEffect, serverEffect) = vehicle.Definition.VehicleId switch
+        var (clientEffect, serverEffect) = vehicle.Definition.BaseId switch
         {
             1 => (90001u, 100042u),
             2 => (90062u, 110237u),
@@ -115,7 +115,7 @@ public static class VehicleDriverControls
         writer.WriteByte(0x01);
         writer.WriteUInt32(3);
         writer.WriteUInt32(0);
-        writer.WriteUInt32(EngineAbility(vehicle.Definition.VehicleId));
+        writer.WriteUInt32(EngineAbility(vehicle.Definition.BaseId));
         writer.WriteUInt32(EngineKey);
         writer.WriteUInt64(driver);
         writer.WriteUInt32(1);

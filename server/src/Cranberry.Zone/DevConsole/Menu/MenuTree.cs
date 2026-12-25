@@ -451,6 +451,8 @@ public sealed class MenuTree
             Car("pickup", "Spawn Pickup"),
             Car("policecar", "Spawn Police car"),
             Car("atv", "Spawn ATV"),
+            .. CranberrySkinMods.NewVehicles.Select(v => Car(v.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                $"Spawn {(string.IsNullOrWhiteSpace(v.Name) ? $"Studio vehicle {v.Id}" : v.Name!.Trim().ReplaceLineEndings(" "))}")),
             new MenuNode
             {
                 Id = "vehicles.enter", Label = "Enter nearest", Kind = MenuKind.Action,
