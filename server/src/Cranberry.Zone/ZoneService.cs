@@ -10114,6 +10114,9 @@ public sealed partial class ZoneService : ISoeService
         /// stream-out. Created lazily by <see cref="ZoneService.SpawnNearbyDoors"/> so a session that
         /// never enters a match never touches the dataset.
         /// </summary>
+        /// <summary>The doors that push the camera up to a faded-out character stand right now.</summary>
+        public bool CameraDoorsUp { get; set; }
+
         public MatchDoors? Doors { get; set; }
 
         /// <summary>

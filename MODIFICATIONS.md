@@ -113,3 +113,12 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 ## Clouds that do not stand in rows (skin.23)
 - `/sky clear`, `cloudy`, `rain`, `fog` and `vivid` (also in the F8 panel) mix more cloud channels in two layers whose pictures repeat at
   frequencies that never line up. `/sky retail` and the full preset names are the August 2017 skies as they were. The default stays the cloudless sky.
+
+## Textures the client does not have (skin.25)
+- The captured appearance table names 317 textures no August pack holds. The client never finishes an actor one of them belongs to and holds up everything
+  the character wears: naked in the menu, gone in a match (seen with the Blue and Black Hoodie, 2376). `AugustAbsentTextures` puts a neutral texture there
+  and switches the layer off. The base Magnum, M9 and Nautilus were repaired like this before, one by one. Paints of vehicles are left as they are.
+
+## Bringing a faded-out character back (skin.25)
+- "My character is invisible" in the F8 panel, and the return to the lobby, also stand doors around the player for 1.2 seconds. They push the camera up to
+  the character and let it go, which is what makes the client show it again. Only that client is told of them.

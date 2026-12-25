@@ -679,6 +679,9 @@ public sealed class AugustDynamicAppearanceTable
         // The second, independent way a group can carry a colour: a BaseTint*A ramp that is not
         // the client's neutral Default (docs/69 s3.4). See CarriesBaseTint.
         var baseTinted = new HashSet<uint>();
+        // Layers whose picture the client lacks, and where the switch of each layer is.
+        var withoutLayer = new HashSet<(uint Group, string Switch)>();
+        var layerSwitches = new Dictionary<(uint Group, string Switch), (int Row, int At)>();
         for (int index = 0; index < parameterCount; index++)
         {
             int start = reader.Position;
@@ -695,27 +698,25 @@ public sealed class AugustDynamicAppearanceTable
             int textureEnd = reader.Position;
             _ = reader.ReadUInt32();
             byte[] parameterBytes = source.AsSpan(start, reader.Position - start).ToArray();
-            bool missingPistolMask = parameterName == "PatternTintMask"
-                && ((groupId == 1747 && textureName == "Weapons_Magnum_PM.dds")
-                    || (groupId == 1919 && textureName == "Weapons_M9_PM.dds"));
-            if (missingPistolMask
-                || (groupId == 1862 && parameterName == "Pattern0TintMap" && textureName == "Wood_01_PT.dds"))
+            // One texture the client does not have holds up the character's entire attachment composite
+            // (seen with Nautilus 4032 and the Blue and Black Hoodie 2376: no clothes, or nobody at all).
+            // Repair the reference data so first-person, hand and stow appearances agree.
+            if (Appearance.AugustAbsentTextures.StandIn(parameterName, textureName) is string standIn)
             {
-                // The base Magnum and M9 groups also reference absent paint masks. A black
-                // mask disables pattern painting while retaining the gun's authored material.
-                // Repair the reference data so first-person, hand and stow appearances agree.
-                // Nautilus (4032): the captured wood pattern is absent from all August packs
-                // and appears in the client's AssetFailure log during failed outfit builds.
-                // Use the shipped neutral pattern already used by Pattern1TintMap. Retain
-                // the octopus decal, colours and caustics effect; one unavailable texture
-                // must not hold up the character's entire attachment composite.
-                textureName = "black.dds";
+                textureName = standIn;
                 using var compatible = new PacketWriter();
                 compatible.WriteRaw(source.AsSpan(start, textureStart - start));
                 compatible.WriteString(textureName);
                 compatible.WriteRaw(source.AsSpan(textureEnd, reader.Position - textureEnd));
                 parameterBytes = compatible.Written.ToArray();
+                if (parameterName is "DecalTint" or "TilingTint") withoutLayer.Add((groupId, "Show" + parameterName));
             }
+
+            if (parameterName is "ShowDecalTint" or "ShowTilingTint")
+            {
+                layerSwitches[(groupId, parameterName)] = (parameters.Count, textureStart - start - 1);
+            }
+
             parameters.Add(new ShaderParameter(groupId, parameterBytes));
 
             if (IsNonNeutralBaseTint(parameterName, x, y, z))
@@ -737,6 +738,11 @@ public sealed class AugustDynamicAppearanceTable
         if (!reader.AtEnd)
         {
             throw new InvalidDataException($"source has {reader.Remaining} trailing byte(s)");
+        }
+
+        foreach (var layer in withoutLayer)
+        {
+            if (layerSwitches.TryGetValue(layer, out var at)) parameters[at.Row].WireBytes[at.At] = 0;
         }
 
         // D316 (docs/124): whole, or only what the reward catalogue reaches. The parse above is

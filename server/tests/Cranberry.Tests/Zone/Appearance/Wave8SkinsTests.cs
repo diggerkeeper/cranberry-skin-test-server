@@ -161,7 +161,7 @@ public sealed class Wave8SkinsTests
         AugustDynamicAppearanceTable table = Table();
 
         // Guard 1: the payload has not moved. This is the acceptance test for edits 2, 3 and 6.
-        Assert.Equal(1_268_806, table.PayloadLength);
+        Assert.Equal(1_268_501, table.PayloadLength);
         Assert.Equal(1_448, table.AppearanceCount);
         Assert.Equal(22_409, table.ParameterCount);
 

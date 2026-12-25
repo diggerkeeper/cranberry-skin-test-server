@@ -42,7 +42,7 @@ public sealed class AuthoredAppearanceTests
         [2112, 2113, 2115, 2117, 2127, 2137, 2139, 2141, 2142, 2145, 2168, 2171, 2218];
 
     /// <summary>The payload before this lane: the table both sessions that entered Z2 carried.</summary>
-    private const int CapturedOnlyPayloadBytes = 1_268_806;
+    private const int CapturedOnlyPayloadBytes = 1_268_501;
 
     /// <summary>
     /// 26 rows x 28 B + 13 item maps x 16 B + 78 shader values. A value is 4 (group) + 4 + n

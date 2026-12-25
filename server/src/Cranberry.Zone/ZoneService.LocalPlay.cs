@@ -5,6 +5,7 @@ using Cranberry.Transport;
 using Cranberry.Zone.DevConsole;
 using Cranberry.Zone.Match;
 using Cranberry.Zone.Vehicles;
+using Cranberry.Zone.World.Doors;
 
 namespace Cranberry.Zone;
 
@@ -221,7 +222,50 @@ public sealed partial class ZoneService
         SendTunnel(connection, writer => new UpdateLocation(mark, new Vector4(0, 0, 0, 1), Apply: true).WriteTo(writer));
         state.Dress.Forget();
         SendCharacterAppearance(connection, state, "view reset");
-        return ConsoleReply.Did("view reset");
+        PushCamera(connection, state, here);
+        return ConsoleReply.Did("view reset; stand still for a second");
+    }
+
+    /// <summary>
+    /// What brings a faded-out character back is the camera being pushed right up to it and let go again, as when
+    /// one walks through a low doorway. Doors stand around the player for a moment and do just that, whatever way
+    /// the camera looks. Only this client is told of them.
+    /// </summary>
+    private void PushCamera(SoeConnection connection, GatewaySessionState state, Vector3 here)
+    {
+        if (state.CameraDoorsUp) return;
+        DoorKind kind = default;
+        foreach (DoorKind one in DoorData.Value.Kinds)
+        {
+            if (kind.Name is null || one.Name == "ResidentialFront") kind = one;
+        }
+        if (kind.Name is null) return;
+        state.CameraDoorsUp = true;
+        var guids = new List<ulong>();
+        for (int side = 0; side < 4; side++)
+        {
+            float turn = side * MathF.PI / 2;
+            var away = new Vector3(MathF.Sin(turn), 0, MathF.Cos(turn));
+            var along = new Vector3(MathF.Cos(turn), 0, -MathF.Sin(turn));
+            // A door hangs on its own origin; one from either corner closes the side whichever way it reaches.
+            foreach (float corner in (ReadOnlySpan<float>)[-1f, 1f])
+            {
+                ulong guid = _nextCloudAnchorGuid++;
+                uint transient = _nextCloudAnchorTransientId++;
+                var door = new AddLightweightDoor(guid, transient, DoorCollision.SpawnModelFor(kind, _options.DoorCollision),
+                    here + away * 0.75f + along * (corner * 0.75f), corner < 0 ? turn : turn + MathF.PI, kind.DoorTableId, _options.DoorRotation);
+                SendTunnel(connection, door.WriteTo);
+                SendTunnel(connection, new LightweightToFullNpc(transient, guid).WriteTo);
+                SendTunnel(connection, new SetCollidablePacket(guid, Collidable: false).WriteTo);
+                SendTunnel(connection, new SetCollidablePacket(guid, Collidable: true).WriteTo);
+                guids.Add(guid);
+            }
+        }
+        Later(connection, 1200, () =>
+        {
+            state.CameraDoorsUp = false;
+            foreach (ulong guid in guids) SendTunnel(connection, new RemovePlayer(guid).WriteTo);
+        });
     }
 
     /// <summary>After a match-to-lobby return the character often stays faded out: reset once it has loaded.</summary>

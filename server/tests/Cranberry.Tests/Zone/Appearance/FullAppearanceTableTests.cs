@@ -59,7 +59,28 @@ public sealed class FullAppearanceTableTests
 
     private static bool RepairedTexture(uint group, string name) =>
         (group == 1862 && name == "Pattern0TintMap")
-        || (group is 1747 or 1919 && name == "PatternTintMask");
+        || (group is 1747 or 1919 && name == "PatternTintMask")
+        || Absent.Value.Contains((group, name));
+
+    private static readonly Lazy<HashSet<(uint, string)>> Absent = new(() =>
+    {
+        using var inflate = new System.IO.Compression.ZLibStream(File.OpenRead(Source), System.IO.Compression.CompressionMode.Decompress);
+        using var bytes = new MemoryStream();
+        inflate.CopyTo(bytes);
+        return ShaderParameters(bytes.ToArray().AsSpan(2)).Where(p => AugustAbsentTextures.StandIn(p.Name, p.Texture) is not null)
+            .SelectMany(p => new[] { (p.Group, p.Name), (p.Group, "Show" + p.Name) }).ToHashSet();
+    });
+
+    [Fact]
+    public void AHoodieWhoseStripeTheClientLacksIsDrawnWithoutIt()
+    {
+        var parameters = ShaderParameters(Load(whole: true, out _).CreateReferenceData().Payload);
+        Assert.DoesNotContain(parameters, p => AugustAbsentTextures.StandIn(p.Name, p.Texture) is not null);
+        var hoodie = parameters.Where(p => p.Group == 1571).ToArray();
+        Assert.Equal("white.dds", Assert.Single(hoodie, p => p.Name == "DecalTint").Texture);
+        var show = Assert.Single(hoodie, p => p.Name == "ShowDecalTint");
+        Assert.Equal(0, show.Bytes[4 + 4 + show.Name.Length + 20]);
+    }
 
     [Theory]
     [InlineData(true, 1718u, 1747u, 9840u)]
@@ -293,7 +314,7 @@ public sealed class FullAppearanceTableTests
         Assert.Equal(22_487, table.ParameterCount);
         // 1,273,927 payload bytes with the 26 authored rows on (the pre-D203 captured-only
         // payload, which AugustDynamicAppearanceTableTests still pins, is 1,268,831).
-        Assert.Equal(1_273_927 - 25, table.PayloadLength); // Three missing textures -> black.dds.
+        Assert.Equal(1_273_927 - 330, table.PayloadLength); // Missing textures -> the neutral ones.
         Assert.Equal(26, table.AuthoredRowCount);
         Assert.Equal(0, table.SuppressedAuthoredRowCount);
         Assert.Equal(0, table.SuppressedStarterValueCount);
@@ -316,7 +337,7 @@ public sealed class FullAppearanceTableTests
 
         // 6,625,396 source bytes, less its own two opcode bytes, plus the three appended starter
         // groups (six values each; 37 fixed bytes a value plus the semantic's name).
-        Assert.Equal(6_625_394 + 960 - 25, whole.PayloadLength);
+        Assert.Equal(6_625_394 + 960 - 16_114, whole.PayloadLength);
 
         using var writer = new PacketWriter();
         whole.CreateReferenceData().WriteTo(writer);
@@ -333,7 +354,7 @@ public sealed class FullAppearanceTableTests
 
         // The wire size, gateway tunnel byte included, the way the filtered table's own test
         // counts 1,268,872.
-        Assert.Equal(6_626_395 - 25, 1 + writer.Position);
+        Assert.Equal(6_626_395 - 16_114, 1 + writer.Position);
     }
 
     /// <summary>

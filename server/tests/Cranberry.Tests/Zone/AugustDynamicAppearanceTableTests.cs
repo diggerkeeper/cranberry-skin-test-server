@@ -60,7 +60,7 @@ public sealed class AugustDynamicAppearanceTableTests
         Assert.Equal(1_448, table.AppearanceCount);
         Assert.Equal(673, table.SemanticCount);
         Assert.Equal(22_409, table.ParameterCount);
-        Assert.Equal(1_268_806, table.PayloadLength);
+        Assert.Equal(1_268_501, table.PayloadLength);
         Assert.Equal(101, table.CorrectedAppearanceCount);
         Assert.Equal(1, table.CorrectedShaderGroupCount);
         Assert.Equal(100, table.CorrectedGenderCount);
@@ -96,7 +96,7 @@ public sealed class AugustDynamicAppearanceTableTests
 
         // Wire size the client accepted: 1 opcode + 2 tagged length + name + 1 + 4 + 4, plus the
         // gateway tunnel byte the capture includes.
-        Assert.Equal(1_268_847, 1 + writer.Position);
+        Assert.Equal(1_268_542, 1 + writer.Position);
     }
 
     [Fact]
