@@ -105,6 +105,8 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 - On the wire they have their own id and model. Engine, lights, horn, turbo, trunk, wreck and damage effects are the base's
   (`VehicleDefinition.BaseId`). Health and tank are a percentage of the base's.
 - Without the file nothing changes: the roster, the parking plan and every packet are as before.
+- skin.24: the F8 panel may send `car <id>`. In skin.23 its rows for own vehicles did nothing at all, as the list of allowed commands knew only the
+  game's four; a refused row now says so in the panel and the log.
 
 ## Clouds that do not stand in rows (skin.23)
 - `/sky clear`, `cloudy`, `rain`, `fog` and `vivid` (also in the F8 panel) mix more cloud channels in two layers whose pictures repeat at

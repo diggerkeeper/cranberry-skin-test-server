@@ -13,6 +13,8 @@ public sealed class LocalPanelTests
     [InlineData("speed 1.25")]
     [InlineData("time 6:30")]
     [InlineData("wear off 25071")]
+    [InlineData("car atv")]
+    [InlineData("car 101")]
     public void ThePanelMaySendItsOwnRows(string line) => Assert.True(ZoneService.AllowedStudioAction(line));
 
     [Theory]
@@ -22,6 +24,8 @@ public sealed class LocalPanelTests
     [InlineData("give 99999999999")]
     [InlineData("match start\n")]
     [InlineData("dummies 51")]
+    [InlineData("car 1")]
+    [InlineData("car x101")]
     public void NothingElseGetsThrough(string line) => Assert.False(ZoneService.AllowedStudioAction(line));
 
     [Fact]

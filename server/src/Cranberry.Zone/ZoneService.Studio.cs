@@ -67,6 +67,12 @@ public sealed partial class ZoneService
                     File.Delete(file);
                     if (AllowedStudioAction(line) && ResolveConsoleTier(connection, state) == ConsoleTier.Owner)
                         Publish("reply", $"{++replies}\n{RunPanelLine(connection, state, engine, line)}");
+                    else
+                    {
+                        // A row the panel has and this list does not know must not end in silence (skin.23: own vehicles).
+                        _log.Warn($"{connection} panel: refused '{line.ReplaceLineEndings(" ")}'");
+                        Publish("reply", $"{++replies}\nnot allowed from this panel: {line.ReplaceLineEndings(" ")}");
+                    }
                 }
                 string now = PanelState(state);
                 if (now != published) Publish("state", published = now);
@@ -122,7 +128,7 @@ public sealed partial class ZoneService
         + @"|give [1-9][0-9]{0,9}(?: [1-9][0-9]{0,2})?|wear (?:off )?[1-9][0-9]{0,9}"
         + @"|godmode (?:on|off)|chute(?: [1-9][0-9]{1,3})?|speed [0-9](?:\.[0-9]{1,2})?|up(?: [1-9][0-9]{0,2})?"
         + @"|tp (?:back|[A-Za-z0-9]{2,40})|doors (?:open|close)"
-        + @"|car (?:offroader|pickup|policecar|atv)|enter|exit|fuel 100|cars"
+        + @"|car (?:offroader|pickup|policecar|atv|[1-9][0-9]{2,5})|enter|exit|fuel 100|cars"
         + @"|play (?:quick|camera|gas (?:on|off)|height [0-9]{2,3}|place [A-Za-z0-9]{2,40}|carskin(?: off)?)"
         + @")\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
