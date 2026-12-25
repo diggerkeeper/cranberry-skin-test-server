@@ -84,3 +84,10 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 - Five masks of the August client have such an effect without anything having played it before: 3439, 3440, 3727, 3862, 3900.
 - `skins.json` entries may carry `Composite` (the effect's id) and `Library: true` (a skin of the Asset Library shown in Asset
   Studio, up to several hundred): owned and worn like the others, but not listed in the store or the F8 panel.
+
+## One wrong entry no longer turns every skin white (skin.22)
+- `CranberrySkinMods.Merge`: an item that `mods/appearance.bin` and the release's `dynamicAppearance.bin` both list is taken from the
+  mod, once. Such an item (Asset Studio 0.49.129 wrote about 660 of them for the skins of a newer game's library) made the server drop
+  the whole table before: every skin of the game was white or grey and some characters stood there naked.
+- If the merged table is still not usable, the server now takes the release's own table and leaves the mods' part out, instead of
+  falling back to the starter palette. The first lines of the log say so.

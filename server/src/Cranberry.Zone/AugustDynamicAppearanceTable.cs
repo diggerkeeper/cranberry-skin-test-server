@@ -564,8 +564,18 @@ public sealed class AugustDynamicAppearanceTable
                 return false;
             }
 
-            source = CranberrySkinMods.MergeAppearance(source, out string modNote);
-            table = Filter(source);
+            byte[] merged = CranberrySkinMods.MergeAppearance(source, out string modNote);
+            try
+            {
+                table = Filter(merged);
+            }
+            catch (Exception exception) when (!ReferenceEquals(merged, source)
+                && exception is InvalidDataException or PacketFormatException or ArgumentException)
+            {
+                // Mods that do not fit cost their own colours, never those of the whole game.
+                modNote = $"skin mod appearance ignored: {exception.Message}";
+                table = Filter(source);
+            }
             status = (modNote.Length != 0 ? modNote + "; " : "") + (table.WholeTable
                     ? "WHOLE friend appearance table: "
                     : "filtered Z1-compatible appearance table: ")

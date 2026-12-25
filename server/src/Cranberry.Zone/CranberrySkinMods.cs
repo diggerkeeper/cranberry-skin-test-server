@@ -263,23 +263,50 @@ public static class CranberrySkinMods
             using (var input = File.OpenRead(path))
             using (var z = new ZLibStream(input, CompressionMode.Decompress))
             using (var ms = new MemoryStream()) { z.CopyTo(ms); extra = ms.ToArray(); }
-            var a = Sections(source); var b = Sections(extra);
-            if (b.TailLength != 0) throw new InvalidDataException("mod appearance has trailing bytes");
-            using var o = new MemoryStream(source.Length + extra.Length);
-            o.Write(source, 0, 2);
-            void Count(int n) { Span<byte> c = stackalloc byte[4]; BinaryPrimitives.WriteUInt32LittleEndian(c, (uint)n); o.Write(c); }
-            Count(a.Rows + b.Rows); o.Write(source, a.RowsAt, a.RowsLen); o.Write(extra, b.RowsAt, b.RowsLen);
-            Count(a.Maps + b.Maps); o.Write(source, a.MapsAt, a.MapsLen); o.Write(extra, b.MapsAt, b.MapsLen);
-            Count(a.Params + b.Params); o.Write(source, a.ParamsAt, a.ParamsLen); o.Write(extra, b.ParamsAt, b.ParamsLen);
-            o.Write(source, source.Length - a.TailLength, a.TailLength);
-            note = $"skin mods: +{b.Rows} appearance rows, +{b.Maps} item maps, +{b.Params} shader values";
-            return o.ToArray();
+            return Merge(source, extra, out note);
         }
         catch (Exception error)
         {
             note = $"skin mod appearance ignored: {error.Message}";
             return source;
         }
+    }
+
+    internal static byte[] Merge(byte[] source, byte[] extra, out string note)
+    {
+        var a = Sections(source); var b = Sections(extra);
+        if (b.TailLength != 0) throw new InvalidDataException("mod appearance has trailing bytes");
+        // One item listed twice makes the whole table unusable, and then every skin in the game is white. A mod's
+        // item replaces the release's entry of the same number; what a file lists twice counts once.
+        byte[] modMaps = MapsWithout(extra, b, [], out HashSet<uint> modItems, out int modCount);
+        byte[] maps = MapsWithout(source, a, modItems, out _, out int mapCount);
+        using var o = new MemoryStream(source.Length + extra.Length);
+        o.Write(source, 0, 2);
+        void Count(int n) { Span<byte> c = stackalloc byte[4]; BinaryPrimitives.WriteUInt32LittleEndian(c, (uint)n); o.Write(c); }
+        Count(a.Rows + b.Rows); o.Write(source, a.RowsAt, a.RowsLen); o.Write(extra, b.RowsAt, b.RowsLen);
+        Count(mapCount + modCount); o.Write(maps); o.Write(modMaps);
+        Count(a.Params + b.Params); o.Write(source, a.ParamsAt, a.ParamsLen); o.Write(extra, b.ParamsAt, b.ParamsLen);
+        o.Write(source, source.Length - a.TailLength, a.TailLength);
+        note = $"skin mods: +{b.Rows} appearance rows, +{modCount} item maps, +{b.Params} shader values"
+            + (a.Maps - mapCount + b.Maps - modCount is > 0 and int doubles ? $" ({doubles} item map(s) were there twice)" : "");
+        return o.ToArray();
+    }
+
+    /// <summary>The item maps of a packet without those of the items in <paramref name="drop"/>, each item once.</summary>
+    private static byte[] MapsWithout(byte[] p, Layout layout, HashSet<uint> drop, out HashSet<uint> items, out int count)
+    {
+        items = [];
+        using var kept = new MemoryStream(layout.MapsLen);
+        int at = layout.MapsAt;
+        for (int i = 0; i < layout.Maps; i++)
+        {
+            uint item = BinaryPrimitives.ReadUInt32LittleEndian(p.AsSpan(at));
+            int length = 8 + 4 * (int)BinaryPrimitives.ReadUInt32LittleEndian(p.AsSpan(at + 4));
+            if (!drop.Contains(item) && items.Add(item)) kept.Write(p, at, length);
+            at += length;
+        }
+        count = items.Count;
+        return kept.ToArray();
     }
 
     private readonly record struct Layout(int Rows, int RowsAt, int RowsLen, int Maps, int MapsAt, int MapsLen,
