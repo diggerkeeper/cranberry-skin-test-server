@@ -126,3 +126,7 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 ## Twitch and Pro Gamer hoodies in their colours (skin.25)
 - The capture tints both through one channel of their picture, so the first is grey and the white of the second light blue. Their shader groups (1568,
   1573) now show the picture as it is, like group 1572 does, which is what the game's own icons show.
+
+## One flame for the boost of an own vehicle (skin.26)
+- The driver's client draws the boost of the vehicle an own one is laid on by itself (`ClientEffects.txt`, Turbo). The server takes that one away again, so
+  only the flame at the pipes set in Asset Studio is left.

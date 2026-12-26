@@ -432,6 +432,18 @@ public sealed partial class ZoneService
             vehicle.BoostingCharacterGuid = state.Guid;
             SendVehicleControlToViewers(connection, state, vehicle,
                 new AddEffectTagCompositeEffect(guid, tag).WriteTo);
+            // The driver's client runs the turbo row of ClientEffects.txt by itself and hangs the flame of the vehicle
+            // a modded one is laid on where that one has its pipe. Its own flame is enough.
+            uint usual = AugustVehicleBoostFacts.TurboCompositeEffect(vehicle.Definition.BaseId);
+            if (usual != 0 && usual != tag)
+            {
+                SendTunnel(connection, new RemoveEffectTagCompositeEffect(guid, usual).WriteTo);
+                Later(connection, 150, () =>
+                {
+                    if (vehicle.BoostingCharacterGuid == state.Guid)
+                        SendTunnel(connection, new RemoveEffectTagCompositeEffect(guid, usual).WriteTo);
+                });
+            }
             return;
         }
 
