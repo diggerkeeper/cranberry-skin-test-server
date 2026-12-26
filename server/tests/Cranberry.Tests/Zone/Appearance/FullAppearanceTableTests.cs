@@ -17,8 +17,8 @@ public sealed class FullAppearanceTableTests
 
     // The capture, as its own three arrays count themselves (verified by an independent parse of
     // C:\Z1\Server\Data\dynamicAppearanceFriend.bin: 6,625,396 inflated bytes, consumed exactly).
-    private const int SourceAppearances = 3_551;
-    private const int SourceSemantics = 1_667;
+    private const int SourceAppearances = 3_549;       // of 3,551: without the crossbow's two (skin.28)
+    private const int SourceSemantics = 1_666;
     private const int SourceParameters = 119_158;
 
     [Theory]
@@ -276,8 +276,8 @@ public sealed class FullAppearanceTableTests
         Assert.Equal(AugustAuthoredAppearance.Rows.Length, table.SuppressedAuthoredRowCount);
 
         Assert.Contains("WHOLE friend appearance table", status);
-        Assert.Contains("3,551 appearances", status);
-        Assert.Contains("1,667 item maps", status);
+        Assert.Contains("3,549 appearances", status);
+        Assert.Contains("1,666 item maps", status);
 
         // Re-read the payload and count the arrays back, so this is a statement about the BYTES.
         var reader = new PacketReader(table.CreateReferenceData().Payload);
