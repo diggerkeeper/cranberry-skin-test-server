@@ -59,11 +59,16 @@ public sealed partial class ZoneService
 
     private ConsoleReply ConsoleAmmo(SoeConnection connection, GatewaySessionState state, uint count)
     {
-        if (state.Inventory is not PlayerInventory inventory
-            || !inventory.Items.TryGetValue(state.HeldWeaponItemGuid, out var item))
-            return ConsoleReply.Failed("hold a firearm first");
-        uint ammo = AmmoTypes.AmmoItemFor(item.DefinitionId);
-        return ammo == 0 ? ConsoleReply.Failed("the held item uses no ammunition") : ConsoleGive(connection, state, ammo, count);
+        if (state.Inventory is not PlayerInventory inventory) return ConsoleReply.Failed("inventory unavailable");
+        // The hand as the inventory has it. HeldWeaponItemGuid only knows the starter weapon, so this always said
+        // "hold a firearm first" (skin.28). With nothing that shoots in the hand: the first gun carried.
+        inventory.Items.TryGetValue(HeldItemGuid(state), out var item);
+        if (item is null || AmmoTypes.AmmoItemFor(item.DefinitionId) == 0)
+            item = inventory.LoadoutSlots.OrderBy(slot => slot.Key).Select(slot => slot.Value)
+                .FirstOrDefault(carried => AmmoTypes.AmmoItemFor(carried.DefinitionId) != 0);
+        if (item is null) return ConsoleReply.Failed("carry a firearm first");
+        ConsoleReply given = ConsoleGive(connection, state, AmmoTypes.AmmoItemFor(item.DefinitionId), count);
+        return given.Ok ? new ConsoleReply([.. given.Lines, "  press R to load it"]) : given;
     }
 
     private ConsoleReply ConsoleDrop(SoeConnection connection, GatewaySessionState state, string slot)
@@ -82,7 +87,7 @@ public sealed partial class ZoneService
             return ConsoleReply.Did($"dropped {dropped} gun(s); /give <gun> starts a fresh weapon test");
         }
         InventoryItemInstance? item = null;
-        if (slot == "hand") inventory.Items.TryGetValue(state.HeldWeaponItemGuid, out item);
+        if (slot == "hand") inventory.Items.TryGetValue(HeldItemGuid(state), out item);
         else if (uint.TryParse(slot, NumberStyles.None, CultureInfo.InvariantCulture, out uint id))
             inventory.LoadoutSlots.TryGetValue(id, out item);
         else return ConsoleReply.Usage("/drop [hand|guns|loadout-slot]; /inv lists slot numbers");
@@ -190,7 +195,7 @@ public sealed partial class ZoneService
     {
         var shooter = state.Combat.Shooter;
         List<string> lines = [$"* shots accepted={shooter.ShotsFired} refused={shooter.ShotsRefused} hits={shooter.HitsRegistered} damage={shooter.DamageDealt}"];
-        if (state.Inventory is PlayerInventory inventory && inventory.Items.TryGetValue(state.HeldWeaponItemGuid, out var item))
+        if (state.Inventory is PlayerInventory inventory && inventory.Items.TryGetValue(HeldItemGuid(state), out var item))
         {
             uint ammo = AmmoTypes.AmmoItemFor(item.DefinitionId);
             long reserve = inventory.Items.Values.Where(i => i.DefinitionId == ammo).Sum(i => (long)i.Count);

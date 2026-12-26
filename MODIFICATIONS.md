@@ -146,3 +146,11 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 - `MeleeArm`: hatchets, axes, katanas and the spear hit like blades; bats, pipes, the branch, guitar, hammer, wrench and torches like blunt weapons.
 - The two appearance rows of the crossbow (2246) that name a model the August client lacks are left out.
 - Without `weapons.json` only the last two points change anything.
+
+## Weapon skins on the back, on the ground and on others (skin.28)
+- `AugustWornSkins.TryResolve`: a skin with a mesh of its own may change a looted weapon's shape, so a new gun is on the back at once and not only after
+  it was dropped and picked up; `AugustWornVisuals` finds the mesh of a gun that was given by its skin's id.
+- `ApplyActiveHandVisual` uses the same fallback as the draw sequence (`TryResolveSkinMesh`): other players and the `/model` bodies hold such a gun too.
+- `mods/skins.json` "Ground": the Models.txt id of the skin lying on the ground, used when it is dropped or spawned (`DroppedItemCatalogue`).
+- `/ammo` and `/drop hand` take the weapon the inventory has in the hand; they only knew the starter weapon. The F8 menu has .308 rounds, arrows, and the
+  weapons of the wardrobe.

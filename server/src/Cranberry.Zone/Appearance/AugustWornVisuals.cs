@@ -241,6 +241,7 @@ public static class AugustWornVisuals
                 // existing starter/menu outfit composition still use the original resolver.
                 uint visualItem = item.SkinOverrideDefinitionId ?? item.ItemDefinitionId;
                 if (item.SkinOverrideDefinitionId is not null
+                    || CranberrySkinMods.IsMod(visualItem)      // a gun given by its skin's id, on the back
                     || (ItemUseOptionTable.Allows(visualItem, 96) && ItemUseOptionTable.Allows(visualItem, 97)))
                     modelName = AugustWornSkins.ModelForReward(visualItem, gender) ?? string.Empty;
                 if (modelName.Length == 0)

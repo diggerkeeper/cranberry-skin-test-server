@@ -154,23 +154,33 @@ internal sealed class GamePanel : Form
             Give(10, "AR-15"), Give(2229, "AK-47"), Give(1374, T("12GA 霰弹枪", "12GA shotgun", "Fusil à pompe")),
             Give(1373, T(".308 狙击步枪", ".308 rifle", "Fusil .308")), Give(1718, ".44 Magnum"), Give(1997, "M9"),
             Give(2, "M1911A1"), Give(1991, "R380"), Give(1986, T("反曲弓", "Recurve bow", "Arc classique")),
-            Give(2246, T("十字弩", "Crossbow", "Arbalète")),
+            Give(2246, T("十字弩", "Crossbow", "Arbalète")), Give(113, T("简易长弓", "Makeshift bow", "Arc de fortune")),
+            Give(1716, T("木长弓", "Wooden bow", "Arc en bois")),
         ]),
         Sub(T("近战", "Melee", "Mêlée"), () =>
         [
             Give(84, T("战斗匕首", "Combat knife", "Couteau de combat")), Give(83, T("砍刀", "Machete", "Machette")),
+            Give(3, T("短斧", "Hatchet", "Hachette")), Give(58, T("木斧", "Wood axe", "Hache de bûcheron")), Give(1745, T("消防斧", "Fire axe", "Hache de pompier")),
+            Give(2961, T("武士刀", "Katana", "Katana")), Give(1382, T("木矛", "Wood spear", "Lance en bois")),
+            Give(1724, T("木棒球棒", "Baseball bat", "Batte de baseball")), Give(1721, T("铝棒球棒", "Aluminium bat", "Batte en aluminium")),
+            Give(1442, T("钉子棒球棒", "Nail bat", "Batte cloutée")), Give(82, T("撬棍", "Crowbar", "Pied-de-biche")),
+            Give(1727, T("铅管", "Lead pipe", "Tuyau de plomb")), Give(1536, T("羊角锤", "Claw hammer", "Marteau")),
+            Give(1538, T("扳手", "Wrench", "Clé")), Give(1733, T("吉他", "Guitar", "Guitare")),
         ]),
         Sub(T("投掷物", "Throwables", "Projectiles"), () =>
         [
             Give(65, T("手雷", "Frag grenade", "Grenade")), Give(14, T("燃烧瓶", "Molotov", "Molotov")),
             Give(2236, T("烟雾弹", "Smoke grenade", "Fumigène")), Give(2237, T("毒气弹", "Gas grenade", "Grenade à gaz")),
             Give(2235, T("闪光弹", "Stun grenade", "Grenade aveuglante")),
+            Give(1710, T("砖头", "Brick", "Brique")), Give(4, T("照明棒", "Road flare", "Fusée de détresse")),
         ]),
         Sub(T("弹药", "Ammunition", "Munitions"), () =>
         [
-            Act(T("补满手上武器", "Refill held weapon", "Recharger l'arme en main"), "ammo"),
+            Act(T("给手上的枪补弹药", "Ammunition for the held gun", "Munitions pour l'arme en main"), "ammo"),
             Give(1429, ".223 (AR-15)", 60), Give(2325, "7.62 (AK-47)", 60), Give(1511, T("霰弹", "12GA shells", "Cartouches"), 24),
-            Give(1719, ".44", 24), Give(1998, "9mm", 40), Give(1428, ".45", 40), Give(1992, ".380", 40),
+            Give(1719, ".44", 24), Give(1998, "9mm", 40), Give(1428, ".45", 40), Give(1992, T(".380（R380 手枪）", ".380 (R380 pistol)", ".380 (pistolet R380)"), 40),
+            Give(1469, T(".308（狙击步枪）", ".308 (hunting rifle)", ".308 (fusil de chasse)"), 30),
+            Give(112, T("箭", "Arrows", "Flèches"), 20),
         ]),
         Sub(T("护甲与背包", "Armour and backpacks", "Protection et sacs"), () =>
         [

@@ -185,7 +185,9 @@ public static class AugustWornSkins
         // wardrobe category is authoritative even when their apparel meshes differ.
         bool starterClothing = Inventory.SurvivorStarterOutfit.DefaultItemDefinitionIds.Contains(itemDefinitionId)
             && AugustWardrobeCatalog.ProjectsOntoStarterBody(pick);
-        if (retintOnly && !starterClothing && pick.EquipmentSlotId is not 1 and not 10 and not 100
+        // A skin made in Asset Studio with a mesh of its own is meant to change the shape (skin.28): without this a new
+        // gun was in the hand and the old one, or none, on the back.
+        if (retintOnly && !starterClothing && !CranberrySkinMods.HasOwnMesh(pick.RewardItemId) && pick.EquipmentSlotId is not 1 and not 10 and not 100
             && !string.Equals(pickModel, baseModelName, StringComparison.OrdinalIgnoreCase))
         {
             reason = $"reward {pick.RewardItemId} names \"{pickModel}\" and the looted item wears "

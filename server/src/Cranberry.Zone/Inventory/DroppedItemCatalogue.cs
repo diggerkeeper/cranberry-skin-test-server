@@ -174,6 +174,15 @@ public sealed class DroppedItemCatalogue
             return true;
         }
 
+        if (CranberrySkinMods.GroundModelFor(itemDefinitionId) is not 0 and uint own
+            && InventoryItemFacts.TryGet(itemDefinitionId, out var skinned))
+        {
+            groundModelId = own;                // a weapon skin made in Asset Studio lies there as itself
+            nameId = skinned.NameId;
+            source = GroundActorSource.ItemModel;
+            return true;
+        }
+
         groundModelId = 0;
         nameId = 0;
         source = GroundActorSource.LootTable;

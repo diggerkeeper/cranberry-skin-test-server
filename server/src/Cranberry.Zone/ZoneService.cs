@@ -6053,6 +6053,8 @@ public sealed partial class ZoneService : ISoeService
                 + "ground actor, and InventoryOptions.UniversalGroundActor is off");
             return;
         }
+        if (toGround != 0 && CranberrySkinMods.GroundModelFor(droppedSkin) is not 0 and uint ownGround)
+            groundModelId = ownGround;          // the skin it wears, not the weapon under it
 
         if (plan.Kind == ItemActionKind.Refused)
         {
@@ -8966,7 +8968,10 @@ public sealed partial class ZoneService : ISoeService
                 state.Gender,
                 held.Fact.ModelName,
                 out string modelName,
-                out uint meshShaderGroup))
+                out uint meshShaderGroup)
+            // A skin given by its own id has no sheet mesh. The draw sequence finds it (TryResolveSkinMesh); without the
+            // same here the dress had no gun, so other players and the /model bodies stood there with bare fists.
+            && !TryResolveSkinMesh(held, state.Gender, out modelName, out meshShaderGroup))
         {
             return;
         }

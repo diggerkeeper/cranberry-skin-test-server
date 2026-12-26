@@ -29,7 +29,8 @@ public static class CranberrySkinMods
 
     public sealed record ModSkin(uint Base, uint Reward, uint Account, string? Alias, string? Male = null, string? Female = null,
         uint Effect = 0, string? Name = null, ModAcquire? Acquire = null, uint NameId = 0, uint ImageSet = 0,
-        uint Composite = 0, bool Library = false, uint Slot = 0, uint Category = 0);
+        uint Composite = 0, bool Library = false, uint Slot = 0, uint Category = 0,
+        uint Ground = 0);
     public sealed record ModModel(uint Id, string File);
 
     /// <summary>A vehicle paint made in Asset Studio: one account item (cloned from the game paint
@@ -216,6 +217,12 @@ public static class CranberrySkinMods
 
     /// <summary>True for a mod skin that ships its own mesh instead of re-texturing the base one.</summary>
     public static bool HasOwnMesh(uint rewardItemId) => OwnMeshRewards.Contains(rewardItemId);
+
+    private static readonly Dictionary<uint, uint> GroundByReward =
+        Mods.Where(m => m.Ground != 0).GroupBy(m => m.Reward).ToDictionary(g => g.Key, g => g.First().Ground);
+
+    /// <summary>The Models.txt id of a mod weapon skin lying on the ground (mods/skins.json "Ground"), or 0 for the game's.</summary>
+    public static uint GroundModelFor(uint rewardItemId) => GroundByReward.GetValueOrDefault(rewardItemId);
 
     /// <summary>The wardrobe name a mod skin was built with (skins.json "Name"), if any.</summary>
     public static string? NameFor(uint rewardItemId) =>
