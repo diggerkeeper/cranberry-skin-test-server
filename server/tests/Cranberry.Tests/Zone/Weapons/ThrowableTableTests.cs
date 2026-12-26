@@ -30,7 +30,7 @@ public sealed class ThrowableTableTests(ITestOutputHelper output)
             Assert.True(Cranberry.Zone.Inventory.InventoryItemFacts.TryGet(fact.ItemDefinitionId, out var item));
             if (fact.ItemDefinitionId != 4u)
                 Assert.Equal(AugustThrowables.ItemClass, item.ItemClass);
-            Assert.Equal(AugustThrowables.ActivatableAbilityId, Cranberry.Zone.Combat.AugustAbilityFacts.AbilityIdOf(fact.ItemDefinitionId));
+            Assert.Equal(AugustThrowables.ActivatableAbilityId, Cranberry.Zone.Combat.AbilityPackets.AbilityIdOf(fact.ItemDefinitionId));
             Assert.EndsWith(".adr", fact.ProjectileModel, StringComparison.Ordinal);
             Assert.True(fact.FuseSeconds > 0f);
             Assert.True(fact.DetonatesOnLifespan);

@@ -22,7 +22,7 @@ public sealed class ShootingRetailBlobTests
 
     /// <summary>The shipped default blob - every stage on, this lane's two passes included.</summary>
     private const string ShippedBlobSha256 =
-        "67b85d42a257e43a2971ffa1237af0b5ef46629a88d0e6828a8e2225372c8a9a";
+        "069780a307a71756a7f7edac02f5c988488b85eb9d269195d5e9bb36bad44f2b";
 
     private const int BlobLength = 89801;
 
