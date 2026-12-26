@@ -20,6 +20,12 @@ public enum ThrowableKind : byte
 
     /// <summary>14 Molotov: breaks on contact, burns a patch.</summary>
     Molotov,
+
+    /// <summary>1710 Brick: hits what it touches and stays there to be picked up again.</summary>
+    Brick,
+
+    /// <summary>4 Road Flare: burns where it lands, hurts nobody.</summary>
+    Flare,
 }
 
 /// <summary>
@@ -189,7 +195,30 @@ public static class AugustThrowables
             Rulings.Throwables.MolotovEffectId, Rulings.Throwables.MolotovPersistEffectId,
             Rulings.Throwables.MolotovRadius, Rulings.Throwables.MolotovDamagePerSecondHp,
             Rulings.Throwables.MolotovSeconds),
+        // The client has the models, the items and the fire groups of these two, but its tables no longer say what a
+        // throw makes of them: they could be held, and the trigger did nothing. Models.txt 9259 and 9274;
+        // 5481 PFX_Impact_Blunt_Default, 170 PFX_Flare.
+        new(BrickItem, ThrowableKind.Brick, "Brick",
+            25u,
+            Rulings.Throwables.ProjectileIdBase + BrickItem,
+            "Projectile_RedBrick01.adr",
+            9259u,
+            FuseSeconds: 4f, DetonatesOnLifespan: true, DetonatesOnContact: true,
+            EffectId: 5481u, CloudEffectId: 0,
+            Radius: 1.7f, DamageHp: 15, LingerSeconds: 0),
+        new(FlareItem, ThrowableKind.Flare, "Road Flare",
+            4u,
+            Rulings.Throwables.ProjectileIdBase + FlareItem,
+            "Projectile_RoadFlare.adr",
+            9274u,
+            FuseSeconds: 4f, DetonatesOnLifespan: true, DetonatesOnContact: true,
+            EffectId: 0, CloudEffectId: 170u,
+            Radius: 0f, DamageHp: 0, LingerSeconds: 60),
     ];
+
+    public const uint BrickItem = 1710;
+
+    public const uint FlareItem = 4;
 
     private static readonly FrozenDictionary<uint, ThrowableFact> ByItem =
         Rows.ToFrozenDictionary(row => row.ItemDefinitionId);
@@ -200,14 +229,14 @@ public static class AugustThrowables
     private static readonly FrozenDictionary<uint, ThrowableFact> ByProjectile =
         Rows.ToFrozenDictionary(row => row.ProjectileId);
 
-    /// <summary>All five, in table order.</summary>
+    /// <summary>All of them, in table order.</summary>
     public static IReadOnlyList<ThrowableFact> All => Rows;
 
     /// <summary>The throwable an item is, if it is one.</summary>
     public static bool TryGet(uint itemDefinitionId, out ThrowableFact fact) =>
         ByItem.TryGetValue(itemDefinitionId, out fact);
 
-    /// <summary>True for the five items this table names.</summary>
+    /// <summary>True for the items this table names.</summary>
     public static bool IsThrowable(uint itemDefinitionId) => ByItem.ContainsKey(itemDefinitionId);
 
     /// <summary>The throwable a fire group belongs to, if any - the frag's ruled group included.</summary>

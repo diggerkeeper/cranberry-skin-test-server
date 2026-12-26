@@ -672,6 +672,13 @@ public static class ItemVerbs
             return NeverTheActiveHand(ref equipmentSlotId);
         }
 
+        // There is one key for things that are thrown: another one takes the place of what is on it.
+        if (candidates.Contains(SurvivorLoadout.Grenades))
+        {
+            loadoutSlotId = SurvivorLoadout.Grenades;
+            return true;
+        }
+
         return false;
     }
 

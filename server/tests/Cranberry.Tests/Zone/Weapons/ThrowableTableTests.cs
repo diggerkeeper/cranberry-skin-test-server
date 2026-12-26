@@ -18,16 +18,18 @@ public sealed class ThrowableTableTests(ITestOutputHelper output)
     [Fact]
     public void TheFiveThrowablesAreTheClientsOwnRows()
     {
-        Assert.Equal(5, AugustThrowables.All.Count);
+        // skin.29: the brick and the road flare, thrown as the grenades are.
+        Assert.Equal(7, AugustThrowables.All.Count);
 
-        uint[] expected = [65u, 2235u, 2236u, 2237u, 14u];
+        uint[] expected = [65u, 2235u, 2236u, 2237u, 14u, 1710u, 4u];
         Assert.Equal(expected, AugustThrowables.All.Select(f => f.ItemDefinitionId).ToArray());
 
         foreach (ThrowableFact fact in AugustThrowables.All)
         {
             Assert.True(AugustThrowables.IsThrowable(fact.ItemDefinitionId));
             Assert.True(Cranberry.Zone.Inventory.InventoryItemFacts.TryGet(fact.ItemDefinitionId, out var item));
-            Assert.Equal(AugustThrowables.ItemClass, item.ItemClass);
+            if (fact.ItemDefinitionId != 4u)
+                Assert.Equal(AugustThrowables.ItemClass, item.ItemClass);
             Assert.Equal(AugustThrowables.ActivatableAbilityId, Cranberry.Zone.Combat.AugustAbilityFacts.AbilityIdOf(fact.ItemDefinitionId));
             Assert.EndsWith(".adr", fact.ProjectileModel, StringComparison.Ordinal);
             Assert.True(fact.FuseSeconds > 0f);
@@ -210,7 +212,7 @@ public sealed class ThrowableTableTests(ITestOutputHelper output)
 
         byte[] withThrowables = AugustProjectileTable.CreateBlob(true, throwables: true, 18f).ToArray();
         Assert.NotEqual(plain, withThrowables);
-        Assert.Equal(14 + 5, AugustProjectileTable.RecordsFor(true, 18f).Count);
+        Assert.Equal(14 + 7, AugustProjectileTable.RecordsFor(true, 18f).Count);
         output.WriteLine($"ProjectileDefinitions: {plain.Length} B without, {withThrowables.Length} B with the throwables");
     }
 
@@ -222,7 +224,7 @@ public sealed class ThrowableTableTests(ITestOutputHelper output)
     public void EveryThrowableModeReachesItsProjectileThroughListFour()
     {
         IReadOnlyList<FireModeProjectileRecord> rows = AugustWeaponTable.ThrowableFireModeProjectileRecords;
-        Assert.Equal(10, rows.Count);
+        Assert.Equal(14, rows.Count);
 
         foreach (ThrowableFact fact in AugustThrowables.All)
         {
@@ -253,7 +255,7 @@ public sealed class ThrowableTableTests(ITestOutputHelper output)
         Assert.Equal(off.FireGroups!.Count + 1, on.FireGroups!.Count);
         Assert.Equal(off.WeaponDefinitions!.Count + 1, on.WeaponDefinitions!.Count);
         Assert.Equal(off.FireModes!.Count + 2, on.FireModes!.Count);
-        Assert.Equal(off.FireModeProjectiles!.Count + 10, on.FireModeProjectiles!.Count);
+        Assert.Equal(off.FireModeProjectiles!.Count + 14, on.FireModeProjectiles!.Count);
 
         uint frag = Rulings.Throwables.FragFireGroupId;
         FireGroupRecord group = Assert.Single(on.FireGroups, g => g.FireGroupId == frag);
@@ -316,16 +318,16 @@ public sealed class ThrowableTableTests(ITestOutputHelper output)
 
     /// <summary>
     /// docs/120: the wave-17/docs-121 blob (89801) + one list-1 record + one list-0 record + two
-    /// 639-byte list-2 records + ten 16-byte list-4 rows = 91437. Re-pin when a lane moves the
+    /// 639-byte list-2 records + fourteen 16-byte list-4 rows (skin.29: the brick and the flare) = 91501. Re-pin when a lane moves the
     /// blob; the length is what says a record was added, the sha what says a value moved.
     /// </summary>
-    private const int ShippedThrowableBlobLength = 91737;
+    private const int ShippedThrowableBlobLength = 91801;
 
     private static string NameOf(uint effectId) => AugustEffectCatalog.ById(effectId)?.Name ?? string.Empty;
 
     private const string ShippedThrowableBlobSha256 =
         // RANGE and launch pitch preserved; systematic shotgun adds 300 bytes in lists 6/7.
-        "dbfed14fc0e5a2b2580ffcc1a065cc279680cf17a5a2a500916001a46e4a783b";
+        "fc16e835fadcd89addef0dd79b8490b70731873b3431bd1dfb491a64115dca54";
 
     [Fact]
     public void TheFragTailWieldsLikeTheOtherGrenades()

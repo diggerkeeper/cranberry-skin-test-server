@@ -9127,9 +9127,7 @@ public sealed partial class ZoneService : ISoeService
         CharacterEquipmentAttachment current = attachments[index];
         string hoodModel = AugustWornSkins.ModelForReward(chest.DisplayDefinitionId, state.Gender)
             ?? current.ModelName;
-        string model = inventory.HoodUp
-            ? hoodModel.Replace("Hoodie_Down", "Hoodie_Up", StringComparison.OrdinalIgnoreCase)
-            : hoodModel.Replace("Hoodie_Up", "Hoodie_Down", StringComparison.OrdinalIgnoreCase);
+        string model = AugustDynamicAppearanceTable.WithHood(hoodModel, inventory.HoodUp);
         uint gender = _options.Skins.OrderAppearanceRowsByGender ? state.Gender : 0;
         IReadOnlyList<uint> rows = _dynamicAppearance?.AppearanceRowsForHood(
             chest.DisplayDefinitionId, inventory.HoodUp, gender) ?? [];

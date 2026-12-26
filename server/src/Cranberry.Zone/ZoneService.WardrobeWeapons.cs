@@ -38,8 +38,12 @@ public sealed partial class ZoneService
                 if (tries < 20) Later(connection, WardrobeWeaponsDelayMs, () => Give(at, tries + 1));
                 return;
             }
-            var reply = ConsoleGive(connection, state, items[at], 1);
-            _log.Info($"{connection} wardrobe weapon {items[at]}: {string.Join(" / ", reply.Lines)}");
+            // The binoculars are on key 5 from the start; what is there already is not given twice.
+            if (state.Inventory.Items.Values.All(item => item.DefinitionId != items[at]))
+            {
+                var reply = ConsoleGive(connection, state, items[at], 1);
+                _log.Info($"{connection} wardrobe weapon {items[at]}: {string.Join(" / ", reply.Lines)}");
+            }
             if (at + 1 < items.Length) Later(connection, 250, () => Give(at + 1, 0));
         }
         Later(connection, WardrobeWeaponsDelayMs, () => Give(0, 0));

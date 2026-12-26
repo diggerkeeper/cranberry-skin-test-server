@@ -20,6 +20,9 @@ public static class ItemCommands
         registry.Register(new ConsoleCommand { Name = "drop", Group = "items", Tier = ConsoleTier.Player,
             Gate = MatchGate.InMatch, Usage = "/drop [hand|guns|loadout-slot]",
             Summary = "drop your hand, every gun, or one loadout slot", Run = Drop });
+        registry.Register(new ConsoleCommand { Name = "hood", Group = "items", Tier = ConsoleTier.Player,
+            Gate = MatchGate.InMatch, Usage = "/hood",
+            Summary = "raise or lower the hood of the hoodie or parka you wear", Run = c => c.Ctx.Hood?.Invoke() ?? ConsoleReply.Failed("inventory unavailable") });
         registry.Register(new ConsoleCommand { Name = "inv", Group = "items", Tier = ConsoleTier.Player,
             Usage = "/inv", Summary = "list worn and bagged items, slots, identifiers and bulk",
             MenuPaths = ["Items > Show inventory"], Run = c => c.Ctx.Inventory?.Invoke() ?? ConsoleReply.Failed("inventory unavailable") });

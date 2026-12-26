@@ -80,7 +80,8 @@ public static class CranberrySkinMods
     /// another item of its cell looks.</summary>
     public static bool IsMoreWeapon(uint itemDefinitionId) => MoreWeaponItems.Contains(itemDefinitionId);
 
-    private static readonly HashSet<uint> HeldItems = [.. MoreWeapons.Where(w => w.Held).Select(w => w.Reward)];
+    private static readonly HashSet<uint> HeldItems = [.. MoreWeapons.Where(w => w.Held
+        && w.Reward != Inventory.PlayerInventory.SurvivorBinocularsItemDefinitionId).Select(w => w.Reward)];      // key 5 is their own
 
     /// <summary>True for an item that takes a weapon key though its row in the client's own table does not say so.</summary>
     public static bool IsHeld(uint itemDefinitionId) => HeldItems.Contains(itemDefinitionId);

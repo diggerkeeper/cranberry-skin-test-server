@@ -1,6 +1,7 @@
 using Cranberry.Transport;
 using Cranberry.Zone.Appearance;
 using Cranberry.Zone.Combat;
+using Cranberry.Zone.DevConsole;
 using Cranberry.Zone.Economy;
 using Cranberry.Zone.Inventory;
 using Cranberry.Zone.Match;
@@ -57,6 +58,21 @@ public sealed partial class ZoneService
             return;
         }
         RefuseInventoryAction(connection, state, "unknown inventory action");
+    }
+
+    /// <summary>/hood: the same as "Hood up" and "Hood down" of the inventory, for the garment that is worn.</summary>
+    private ConsoleReply ConsoleHood(SoeConnection connection, GatewaySessionState state)
+    {
+        if (state.Inventory is not { } inventory || state.DeathSent)
+            return ConsoleReply.Failed("inventory unavailable");
+        if (!inventory.EquipmentSlots.TryGetValue(BodySlots.Chest, out var chest))
+            return ConsoleReply.Failed("wear a hoodie or parka first");
+        bool up = !inventory.HoodUp;
+        var plan = ItemVerbs.SetHood(inventory, chest, up ? ItemUseOptionKind.HoodieUp : ItemUseOptionKind.HoodieDown);
+        if (plan.Kind != ItemActionKind.Hood) return ConsoleReply.Failed(plan.Rule);
+        InventoryActions.Apply(inventory, plan);
+        SendCharacterAppearance(connection, state, $"/hood {(up ? 1 : 0)}");
+        return ConsoleReply.Did(up ? "hood up" : "hood down");
     }
 
     private void RefuseInventoryAction(SoeConnection connection, GatewaySessionState state, string reason)

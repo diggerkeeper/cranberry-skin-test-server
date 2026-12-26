@@ -97,13 +97,20 @@ public sealed class AugustWardrobeState
 
         if (request.SubOpcode == SkinItemSelectionRequest.RequestUnsetSkinItem)
         {
+            uint category = request.CategoryPrototypeId;
+            if (AugustWardrobeCatalog.TryResolveClicked(request.ClickedId, out AugustSkinCatalogEntry taken)
+                && CranberrySkinMods.IsMoreWeaponCategory(taken.CategoryPrototypeId))
+            {
+                category = taken.CategoryPrototypeId;
+            }
+
             lock (_selectedByCategory)
             {
-                removed = _selectedByCategory.Remove(request.CategoryPrototypeId);
+                removed = _selectedByCategory.Remove(category);
             }
 
             reason = removed
-                ? $"category {request.CategoryPrototypeId} returned to its default"
+                ? $"category {category} returned to its default"
                 : $"category {request.CategoryPrototypeId} had no server selection";
             return true;
         }
@@ -230,6 +237,14 @@ public static class AugustWardrobeCatalog
         categorized = default;
 
         if (requestedCategoryPrototypeId == entry.CategoryPrototypeId)
+        {
+            categorized = entry;
+            return true;
+        }
+
+        // The client names the first cell of a page (83, the knife) for every cell Asset Studio added. What was clicked
+        // says which one it is; refusing it meant that nothing chosen there was ever carried into a match.
+        if (CranberrySkinMods.IsMoreWeaponCategory(entry.CategoryPrototypeId))
         {
             categorized = entry;
             return true;

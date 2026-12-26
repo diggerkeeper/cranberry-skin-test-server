@@ -154,3 +154,9 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 - `mods/skins.json` "Ground": the Models.txt id of the skin lying on the ground, used when it is dropped or spawned (`DroppedItemCatalogue`).
 - `/ammo` and `/drop hand` take the weapon the inventory has in the hand; they only knew the starter weapon. The F8 menu has .308 rounds, arrows, and the
   weapons of the wardrobe.
+
+## Wardrobe choices, throwables, hoods (skin.29)
+- `AugustWardrobe.cs`: the added cells accept what is chosen in them, although the client names category 83 for all of them; before, nothing chosen there was ever handed over. `CranberrySkinMods.cs`: the binoculars are not handed over again, they have key 5 to themselves. `ZoneService.WardrobeWeapons.cs`: what is already carried is not given twice.
+- `Weapons/AugustThrowables.cs`, `ZoneService.Throwables.cs`, `Combat/*`: the brick and the road flare are thrown like the grenades, with the client's own projectile, model and effects. The brick hits once and stays on the ground, the flare burns for a minute. The next throwable in the bag goes on key 4 after a throw (`RefillThrowableKey`), and one equipped from the bag replaces what is on that key (`Inventory/ItemVerbs.cs`).
+- `Inventory/DroppedItemCatalogue.cs`: tools, axes and other hand weapons lie on the ground as their own model.
+- `AugustDynamicAppearanceTable.cs`, `ZoneService.cs`: a hood goes up or down by the mesh of each row, so parkas and the skins based on them change their model as hoodies do. `/hood` (also in the F8 menu) does it without the inventory. A hood stays down while a hat or helmet is worn.

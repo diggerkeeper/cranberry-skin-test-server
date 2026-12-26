@@ -224,6 +224,9 @@ public static class AbilityPackets
     public static uint AbilityIdOf(uint itemDefinitionId) =>
         itemDefinitionId == FistsItemDefinitionId && FistsAbilityOverride != 0
             ? FistsAbilityOverride
+            // The brick has a swing's ability and the flare none; they are thrown like the grenades.
+            : BaseItemOf(itemDefinitionId) is Weapons.AugustThrowables.BrickItem or Weapons.AugustThrowables.FlareItem
+            ? Weapons.AugustThrowables.ActivatableAbilityId
             : AugustAbilityFacts.AbilityIdOf(BaseItemOf(itemDefinitionId));
 
     /// <summary>

@@ -81,6 +81,12 @@ public sealed partial class ZoneService
                 }
 
                 SendCharacterAppearance(connection, state, $"threw the last {grenade.Fact.Name}");
+                int generation = state.WorldGeneration;
+                uint kind = grenade.Fact.ItemDefinitionId;
+                Later(connection, 700, () =>
+                {
+                    if (generation == state.WorldGeneration) RefillThrowableKey(connection, state, kind);
+                });
                 _log.Info($"{connection} throwables: {grenade.Fact.Name} x1 thrown - the stack "
                     + $"{gone} is empty; 11 04 ItemDelete, the loadout and the dress re-sent");
             }
@@ -182,7 +188,39 @@ public sealed partial class ZoneService
         }
 
         ApplyBlast(connection, state, detonation, perTick: false);
+        if (fact.Kind == ThrowableKind.Brick && detonation.Source != ImpactSource.ThrowPoint
+            && state.Inventory is PlayerInventory inventory
+            && TryResolveGroundActor(state, inventory, fact.ItemDefinitionId, out uint model, out uint name, out _))
+        {
+            // It does not break: it lies where it hit.
+            SharePlayerDrop(connection, state, SpawnGroundLoot(
+                connection, state, fact.ItemDefinitionId, model, at, 1, name));
+        }
     }
+
+    /// <summary>
+    /// The next throwable of the bag takes the empty key, the same kind first: every one of them is an item of its own,
+    /// so each throw left the hand without the rest of them until they were put there by hand.
+    /// </summary>
+    private void RefillThrowableKey(SoeConnection connection, GatewaySessionState state, uint thrown)
+    {
+        if (state.Inventory is not PlayerInventory inventory || state.DeathSent
+            || inventory.LoadoutSlots.ContainsKey(SurvivorLoadout.Grenades))
+        {
+            return;
+        }
+
+        InventoryItemInstance? next = inventory.Items.Values
+            .Where(item => item.LoadoutSlotId == 0 && item.Fact.ItemClass == AugustThrowables.ItemClass)
+            .OrderBy(item => item.DefinitionId == thrown ? 0 : 1).ThenBy(item => item.DefinitionId).FirstOrDefault();
+        if (next is null) return;
+        var request = new RequestUseItem(0, EquipOption, state.Guid, state.Guid, state.Guid, next.Guid, false, next.Count, 0);
+        ItemActionResult plan = InventoryActions.Resolve(inventory, request);
+        if (plan.Kind == ItemActionKind.Equip) ApplyInventoryAction(connection, state, inventory, plan);
+    }
+
+    /// <summary><c>ITEM_USE_OPTION_ID</c> of "Equip".</summary>
+    private const uint EquipOption = 60;
 
     /// <summary>
     /// D308 - everything inside the radius takes what <see cref="ThrowableArm.DamageHpAt"/> says:
@@ -289,7 +327,12 @@ public sealed partial class ZoneService
 
         // The bottle has shattered. Keep the fire's shared lifetime/interest anchor,
         // without spawning another intact bottle at the impact point.
-        uint modelId = fact.Kind == ThrowableKind.Molotov ? 33u : 0u; // InvisibleTriangle.adr
+        uint modelId = fact.Kind switch
+        {
+            ThrowableKind.Molotov => 33u,       // InvisibleTriangle.adr
+            ThrowableKind.Flare => 9416u,       // RoadFlare_Base_Placed.adr
+            _ => 0u,
+        };
         if (modelId == 0 && state.Inventory is PlayerInventory inventory
             && TryResolveGroundActor(state, inventory, fact.ItemDefinitionId, out uint groundModel, out _, out _))
         {

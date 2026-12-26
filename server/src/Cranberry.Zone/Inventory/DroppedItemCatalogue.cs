@@ -212,9 +212,32 @@ public sealed class DroppedItemCatalogue
             return true;
         }
 
+        // Tools, axes, bats and the like were never on Cranberry's floor, but the client has them lying there.
+        if (fact.CodeFactory == ItemCodeFactory.Weapon && OnGroundModelOf(fact.ModelName) is not 0 and uint lying)
+        {
+            groundModelId = lying;
+            source = GroundActorSource.ItemModel;
+            return true;
+        }
+
         groundModelId = BurlapBagModel;
         source = GroundActorSource.BurlapBag;
         return true;
+    }
+
+    private static readonly Dictionary<string, uint> ShippedModels = Appearance.AugustModelCatalog.Rows
+        .Where(row => row.Ships && row.FileName.Length != 0).GroupBy(row => row.FileName, StringComparer.OrdinalIgnoreCase)
+        .ToDictionary(rows => rows.Key, rows => rows.First().ModelId, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>What of Weapons_Guitar_3p.adr lies on the ground: Weapons_Guitar_OnGround.adr, or its plain model, or the
+    /// one that is held; the Models.txt id, 0 for none.</summary>
+    private static uint OnGroundModelOf(string heldModel)
+    {
+        int cut = heldModel.LastIndexOf("_3p.adr", StringComparison.OrdinalIgnoreCase);
+        if (cut <= 0) return 0;
+        string name = heldModel[..cut];
+        return ShippedModels.TryGetValue(name + "_OnGround.adr", out uint id) || ShippedModels.TryGetValue(name + ".adr", out id)
+            || ShippedModels.TryGetValue(heldModel, out id) ? id : 0;
     }
 
     private void Add(uint itemDefinitionId, uint groundModelId, uint nameId)

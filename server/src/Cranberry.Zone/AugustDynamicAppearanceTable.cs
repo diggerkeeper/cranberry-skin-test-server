@@ -278,8 +278,11 @@ public sealed class AugustDynamicAppearanceTable
             return [];
         }
 
+        // By what the meshes are: the parkas 3029, 3032 and 3033 have the raised hood first (Studio skins copy that order).
+        uint[] raised = [.. allRows.Where(row => IsRaisedHood(FileOfRow(row)))];
         IReadOnlyList<uint> selected = allRows.Count == 4
-            ? hoodUp ? [allRows[2], allRows[3]] : [allRows[0], allRows[1]]
+            ? raised.Length == 2 ? hoodUp ? raised : [.. allRows.Where(row => !raised.Contains(row))]
+                : hoodUp ? [allRows[2], allRows[3]] : [allRows[0], allRows[1]]
             : AppearanceRowsFor(itemDefinitionId);
         return OrderRowsForBody(selected, gender);
     }
@@ -336,13 +339,31 @@ public sealed class AugustDynamicAppearanceTable
         // Without this lookup their rows never reorder, and an item whose male row comes first
         // (every Studio mesh skin so far) put the MALE mesh on a female character: the client
         // could not bind it to her skeleton and dropped her whole model.
-        string file = AugustModelCatalog.FileNameFor(row.ModelId);
-        if (string.IsNullOrEmpty(file))
-        {
-            file = CranberrySkinMods.ModelFileFor(row.ModelId);
-        }
+        return Appearance.AugustSkinCensus.BakedGenderOf(FileOfRow(rowId));
+    }
 
-        return Appearance.AugustSkinCensus.BakedGenderOf(file);
+    private string FileOfRow(uint rowId)
+    {
+        if (!_rowsById.TryGetValue(rowId, out AugustAppearanceRow row)) return string.Empty;
+        string file = AugustModelCatalog.FileNameFor(row.ModelId);
+        return string.IsNullOrEmpty(file) ? CranberrySkinMods.ModelFileFor(row.ModelId) : file;
+    }
+
+    /// <summary>A hoodie or parka with its hood on the head: ..._Hoodie_Up..., ..._Parka_M65 without _Down.</summary>
+    public static bool IsRaisedHood(string model) =>
+        model.Contains("_Hoodie_Up", StringComparison.OrdinalIgnoreCase)
+        || model.Contains("_Parka_M65", StringComparison.OrdinalIgnoreCase)
+            && !model.Contains("_Parka_M65_Down", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The same garment's mesh with its hood up or down; a mesh without a hood comes back as it is.</summary>
+    public static string WithHood(string model, bool up)
+    {
+        if (up == IsRaisedHood(model)) return model;
+        return up
+            ? model.Replace("_Hoodie_Down", "_Hoodie_Up", StringComparison.OrdinalIgnoreCase)
+                .Replace("_Parka_M65_Down", "_Parka_M65", StringComparison.OrdinalIgnoreCase)
+            : model.Replace("_Hoodie_Up", "_Hoodie_Down", StringComparison.OrdinalIgnoreCase)
+                .Replace("_Parka_M65", "_Parka_M65_Down", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

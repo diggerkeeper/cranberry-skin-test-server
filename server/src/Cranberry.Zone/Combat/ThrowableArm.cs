@@ -680,6 +680,7 @@ public static class ThrowableArm
     {
         ThrowableKind.Gas => World.DamageCause.ToxicGas,
         ThrowableKind.Molotov => World.DamageCause.Fire,
+        ThrowableKind.Brick => World.DamageCause.Melee,
         _ => World.DamageCause.Explosion,
     };
 }
