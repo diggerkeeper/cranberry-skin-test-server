@@ -2788,5 +2788,7 @@ public static class InventoryItemFacts
     ];
 
     private static readonly FrozenDictionary<uint, InventoryItemFact> ById =
-        Rows.ToFrozenDictionary(row => row.DefinitionId);
+        // Tools and medical items that the wardrobe can hand out take a weapon key like a hatchet (mods/weapons.json).
+        Rows.Select(row => CranberrySkinMods.IsHeld(row.DefinitionId) ? row with { ItemClass = 4098, CanEquip = true } : row)
+            .ToFrozenDictionary(row => row.DefinitionId);
 }

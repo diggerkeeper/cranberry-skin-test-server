@@ -739,7 +739,7 @@ public static class AugustSkinCatalog
         CranberrySkinMods.Extend(GeneratedApparel, [.. GeneratedApparel, .. GeneratedWeapons]);
 
     public static readonly IReadOnlyList<AugustSkinCatalogEntry> Weapons =
-        CranberrySkinMods.Extend(GeneratedWeapons, [.. GeneratedApparel, .. GeneratedWeapons, .. Apparel]);
+        CranberrySkinMods.Extend(CranberrySkinMods.WithMoreWeapons(GeneratedWeapons), [.. GeneratedApparel, .. GeneratedWeapons, .. Apparel]);
 
     /// <summary>Corrections applied to validated captured appearance rows before filtering.</summary>
     public static readonly IReadOnlyDictionary<uint, AugustAppearanceRowOverride> AppearanceRowOverrides =

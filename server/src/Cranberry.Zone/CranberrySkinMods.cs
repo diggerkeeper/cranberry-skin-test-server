@@ -46,6 +46,15 @@ public static class CranberrySkinMods
         uint Seats = 0, uint Move = 0, float Speed = 100f, float Health = 100f, float Fuel = 100f, float Share = 0f,
         uint Lights = 0, uint Boost = 0, uint[]? Damage = null, uint Wreck = 0, uint Horn = 0, bool Silent = false);
 
+    /// <summary>A thing of the game that is held in the hand and had no place in the wardrobe: an axe, a bat, a tool, a
+    /// grenade (mods/weapons.json, written by Asset Studio beside the client's rows). <paramref name="Category"/>: the
+    /// prototype of its wardrobe cell; <paramref name="Reward"/>: the item itself. Every account owns them, and what is
+    /// chosen in the wardrobe is given to the player on landing (ZoneService.WardrobeWeapons.cs). <paramref name="Held"/>: the
+    /// client's own row only lets it lie in the bag; the built client has it as an item of the hatchet's class, and so has
+    /// the server then.</summary>
+    public sealed record ModWeapon(uint Category, uint Reward, uint Account, uint Slot, string Model, string? Name = null, uint NameId = 0, uint ImageSet = 0,
+        bool Held = false);
+
     // Library: the skins of the Asset Library shown in Asset Studio (another game version), hundreds of them.
     // They are owned and worn like the others, but not listed in the store or the F8 panel.
     private static readonly ModSkin[] Mods = Load<ModSkin>(FilePath);
@@ -54,6 +63,40 @@ public static class CranberrySkinMods
         [.. Load<ModVehicle>(Path.Combine(Path.GetDirectoryName(FilePath) ?? ".", "vehicles.json"))
             .Where(v => v.Vehicle is 1 or 2 or 5 or 13 && v.Base != 0 && v.Item != 0 && v.Shader != 0)
             .DistinctBy(v => v.Item)];
+
+    public static readonly ModWeapon[] MoreWeapons =
+        [.. Load<ModWeapon>(Path.Combine(Path.GetDirectoryName(FilePath) ?? ".", "weapons.json"))
+            .Where(w => w.Category != 0 && w.Reward != 0 && w.Account != 0 && !string.IsNullOrWhiteSpace(w.Model))
+            .DistinctBy(w => w.Account).DistinctBy(w => w.Reward)];
+
+    private static readonly HashSet<uint> MoreWeaponItems = [.. MoreWeapons.Select(w => w.Reward)];
+    private static readonly HashSet<uint> MoreWeaponCategories = [.. MoreWeapons.Select(w => w.Category)];
+
+    /// <summary>True for a wardrobe cell of <see cref="MoreWeapons"/>.</summary>
+    public static bool IsMoreWeaponCategory(uint categoryPrototypeId) => MoreWeaponCategories.Contains(categoryPrototypeId);
+
+    /// <summary>True for the bare item itself, as opposed to a skin made for it: choosing it says what to carry, not how
+    /// another item of its cell looks.</summary>
+    public static bool IsMoreWeapon(uint itemDefinitionId) => MoreWeaponItems.Contains(itemDefinitionId);
+
+    private static readonly HashSet<uint> HeldItems = [.. MoreWeapons.Where(w => w.Held).Select(w => w.Reward)];
+
+    /// <summary>True for an item that takes a weapon key though its row in the client's own table does not say so.</summary>
+    public static bool IsHeld(uint itemDefinitionId) => HeldItems.Contains(itemDefinitionId);
+
+    /// <summary>The item to give for what was chosen in one of these cells, or 0: itself, or the one a skin was made for.</summary>
+    public static uint MoreWeaponToGive(uint rewardItemId) =>
+        MoreWeaponItems.Contains(rewardItemId) ? rewardItemId
+        : TryGetBase(rewardItemId, out uint item) && MoreWeaponItems.Contains(item) ? item : 0;
+
+    /// <summary>The game's weapons with these added, for the wardrobe and as bases of skins.</summary>
+    public static IReadOnlyList<AugustSkinCatalogEntry> WithMoreWeapons(IReadOnlyList<AugustSkinCatalogEntry> generated)
+    {
+        var rewards = generated.Select(e => e.RewardItemId).ToHashSet();
+        var accounts = generated.Select(e => e.AccountItemId).ToHashSet();
+        return [.. generated, .. MoreWeapons.Where(w => !rewards.Contains(w.Reward) && !accounts.Contains(w.Account))
+            .Select(w => new AugustSkinCatalogEntry(w.Category, w.Reward, w.Account, w.Slot, w.Model, w.Model, "Default"))];
+    }
 
     public static readonly ModNewVehicle[] NewVehicles =
         [.. Load<ModNewVehicle>(Path.Combine(Path.GetDirectoryName(FilePath) ?? ".", "new-vehicles.json"))
@@ -81,7 +124,7 @@ public static class CranberrySkinMods
     public static bool ShipsModel(string fileName, out string canonical) =>
         ModelNames.TryGetValue(fileName, out canonical!);
 
-    public static readonly HashSet<uint> AccountItemIds = [.. Mods.Select(m => m.Account), .. Vehicles.Select(v => v.Item)];
+    public static readonly HashSet<uint> AccountItemIds = [.. Mods.Select(m => m.Account), .. Vehicles.Select(v => v.Item), .. MoreWeapons.Select(w => w.Account)];
 
     /// <summary>Store bundle ids of mod skins: StoreBundleBase + account item id.</summary>
     public const uint StoreBundleBase = 70_000;
@@ -92,7 +135,7 @@ public static class CranberrySkinMods
     private static readonly ModSkin[] Unique = [.. Mods.GroupBy(m => m.Account).Select(g => g.First())];
 
     private static readonly HashSet<uint> FreeAccounts =
-        [.. Unique.Where(m => Mode(m) == "free").Select(m => m.Account), .. Vehicles.Select(v => v.Item)];
+        [.. Unique.Where(m => Mode(m) == "free").Select(m => m.Account), .. Vehicles.Select(v => v.Item), .. MoreWeapons.Select(w => w.Account)];
 
     /// <summary>True for a mod skin every account owns without buying it.</summary>
     public static bool OwnedByEveryone(uint accountItemId) => FreeAccounts.Contains(accountItemId);
@@ -102,7 +145,9 @@ public static class CranberrySkinMods
         new Economy.EconomySkin(m.Account, m.Reward, string.IsNullOrWhiteSpace(m.Name) ? $"Studio skin {m.Reward}" : m.Name!,
             5u, 0, false, m.NameId, m.ImageSet))
         .Concat(Vehicles.Select(v => new Economy.EconomySkin(v.Item, v.Item,
-            string.IsNullOrWhiteSpace(v.Name) ? $"Studio paint {v.Item}" : v.Name!, 5u, 0, false, v.NameId, v.ImageSet)));
+            string.IsNullOrWhiteSpace(v.Name) ? $"Studio paint {v.Item}" : v.Name!, 5u, 0, false, v.NameId, v.ImageSet)))
+        .Concat(MoreWeapons.Select(w => new Economy.EconomySkin(w.Account, w.Reward,
+            string.IsNullOrWhiteSpace(w.Name) ? $"Weapon {w.Reward}" : w.Name!, 1u, 0, false, w.NameId, w.ImageSet)));
 
     /// <summary>The economy catalogue with the mod skins added (the release catalogue stays as it is).</summary>
     public static Economy.EconomyCatalog ExtendCatalog(Economy.EconomyCatalog source)
@@ -132,11 +177,18 @@ public static class CranberrySkinMods
             yield return new(new(StoreBundleBase + mod.Account, skin.Name, currency, amount, mod.Account, 1,
                 Economy.SkullStoreCatalog.CategoryId, mod.NameId, mod.ImageSet, 0));
         }
+        foreach (ModWeapon weapon in MoreWeapons)       // shown as owned; never charged
+        {
+            if (weapon.NameId == 0 || weapon.ImageSet == 0 || !catalog.TryGetSkin(weapon.Account, out var skin)) continue;
+            yield return new(new(StoreBundleBase + weapon.Account, skin.Name, Economy.SkullStoreCatalog.CurrencyId, 1u, weapon.Account, 1,
+                Economy.SkullStoreCatalog.CategoryId, weapon.NameId, weapon.ImageSet, 0));
+        }
     }
 
     /// <summary>"reward|name" for the F8 panel's skin list, newest first.</summary>
     public static IEnumerable<string> PanelRows() => Mods.Where(m => !m.Library).GroupBy(m => m.Reward).OrderByDescending(g => g.Key)
-        .Select(g => $"{g.Key}|{(string.IsNullOrWhiteSpace(g.First().Name) ? $"Studio {g.Key}" : g.First().Name!.Trim().ReplaceLineEndings(" "))}");
+        .Select(g => $"{g.Key}|{(string.IsNullOrWhiteSpace(g.First().Name) ? $"Studio {g.Key}" : g.First().Name!.Trim().ReplaceLineEndings(" "))}")
+        .Concat(MoreWeapons.Select(w => $"{w.Reward}|{(string.IsNullOrWhiteSpace(w.Name) ? $"Weapon {w.Reward}" : w.Name!.Trim().ReplaceLineEndings(" "))}"));
 
     /// <summary>"id|name" of the user's own vehicles for the F8 panel.</summary>
     public static IEnumerable<string> PanelVehicles() => NewVehicles.Select(v =>
@@ -249,7 +301,7 @@ public static class CranberrySkinMods
     /// Without this the client never receives the account items and shows no wardrobe tiles.</summary>
     public static IReadOnlyList<Economy.OwnedAccountItem> WithModItems(IReadOnlyList<Economy.OwnedAccountItem> items)
     {
-        if (Mods.Length == 0 && Vehicles.Length == 0) return items;
+        if (Mods.Length == 0 && Vehicles.Length == 0 && MoreWeapons.Length == 0) return items;
         var have = items.Select(item => item.AccountItemId).ToHashSet();
         var list = new List<Economy.OwnedAccountItem>(items);
         foreach (ModSkin mod in Mods)
@@ -260,17 +312,22 @@ public static class CranberrySkinMods
             if (have.Add(paint.Item))
                 list.Add(new Economy.OwnedAccountItem(SetSkinItemManager.CatalogInstanceBase + paint.Item,
                     paint.Item, paint.Item, 1, "skin-mod", Scrappable: false));
+        foreach (ModWeapon weapon in MoreWeapons)
+            if (have.Add(weapon.Account))
+                list.Add(new Economy.OwnedAccountItem(SetSkinItemManager.CatalogInstanceBase + weapon.Account,
+                    weapon.Account, weapon.Reward, 1, "skin-mod", Scrappable: false));
         return list;
     }
 
     /// <summary>Owned instance ids with the mod skins' synthetic instances added.</summary>
     public static IReadOnlyDictionary<uint, ulong> WithModInstances(IReadOnlyDictionary<uint, ulong> owned)
     {
-        if (Mods.Length == 0 && Vehicles.Length == 0) return owned;
+        if (Mods.Length == 0 && Vehicles.Length == 0 && MoreWeapons.Length == 0) return owned;
         var map = new Dictionary<uint, ulong>(owned);
         foreach (ModSkin mod in Mods)
             if (OwnedByEveryone(mod.Account)) map.TryAdd(mod.Account, SetSkinItemManager.CatalogInstanceBase + mod.Account);
         foreach (ModVehicle paint in Vehicles) map.TryAdd(paint.Item, SetSkinItemManager.CatalogInstanceBase + paint.Item);
+        foreach (ModWeapon weapon in MoreWeapons) map.TryAdd(weapon.Account, SetSkinItemManager.CatalogInstanceBase + weapon.Account);
         return map;
     }
 

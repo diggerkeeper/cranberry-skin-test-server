@@ -38,10 +38,14 @@ public static class MeleeArm
     /// (<c>ZoneCombat.MeleeDamageFor</c>). Item 83 is the combat knife, 84 the machete.
     /// </summary>
     private static readonly uint[] Blades =
-        [76, 82, 83, 84, 1373, 1441, 1723, 1724, 2271, 2272];
+        [76, 82, 83, 84, 1373, 1441, 1723, 1724, 2271, 2272,
+         // What the wardrobe can hand out since skin.28 (mods/weapons.json): hatchets, axes, katanas, a spear.
+         3, 1707, 1708, 1745, 1747, 2228, 2961, 2962, 2963, 2964, 2965, 3402, 1382];
 
     /// <summary>Blunt weapons: x2. The owner's list, verbatim.</summary>
-    private static readonly uint[] Blunt = [58, 66, 67, 68, 92, 113, 1428, 1429];
+    private static readonly uint[] Blunt = [58, 66, 67, 68, 92, 113, 1428, 1429,
+        // Bats, pipes, a branch, a guitar, a hammer, a wrench and torches.
+        1442, 1448, 1721, 1725, 1727, 1733, 1536, 1538, 5, 1389];
 
     /// <summary>
     /// <c>handleMeleeHit</c>'s damage switch: x3 for blades, x2 for blunt, x1 for the fists and for

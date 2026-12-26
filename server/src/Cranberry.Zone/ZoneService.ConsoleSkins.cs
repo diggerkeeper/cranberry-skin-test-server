@@ -48,6 +48,12 @@ public sealed partial class ZoneService
         InventoryItemInstance? target =
             inventory.EquipmentSlots.TryGetValue(BodySlots.RightHand, out var held) && OfKind(held) ? held
             : inventory.Items.Values.FirstOrDefault(OfKind);
+        if (target is null && CranberrySkinMods.MoreWeaponToGive(entry.RewardItemId) is not 0 and uint item)
+        {
+            ConsoleReply given = ConsoleGive(connection, state, item, 1);
+            if (!given.Ok || item == entry.RewardItemId) return given;
+            target = inventory.Items.Values.FirstOrDefault(OfKind);
+        }
         if (target is null)
             return ConsoleReply.Failed($"carry a weapon this skin fits first, or use /wear {entry.RewardItemId} in the lobby to make it your default");
         if (target.DisplayDefinitionId == entry.RewardItemId)

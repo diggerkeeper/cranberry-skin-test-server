@@ -136,3 +136,13 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
   piece, a tail. It is then worn there beside everything else instead of in its base's place (`CranberrySkinMods.Extend`). H1Z1 Asset Studio writes both
   and the matching rows of the client's `EquipmentSlotDefinitions`, `SkinItemSlot`, `SkinItemSlotItem` and `FirstPersonSlots` tables.
 - Without such skins nothing changes. A slot below 120 is ignored.
+
+## Axes, tools, bows and grenades in the wardrobe (skin.28)
+- `mods/weapons.json` (written by H1Z1 Asset Studio beside the client's rows) lists things of the game that are held in the hand and had no place in the
+  wardrobe: 43 items in 30 cells. They join `AugustSkinCatalog.Weapons`, every account owns them, the store shows them as owned, and skins may use them as `Base`.
+- What is chosen in those cells is handed to the player 1.5 s after the landing, like `/give` (`ZoneService.WardrobeWeapons.cs`): what does not fit lies at the
+  player's feet. `/wear` with one of them in a match gives it as well.
+- Items marked `Held` (flashlight, binoculars, handcuffs, medical and food) count as the hatchet's item class, so they take a weapon key.
+- `MeleeArm`: hatchets, axes, katanas and the spear hit like blades; bats, pipes, the branch, guitar, hammer, wrench and torches like blunt weapons.
+- The two appearance rows of the crossbow (2246) that name a model the August client lacks are left out.
+- Without `weapons.json` only the last two points change anything.

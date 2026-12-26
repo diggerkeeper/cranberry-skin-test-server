@@ -778,7 +778,9 @@ public sealed class AugustDynamicAppearanceTable
         var keptAppearanceRows = new List<ItemAppearance>();
         foreach (ItemAppearance row in appearances)
         {
-            if (!whole && !wantedItems.Contains(row.ItemId))
+            // The crossbow's two rows (item 2246) name model 10935, which the August client does not have. Without them it
+            // shows the model of its item row.
+            if ((!whole && !wantedItems.Contains(row.ItemId)) || row is { ItemId: 2246, ModelId: 10935 })
             {
                 continue;
             }
