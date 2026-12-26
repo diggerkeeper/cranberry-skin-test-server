@@ -16,13 +16,20 @@ namespace Cranberry.Zone;
 /// </summary>
 public static class CranberrySkinMods
 {
+    /// <summary>The first body slot of the user's own (the client's own rows end at 110). A skin with Slot and Category
+    /// is worn there beside everything else instead of in its base's place; both rows ship in the client's
+    /// EquipmentSlotDefinitions, SkinItemSlot and SkinItemSlotItem tables (Asset Studio, body_slots.py).</summary>
+    public const uint FirstOwnSlot = 120;
+
+    private static bool HasOwnPlace(ModSkin mod) => mod.Slot is >= FirstOwnSlot and < 256 && mod.Category != 0;
+
     /// <summary>How players get a mod skin: "free" (every account owns it; also listed in the store),
     /// "crowns" or "skulls" (sold in the store for Price; owned once bought).</summary>
     public sealed record ModAcquire(string? Mode, uint Price);
 
     public sealed record ModSkin(uint Base, uint Reward, uint Account, string? Alias, string? Male = null, string? Female = null,
         uint Effect = 0, string? Name = null, ModAcquire? Acquire = null, uint NameId = 0, uint ImageSet = 0,
-        uint Composite = 0, bool Library = false);
+        uint Composite = 0, bool Library = false, uint Slot = 0, uint Category = 0);
     public sealed record ModModel(uint Id, string File);
 
     /// <summary>A vehicle paint made in Asset Studio: one account item (cloned from the game paint
@@ -226,6 +233,8 @@ public static class CranberrySkinMods
             {
                 RewardItemId = mod.Reward,
                 AccountItemId = mod.Account,
+                EquipmentSlotId = HasOwnPlace(mod) && source.EquipmentSlotId != 0 ? mod.Slot : source.EquipmentSlotId,
+                CategoryPrototypeId = HasOwnPlace(mod) && source.EquipmentSlotId != 0 ? mod.Category : source.CategoryPrototypeId,
                 TextureAlias = string.IsNullOrEmpty(mod.Alias) ? source.TextureAlias : mod.Alias,
                 MaleModelName = string.IsNullOrEmpty(mod.Male) ? source.MaleModelName : mod.Male,
                 FemaleModelName = string.IsNullOrEmpty(mod.Female) ? (string.IsNullOrEmpty(mod.Male) ? source.FemaleModelName : mod.Male) : mod.Female,

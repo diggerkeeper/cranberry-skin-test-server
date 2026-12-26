@@ -130,3 +130,9 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 ## One flame for the boost of an own vehicle (skin.26)
 - The driver's client draws the boost of the vehicle an own one is laid on by itself (`ClientEffects.txt`, Turbo). The server takes that one away again, so
   only the flame at the pipes set in Asset Studio is left.
+
+## Places on the body of one's own (skin.27)
+- A skin in `mods/skins.json` may name a body slot of its own (`Slot`, 120 to 255) and a wardrobe page (`Category`, its prototype item): wings, a shoulder
+  piece, a tail. It is then worn there beside everything else instead of in its base's place (`CranberrySkinMods.Extend`). H1Z1 Asset Studio writes both
+  and the matching rows of the client's `EquipmentSlotDefinitions`, `SkinItemSlot`, `SkinItemSlotItem` and `FirstPersonSlots` tables.
+- Without such skins nothing changes. A slot below 120 is ignored.
