@@ -8,7 +8,7 @@ namespace Cranberry.Tests.Zone.Combat;
 public sealed partial class LivePlayerCombatTests
 {
     [Fact]
-    public void AnimatedRightingHandsPhysicsToARemainingViewerAfterTheInitiatorLeaves()
+    public void RightingHandsPhysicsToARemainingViewerAfterTheInitiatorLeaves()
     {
         using var f = new Fixture();
         f.Service.Post = _ => { }; // Advance the production animation step explicitly.
@@ -29,7 +29,7 @@ public sealed partial class LivePlayerCombatTests
         Assert.Equal(0ul, car.CoastingOwnerGuid);
         Assert.DoesNotContain(f.Recorder.Routed.Skip(mark), r => IsRightingPhysicsGrant(r.Packet));
         Assert.Single(f.Recorder.Routed.Skip(mark), r => r.Connection == viewer
-            && IsRightingTransform(r.Packet) && MathF.Abs(BitConverter.ToSingle(r.Packet, 16)) > 0);
+            && IsRightingTransform(r.Packet));      // only the new movement version
 
         Call(f.Service, "LeaveSharedLoot", initiator.Tag);
         mark = f.Recorder.Routed.Count;
@@ -54,7 +54,7 @@ public sealed partial class LivePlayerCombatTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void AnimatedRightingCompletesWithoutGrantWhenNoLiveViewerHoldsTheVehicle(bool secondViewerDead)
+    public void RightingCompletesWithoutGrantWhenNoLiveViewerHoldsTheVehicle(bool secondViewerDead)
     {
         using var f = new Fixture();
         f.Service.Post = _ => { };

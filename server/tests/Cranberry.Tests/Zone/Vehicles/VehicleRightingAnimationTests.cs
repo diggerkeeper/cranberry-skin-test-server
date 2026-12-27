@@ -28,8 +28,6 @@ public sealed partial class VehicleDamageIntegrationTests
         Assert.Equal(0ul, car.CoastingOwnerGuid);
         Assert.Equal(-1f, VehicleFlipDetector.UpDot(car.LastRotation!.Value), 4);
 
-        // A busy runner can deliver the first callback after the full animation duration.
-        // The deterministic test below checks every intermediate pose and the handoff time.
         while (car.CoastingOwnerGuid == 0 && timeout.ElapsedMilliseconds < 10000)
         {
             while (pending.TryDequeue(out var frame))
@@ -45,7 +43,7 @@ public sealed partial class VehicleDamageIntegrationTests
     [InlineData(2u, 1.2f, 0.1f, -2.8f)]
     [InlineData(3u, -2.1f, 0.2f, 1.8f)]
     [InlineData(5u, 0.8f, 2.9f, 0.1f)]
-    public void RecoverySendsIntermediateRotationsAndGrantsPhysicsOnlyAtTheEnd(uint family, float yaw, float pitch, float roll)
+    public void RecoverySetsTheCarUprightAtOnceAndGrantsPhysicsAfterwards(uint family, float yaw, float pitch, float roll)
     {
         var (service, connection, recorder) = Admit(useDrivingTuning: true);
         service.Post = _ => { };
@@ -66,24 +64,18 @@ public sealed partial class VehicleDamageIntegrationTests
         int afterStart = recorder.Sent.Count;
         long start = car.LastRightingMs;
         var target = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw);
-        var previous = original;
-        for (int elapsed = 40; elapsed < ZoneService.VehicleRightingDurationMs; elapsed += 40)
-        {
-            Assert.True(service.AdvanceVehicleRighting(car, start + elapsed));
-            var current = car.LastRotation!.Value;
-            Assert.InRange(MathF.Abs(Quaternion.Dot(previous, current)), 0.995f, 1.00001f);
-            Assert.True(MathF.Abs(Quaternion.Dot(current, target)) >= MathF.Abs(Quaternion.Dot(previous, target)) - 0.00001f);
-            Assert.Equal(0ul, car.CoastingOwnerGuid);
-            Assert.Equal(0ul, car.OwnerGuid);
-            Assert.Equal(0, car.OccupantCount);
-            previous = current;
-        }
-        var animationPackets = From(recorder, mark).ToList();
-        Assert.Equal(30, animationPackets.Count(IsRightingFrame));
-        Assert.DoesNotContain(animationPackets, IsPhysicsGrant);
+        Assert.True(service.AdvanceVehicleRighting(car, start + ZoneService.VehicleRightingDurationMs - 1));
+        Assert.True(MathF.Abs(Quaternion.Dot(Quaternion.Normalize(original), car.LastRotation!.Value)) > 0.99999f);
+        Assert.Equal(0ul, car.CoastingOwnerGuid);
+        Assert.Equal(0ul, car.OwnerGuid);
+        Assert.Equal(0, car.OccupantCount);
+        var before = From(recorder, mark).ToList();
+        Assert.Single(before, IsRightingFrame);     // only the new movement version
+        Assert.DoesNotContain(before, IsPhysicsGrant);
         Assert.DoesNotContain(From(recorder, afterStart), p => p.Length > 1 && p[1] == 0x78);
         Assert.False(service.AdvanceVehicleRighting(car, start + ZoneService.VehicleRightingDurationMs));
         Assert.True(MathF.Abs(Quaternion.Dot(target, car.LastRotation!.Value)) > 0.99999f);
+        Assert.Single(From(recorder, afterStart), IsRightingFrame);
         Assert.Equal(position.X, car.Position.X);
         Assert.Equal(position.Z, car.Position.Z);
         Assert.Equal(position.Y + 0.75f, car.Position.Y, 4);
@@ -91,7 +83,7 @@ public sealed partial class VehicleDamageIntegrationTests
         Assert.Equal(100000u, car.Health);
         Assert.Equal(session.Guid, car.CoastingOwnerGuid);
         Assert.False(car.UpsideDown);
-        Assert.Equal(25001200u, car.LastClientTime);
+        Assert.Equal(25000000u + ZoneService.VehicleRightingDurationMs, car.LastClientTime);
         Assert.Single(From(recorder, mark), IsPhysicsGrant);
         int finished = recorder.Sent.Count;
         Assert.False(service.AdvanceVehicleRighting(car, start + 5000));
@@ -114,7 +106,7 @@ public sealed partial class VehicleDamageIntegrationTests
         request.WriteByte(9); request.WriteUInt16(7); request.WriteUInt64(car.Guid);
         session.Deliver(request.Written);
         long start = car.LastRightingMs;
-        Assert.True(service.AdvanceVehicleRighting(car, start + 400));
+        Assert.True(service.AdvanceVehicleRighting(car, start + 40));
         if (replaceWorld) session.EnterMatchWithCar();
         else session.Fleet.Damage(car, 100000);
         int mark = recorder.Sent.Count;
@@ -125,7 +117,7 @@ public sealed partial class VehicleDamageIntegrationTests
     }
 
     [Fact]
-    public void DuplicateOrLateAnimationTicksCannotReplayFramesOrLeavePartialRecovery()
+    public void EarlyTicksSendNothingAndALateOneCompletesTheRecovery()
     {
         var (service, connection, recorder) = Admit(useDrivingTuning: true);
         service.Post = _ => { };
@@ -138,10 +130,10 @@ public sealed partial class VehicleDamageIntegrationTests
         request.WriteByte(9); request.WriteUInt16(7); request.WriteUInt64(car.Guid);
         session.Deliver(request.Written);
         long start = car.LastRightingMs;
-        Assert.True(service.AdvanceVehicleRighting(car, start + 200));
         int mark = recorder.Sent.Count;
-        Assert.True(service.AdvanceVehicleRighting(car, start + 200));
-        Assert.True(service.AdvanceVehicleRighting(car, start + 100));
+        Assert.True(service.AdvanceVehicleRighting(car, start + 40));
+        Assert.True(service.AdvanceVehicleRighting(car, start + 40));
+        Assert.True(service.AdvanceVehicleRighting(car, start + 20));
         Assert.Empty(From(recorder, mark));
         Assert.False(service.AdvanceVehicleRighting(car, start + 3000));
         Assert.Single(From(recorder, mark), IsRightingFrame);
@@ -169,7 +161,7 @@ public sealed partial class VehicleDamageIntegrationTests
         service.Post = _ => { };
         session.Deliver(request.Written);
         Assert.Equal(0ul, car.CoastingOwnerGuid);
-        Assert.True(service.AdvanceVehicleRighting(car, car.LastRightingMs + 400));
+        Assert.True(service.AdvanceVehicleRighting(car, car.LastRightingMs + 40));
     }
 
     private static bool IsRightingFrame(byte[] packet) => packet.Length == VehicleManagedLocation.Length + 1

@@ -32,7 +32,7 @@ public sealed partial class VehicleDamageIntegrationTests
         }
         Pose(oldVersion, original + Vector3.UnitX);
         Pose(car.MovementVersion, original + Vector3.UnitX);
-        Assert.Equal(original, car.Position); // No client simulates the body during the roll.
+        Assert.Equal(original, car.Position); // No client simulates the body meanwhile.
         Assert.False(service.AdvanceVehicleRighting(car, car.LastRightingMs + ZoneService.VehicleRightingDurationMs));
         var corrected = car.Position;
         Pose(oldVersion, original);
@@ -75,7 +75,7 @@ public sealed partial class VehicleDamageIntegrationTests
     [InlineData(2f, false, true)]
     [InlineData(20f, false, false)]
     [InlineData(2f, true, false)]
-    public void FStartsAnimatedRightingOnlyForANearbyEmptyOverturnedCar(float distance, bool occupied, bool expectFlip)
+    public void FRightsOnlyForANearbyEmptyOverturnedCar(float distance, bool occupied, bool expectFlip)
     {
         var (service, connection, recorder) = Admit(useDrivingTuning: true);
         service.Post = _ => { };
@@ -100,10 +100,9 @@ public sealed partial class VehicleDamageIntegrationTests
             Assert.Equal(0ul, car.CoastingOwnerGuid);
             long started = car.LastRightingMs;
             Assert.True(service.AdvanceVehicleRighting(car, started + ZoneService.VehicleRightingDurationMs / 2));
-            Assert.InRange(VehicleFlipDetector.UpDot(car.LastRotation!.Value), -0.01f, 0.01f);
-            Assert.True(car.Position.Y > 0.75f);
+            Assert.Equal(-1f, VehicleFlipDetector.UpDot(car.LastRotation!.Value), 4);
             Assert.Equal(0ul, car.CoastingOwnerGuid);
-            Assert.True(session.Enter(car.Guid)); // Interaction is consumed without mounting mid-roll.
+            Assert.True(session.Enter(car.Guid)); // Interaction is consumed without mounting.
             Assert.Equal(0, car.OccupantCount);
             Assert.False(service.AdvanceVehicleRighting(car, started + ZoneService.VehicleRightingDurationMs));
             Assert.False(car.UpsideDown);
