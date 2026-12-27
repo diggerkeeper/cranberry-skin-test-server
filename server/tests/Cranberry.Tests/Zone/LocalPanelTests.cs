@@ -15,6 +15,8 @@ public sealed class LocalPanelTests
     [InlineData("wear off 25071")]
     [InlineData("car atv")]
     [InlineData("car 101")]
+    [InlineData("hood")]
+    [InlineData("gear")]
     public void ThePanelMaySendItsOwnRows(string line) => Assert.True(ZoneService.AllowedStudioAction(line));
 
     [Theory]
@@ -27,6 +29,20 @@ public sealed class LocalPanelTests
     [InlineData("car 1")]
     [InlineData("car x101")]
     public void NothingElseGetsThrough(string line) => Assert.False(ZoneService.AllowedStudioAction(line));
+
+    /// <summary>Rows were added to the panel twice (own vehicles, the hood) without a place in the server's list: they did nothing.</summary>
+    [Fact]
+    public void EveryRowOfThePanelIsKnownToTheServer()
+    {
+        string source = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "..", "..",
+            "launcher", "src", "Cranberry.Launcher", "GamePanel.cs"));
+        const string text = """(?:T\("[^"]*", "[^"]*", "[^"]*"\)|"[^"]*")""";
+        string[] lines = [.. System.Text.RegularExpressions.Regex.Matches(source, "Act\\(" + text + ", \"([^\"]+)\"").Select(m => m.Groups[1].Value)];
+        Assert.True(lines.Length > 60, $"only {lines.Length} rows were found");
+        Assert.Empty(lines.Where(line => !ZoneService.AllowedStudioAction(line)));
+    }
+
+    private static string Here([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
 
     [Fact]
     public void DropHeightStaysInRange()

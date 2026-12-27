@@ -170,3 +170,6 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 - `ZoneService.VehicleDoors.cs`: a vehicle of one's own may have places to get in (`Doors`, `Reach` of `mods/new-vehicles.json`): F takes the seat whose place one stands at, facing the vehicle; elsewhere it does nothing.
 - `Air` of `mods/new-vehicles.json` (experimental): its rows in the client's tables are those of the client's own free flight, so its poses may be faster and a roll in the air does no damage.
 - `Environment/EnvironmentPresets.cs` (`Scattered`, the short names of `/sky` and the F8 menu): fog no longer turns the ground black, and rain and cloudy have clear air instead of fog.
+
+## The F8 menu's hood and gear rows (skin.31)
+- `ZoneService.Studio.cs` (`PanelLine`): "Hood up / down" and "Hand over wardrobe gear" were in the menu but not in the list of what the menu may send, so they did nothing. `LocalPanelTests` now compares every row of the menu with that list.

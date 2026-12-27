@@ -117,7 +117,7 @@ public sealed partial class ZoneService
     // The panel can only send what it has a button or a slider for.
     private static readonly System.Text.RegularExpressions.Regex PanelLine = new(
         @"\A(?:"
-        + @"match (?:start|drop|status|lobby|end)|players|inv|where|heal|ammo|combat|help"
+        + @"match (?:start|drop|status|lobby|end)|players|inv|where|heal|ammo|hood|gear|combat|help"
         + @"|gas (?:pause|resume|next|status|start|stop)"
         + @"|time (?:dawn|noon|dusk|night|freeze|reset|(?:[01]?[0-9]|2[0-3]):[0-5][0-9]|flow [0-9]{1,3})"
         + @"|sky (?:clear|cloudy|rain|fog|vivid|reset)"
