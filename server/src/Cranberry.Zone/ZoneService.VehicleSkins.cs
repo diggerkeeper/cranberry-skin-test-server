@@ -103,7 +103,8 @@ public sealed partial class ZoneService
             SendTunnel(connection, writer => VehicleSkinPackets.WritePreviewResponse(writer, 0));
             return;
         }
-        if (vehicleId is not (1 or 2 or 5 or 13))
+        uint shown = state.VehicleSkins.LookFor(vehicleId);
+        if (vehicleId is not (1 or 2 or 3 or 5 or 13) && !VehicleRosterData.Value.TryGet(shown, out _))
         {
             SendTunnel(connection, writer => VehicleSkinPackets.WritePreviewResponse(writer, 0));
             return;
@@ -115,14 +116,14 @@ public sealed partial class ZoneService
         uint transientId = 3_000_000 + sequence;
         bool parachute = vehicleId == 13;
         MatchVehicle? vehicle = parachute ? null : new MatchVehicle(guid, transientId,
-            VehicleRosterData.Value.Require(vehicleId), position, 0f, 100_000, 7_500);
+            VehicleRosterData.Value.Require(shown), position, 0f, 100_000, 7_500);
         uint modelId = vehicle?.Definition.ModelId ?? _options.ParachuteModelId;
         var preview = new MenuVehiclePreview(guid, vehicleId, vehicle is null
             ? new LightweightToFullVehicle(transientId, guid) : VehicleFullState.Create(vehicle));
         state.VehiclePreview = preview;
         SendVehicleSkinManager(connection, state);
         SendTunnel(connection, new AddLightweightVehicle(guid, transientId,
-            modelId, position, vehicle?.Rotation ?? new Vector4(0, 0, 0, 1), vehicleId, 0,
+            modelId, position, vehicle?.Rotation ?? new Vector4(0, 0, 0, 1), shown, 0,
             PositionUpdate: PositionUpdateBlock.AtRest(position, 0),
             ShaderParameterGroupId: parachute ? _options.ParachuteShaderParameterGroupId : 0,
             BodyShaderGroupId: state.VehicleSkins.ShaderFor(vehicleId),

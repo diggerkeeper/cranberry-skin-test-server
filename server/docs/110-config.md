@@ -295,7 +295,7 @@ produced it (S1 §2.3: "the env-var convention leaves no record of what a sessio
 | `shotgunSpreadDeg` | `CRANBERRY_SHOTGUN_SPREAD_DEG` (or `CRANBERRY_WEAPONS_SHOTGUN_SPREAD_DEG`) | `4` | D332 | PELLET_SPREAD on the same modes, in degrees (RULING 4.0); 0 puts every pellet on one line |
 | `throwables` | `CRANBERRY_THROWABLES` (or `CRANBERRY_WEAPONS_THROWABLES`) | `true` | D300 | the grenades' data: the frag's ruled fire group 1404, FIRE_DURATION_MS on every throwable mode, a list-4 row per throwable mode and the five physics ProjectileDefinitions records |
 | `throwableSpeed` | `CRANBERRY_THROWABLE_SPEED` (or `CRANBERRY_WEAPONS_THROWABLE_SPEED`) | `30` | D301 | SPEED of the five grenade projectiles, world units per second |
-| `throwableWindupMs` | `CRANBERRY_THROWABLE_WINDUP_MS` (or `CRANBERRY_WEAPONS_THROWABLE_WINDUP_MS`) | `400` | D304 | FIRE_DURATION_MS on every throwable mode - the throw wind-up the client's trigger press needs to be >= 1 |
+| `throwableWindupMs` | `CRANBERRY_THROWABLE_WINDUP_MS` (or `CRANBERRY_WEAPONS_THROWABLE_WINDUP_MS`) | `765` | D304 | FIRE_DURATION_MS on every throwable mode - the throw wind-up the client's trigger press needs to be >= 1 |
 
 ### `combat` — D92-D95: whether the 0x82 family is answered at all, and what a hit does
 

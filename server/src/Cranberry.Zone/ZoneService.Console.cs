@@ -570,7 +570,7 @@ public sealed partial class ZoneService
             return ConsoleReply.Failed("no position yet -- move once so a channel-2 record arrives");
         }
 
-        return SpawnConsoleVehicleAt(connection, state, vehicleId,
+        return SpawnConsoleVehicleAt(connection, state, state.VehicleSkins.LookFor(vehicleId),
             new Vector3(here.X + ConsoleVehicleOffset, here.Y, here.Z),
             occupied?.Yaw ?? state.Movement.Player?.Orientation ?? 0f);
     }

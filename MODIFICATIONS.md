@@ -164,4 +164,5 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 ## Throws and weather (skin.30)
 - `rulings/throwables.json` (`ThrowWindupMs` 400 -> 765): a throwable leaves the hand when the arm comes forward, as in the captured modes with the grenades' own timings; it used to fly while the arm was still going back.
 - `ZoneService.Throwables.cs`: after the last one of a kind the empty hand waits 0.9 s (`ThrowFollowThroughMs`), so the throw is not cut off. Asset Studio gives the brick and the flare the grenades' stance in the client files.
+- `mods/vehicles.json` may hold paints for the police car, and entries with `Look` for vehicles of one's own: those have a page of their own among the vehicles of the main menu, where one of several looks is chosen. A look is an own vehicle itself; the preview and `/car <id>` take the chosen one (`VehicleSkinState.LookFor`, `ZoneService.VehicleSkins.cs`).
 - `Environment/EnvironmentPresets.cs` (`Scattered`, the short names of `/sky` and the F8 menu): fog no longer turns the ground black, and rain and cloudy have clear air instead of fog.

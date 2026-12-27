@@ -290,6 +290,7 @@ public sealed partial class ZoneService
             ? mine : NearestVehicle(state);
         if (car is null) return ConsoleReply.Failed("no vehicle near; spawn one first");
         uint kind = car.Definition.VehicleId;
+        if (car.Definition.IsMod) return ConsoleReply.Failed("the looks of an own vehicle are chosen in the main menu, under Appearance, Vehicles");
         VehicleSkinChoice[] paints = [.. VehicleSkinCatalog.All.Where(s => s.VehicleId == kind)];
         if (paints.Length == 0) return ConsoleReply.Failed($"{car.Definition.Name} has no paints");
         uint current = car.SkinShaderGroup ?? VehicleShaderGroups.For(kind);

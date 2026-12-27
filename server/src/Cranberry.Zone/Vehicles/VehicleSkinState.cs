@@ -16,6 +16,10 @@ public sealed class VehicleSkinState
     public uint ShaderFor(uint vehicle) => _selected.TryGetValue((vehicle, 1), out var skin)
         ? skin.ShaderGroupId : VehicleShaderGroups.For(vehicle);
 
+    /// <summary>The vehicle that is shown and driven for this one: the look chosen for an own vehicle, else itself.</summary>
+    public uint LookFor(uint vehicle) =>
+        _selected.TryGetValue((vehicle, 1), out var skin) && CranberrySkinMods.VehicleLookOf(skin.ItemId) is not 0 and uint look ? look : vehicle;
+
     private static string PathFor(string root, ulong character) => Path.Combine(root, $"v-{character:x16}.json");
     public static VehicleSkinState Load(string? root, ulong character, Action<string>? log = null)
     {

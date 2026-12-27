@@ -233,7 +233,7 @@
     "shotgunSpreadDeg": 4,
     "throwables": true,
     "throwableSpeed": 30,
-    "throwableWindupMs": 400
+    "throwableWindupMs": 765
   },
   "combat": {
     "_comment": "D92-D95: whether the 0x82 family is answered at all, and what a hit does",

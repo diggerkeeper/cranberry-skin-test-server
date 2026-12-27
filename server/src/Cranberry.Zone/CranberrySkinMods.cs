@@ -35,8 +35,10 @@ public static class CranberrySkinMods
 
     /// <summary>A vehicle paint made in Asset Studio: one account item (cloned from the game paint
     /// <paramref name="Base"/>) that puts its own shader group on the vehicle. The client reads the same
-    /// link from VehicleSkinMods.txt and the item's PARAM1; the group ships in mods/appearance.bin.</summary>
-    public sealed record ModVehicle(uint Vehicle, uint Base, uint Item, uint Shader, string? Name = null, uint NameId = 0, uint ImageSet = 0);
+    /// link from VehicleSkinMods.txt and the item's PARAM1; the group ships in mods/appearance.bin.
+    /// On a vehicle of the user's own (<see cref="ModNewVehicle"/>) an item stands for a whole vehicle instead:
+    /// <paramref name="Look"/> is the number of the one that is shown and driven, and there is no shader group.</summary>
+    public sealed record ModVehicle(uint Vehicle, uint Base, uint Item, uint Shader, string? Name = null, uint NameId = 0, uint ImageSet = 0, uint Look = 0);
 
     /// <summary>A vehicle of the user's own made in Asset Studio (mods/new-vehicles.json): a model of its own with its own
     /// row in the client's Vehicles.txt (<paramref name="Id"/>), built like the game vehicle <paramref name="Base"/>.
@@ -62,8 +64,15 @@ public static class CranberrySkinMods
 
     public static readonly ModVehicle[] Vehicles =
         [.. Load<ModVehicle>(Path.Combine(Path.GetDirectoryName(FilePath) ?? ".", "vehicles.json"))
-            .Where(v => v.Vehicle is 1 or 2 or 5 or 13 && v.Base != 0 && v.Item != 0 && v.Shader != 0)
+            .Where(v => v.Base != 0 && v.Item != 0
+                && (v.Vehicle is 1 or 2 or 3 or 5 or 13 ? v.Shader != 0 : v.Vehicle > 100 && v.Look > 100))
             .DistinctBy(v => v.Item)];
+
+    private static readonly Dictionary<uint, uint> LookByItem =
+        Vehicles.Where(v => v.Look != 0).ToDictionary(v => v.Item, v => v.Look);
+
+    /// <summary>The own vehicle an item of the vehicle page stands for, 0 for a paint.</summary>
+    public static uint VehicleLookOf(uint item) => LookByItem.GetValueOrDefault(item);
 
     public static readonly ModWeapon[] MoreWeapons =
         [.. Load<ModWeapon>(Path.Combine(Path.GetDirectoryName(FilePath) ?? ".", "weapons.json"))
