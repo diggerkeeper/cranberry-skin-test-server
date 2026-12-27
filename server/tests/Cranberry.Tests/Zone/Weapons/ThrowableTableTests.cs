@@ -327,7 +327,7 @@ public sealed class ThrowableTableTests(ITestOutputHelper output)
 
     private const string ShippedThrowableBlobSha256 =
         // RANGE and launch pitch preserved; systematic shotgun adds 300 bytes in lists 6/7.
-        "fc16e835fadcd89addef0dd79b8490b70731873b3431bd1dfb491a64115dca54";
+        "dfcd1af60b101743cbcb1e7968e609d89a1dd240e5bcccdeb1bdf083fd10840e";
 
     [Fact]
     public void TheFragTailWieldsLikeTheOtherGrenades()
