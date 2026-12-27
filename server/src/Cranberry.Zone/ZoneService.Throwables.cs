@@ -30,6 +30,10 @@ public sealed partial class ZoneService
     /// <summary>Above the practice targets' 3,000,000 block.</summary>
     private const uint CloudAnchorTransientIdBase = 3_100_000;
 
+    /// <summary>From the launch until the arm is down again: the client's throw clips last 2.2 s, and a grenade's own
+    /// RELOAD_TIME of 950 ms keeps a second one from leaving in the meantime.</summary>
+    private const int ThrowFollowThroughMs = 900;
+
     private ulong _nextCloudAnchorGuid = CloudAnchorGuidBase;
 
     private uint _nextCloudAnchorTransientId = CloudAnchorTransientIdBase;
@@ -71,24 +75,31 @@ public sealed partial class ZoneService
                 // The last one: the instance is gone, so its clearance, its tile, its loadout
                 // binding and its place in the hand go with it - the drop path's own order
                 // (ItemDelete, then the whole loadout, then the dress).
+                // They wait until the arm has come down: sent at the launch they took the stance away
+                // in the middle of the throw, and the character stood there with empty hands at once.
                 ulong gone = grenade.ItemGuid;
                 state.Weapons.Ledger.Forget(gone);
-                SendTunnel(connection, writer => new ItemDelete(state.Guid, gone).WriteTo(writer));
-                SendLoadoutSlots(connection, inventory);
-                if (state.HeldWeaponItemGuid == gone)
-                {
-                    state.HeldWeaponItemGuid = 0;
-                }
-
-                SendCharacterAppearance(connection, state, $"threw the last {grenade.Fact.Name}");
                 int generation = state.WorldGeneration;
+                string name = grenade.Fact.Name;
                 uint kind = grenade.Fact.ItemDefinitionId;
-                Later(connection, 700, () =>
+                Later(connection, ThrowFollowThroughMs, () =>
                 {
-                    if (generation == state.WorldGeneration) RefillThrowableKey(connection, state, kind);
+                    if (generation != state.WorldGeneration || state.Inventory != inventory) return;
+                    SendTunnel(connection, writer => new ItemDelete(state.Guid, gone).WriteTo(writer));
+                    SendLoadoutSlots(connection, inventory);
+                    if (state.HeldWeaponItemGuid == gone)
+                    {
+                        state.HeldWeaponItemGuid = 0;
+                    }
+
+                    SendCharacterAppearance(connection, state, $"threw the last {name}");
+                    Later(connection, 200, () =>
+                    {
+                        if (generation == state.WorldGeneration) RefillThrowableKey(connection, state, kind);
+                    });
                 });
-                _log.Info($"{connection} throwables: {grenade.Fact.Name} x1 thrown - the stack "
-                    + $"{gone} is empty; 11 04 ItemDelete, the loadout and the dress re-sent");
+                _log.Info($"{connection} throwables: {name} x1 thrown - the stack "
+                    + $"{gone} is empty; 11 04 ItemDelete, the loadout and the dress follow in {ThrowFollowThroughMs} ms");
             }
             else
             {

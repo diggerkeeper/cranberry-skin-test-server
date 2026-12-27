@@ -3492,7 +3492,7 @@ public static class Rulings
         public static readonly float[] FuseSeconds = [3.0f, 1.0f, 1.0f, 2.0f, 1.5f];
 
         /// <summary>
-        /// AugustThrowables.ThrowWindupMs = 400. Ruling D304. Grade RULING.
+        /// AugustThrowables.ThrowWindupMs = 765. Ruling D304. Grade RULING.
         /// <para>
         /// Source: docs/120 s2.2 - FUN_142293af0 reads FIRE_DURATION_MS (rec+0x38) on a TYPE-12
         /// trigger press and returns without entering the throw state (0x10) when it is &lt; 1
@@ -3502,7 +3502,7 @@ public static class Rulings
         /// for any weapon. CRANBERRY_THROWABLE_WINDUP_MS retunes.
         /// </para>
         /// </summary>
-        public const int ThrowWindupMs = 400;
+        public const int ThrowWindupMs = 765;
 
         /// <summary>
         /// AugustThrowables.FallbackGraceMs = 150. Ruling D306. Grade RULING.

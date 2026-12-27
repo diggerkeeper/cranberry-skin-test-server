@@ -160,3 +160,8 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 - `Weapons/AugustThrowables.cs`, `ZoneService.Throwables.cs`, `Combat/*`: the brick and the road flare are thrown like the grenades, with the client's own projectile, model and effects. The brick hits once and stays on the ground, the flare burns for a minute. The next throwable in the bag goes on key 4 after a throw (`RefillThrowableKey`), and one equipped from the bag replaces what is on that key (`Inventory/ItemVerbs.cs`).
 - `Inventory/DroppedItemCatalogue.cs`: tools, axes and other hand weapons lie on the ground as their own model.
 - `AugustDynamicAppearanceTable.cs`, `ZoneService.cs`: a hood goes up or down by the mesh of each row, so parkas and the skins based on them change their model as hoodies do. `/hood` (also in the F8 menu) does it without the inventory. A hood stays down while a hat or helmet is worn.
+
+## Throws and weather (skin.30)
+- `rulings/throwables.json` (`ThrowWindupMs` 400 -> 765): a throwable leaves the hand when the arm comes forward, as in the captured modes with the grenades' own timings; it used to fly while the arm was still going back.
+- `ZoneService.Throwables.cs`: after the last one of a kind the empty hand waits 0.9 s (`ThrowFollowThroughMs`), so the throw is not cut off. Asset Studio gives the brick and the flare the grenades' stance in the client files.
+- `Environment/EnvironmentPresets.cs` (`Scattered`, the short names of `/sky` and the F8 menu): fog no longer turns the ground black, and rain and cloudy have clear air instead of fog.

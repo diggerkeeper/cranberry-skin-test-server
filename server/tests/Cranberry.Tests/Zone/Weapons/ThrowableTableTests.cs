@@ -348,8 +348,8 @@ public sealed class ThrowableTableTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData(null, null, null, true, 30f, 400)]
-    [InlineData("0", null, null, false, 30f, 400)]
+    [InlineData(null, null, null, true, 30f, 765)]
+    [InlineData("0", null, null, false, 30f, 765)]
     [InlineData("1", "12.5", "250", true, 12.5f, 250)]
     [InlineData(null, "abc", "0", true, 30f, 1)]
     public void TheSwitchesReadTheEnvironment(

@@ -94,11 +94,11 @@
     },
     {
       "key": "AugustThrowables.ThrowWindupMs",
-      "value": 400,
+      "value": 765,
       "ruling": "D304",
       "source": "docs/120 s2.2 - FUN_142293af0 reads FIRE_DURATION_MS (rec+0x38) on a TYPE-12 trigger press and returns without entering the throw state (0x10) when it is < 1",
       "grade": "RULING",
-      "note": "The throw's wind-up window in ms; the client's own datasheet carries no FIRE_DURATION for any weapon. CRANBERRY_THROWABLE_WINDUP_MS retunes.",
+      "note": "The throw's wind-up window in ms; the client's own datasheet carries no FIRE_DURATION for any weapon. 765 is what the captured Z1 modes with the grenades' own 150/950 timings carry (161, 175), and where the arm lets go in the client's throw clips (0.8 s); 400 launched before the arm came forward. CRANBERRY_THROWABLE_WINDUP_MS retunes.",
       "csharp": {
         "name": "ThrowWindupMs",
         "type": "int"

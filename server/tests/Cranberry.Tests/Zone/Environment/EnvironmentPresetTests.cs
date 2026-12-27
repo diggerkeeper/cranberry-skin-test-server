@@ -53,7 +53,8 @@ public sealed class EnvironmentPresetTests
 
             Assert.True(sky.CumulusCloudTiling <= preset.Sky.CumulusCloudTiling);
             Assert.True(sky.StratusCloudTiling < sky.CumulusCloudTiling / 2);
-            Assert.Equal(preset.Sky.FogDensity, sky.FogDensity);
+            Assert.Equal(preset == EnvironmentPresets.Aug2017FoggyDay, sky.FogDensity > 0.001f);      // fog only when it is asked for
+            Assert.True(sky.FogFloor <= 25f);                                                         // higher, and the sun does not reach the ground
             Assert.Equal(preset.Sky.GlobalPrecipitation, sky.GlobalPrecipitation);
         }
 

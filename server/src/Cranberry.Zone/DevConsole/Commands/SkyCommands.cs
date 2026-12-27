@@ -11,7 +11,7 @@ public static class SkyCommands
             Usage = "/sky [clear|retail|cloudy|rain|fog|vivid|none|<preset>|list|reset]",
             Summary = "switch the sky: clouds, fog and rain (live, for everyone)",
             Examples = ["/sky clear", "/sky cloudy", "/sky rain", "/sky none", "/sky list", "/sky reset"],
-            Detail = ["clear = blue sky with scattered clouds; retail = the same with the August 2017 clouds as they were, in rows; cloudy/rain/fog = the client's own rainy-day clouds;",
+            Detail = ["clear = blue sky with scattered clouds; retail = the same with the August 2017 clouds as they were, in rows; cloudy/rain/fog = the client's own rainy-day clouds, with fog only for fog;",
                 "none = Cranberry's default cloudless sky. The choice is sent at once and on every later zone and match until /sky reset."],
             Run = Run,
         });

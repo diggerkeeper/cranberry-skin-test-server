@@ -113,6 +113,10 @@ public static class EnvironmentPresets
     /// DESIGNED: a preset with its clouds laid out less regularly, for the short names of <c>/sky</c>. The rainy-day
     /// clouds repeat at frequency 4 in both layers, which shows as a grid; the layers get larger tiles that do not line
     /// up. A sky without clouds stays as it is.
+    /// <para>The fog of the authored foggy day (0.005 below 75 m) turned the ground and everybody on it black in the
+    /// afternoon: most of the map lies far below 75 m, and the sun is lost on its long way through. Here "fog" is the
+    /// layer of the authored cloudy day (0.004 below 25 m), which was seen to work, with lighter cloud shadows; and
+    /// "cloudy" and "rain", which had that layer, have the clear air of a fine day.</para>
     /// </summary>
     public static EnvironmentSettings Scattered(EnvironmentSettings preset)
     {
@@ -120,10 +124,14 @@ public static class EnvironmentPresets
         SkySettings sky = preset.Sky;
         if (sky.CloudWeight0 + sky.CloudWeight1 + sky.CloudWeight2 + sky.CloudWeight3 <= 0f) return preset;
         bool heavy = sky.CumulusCloudTiling > 2f;
+        bool foggy = sky.FogFloor > 50f;
         return preset with
         {
             Sky = sky with
             {
+                FogDensity = !heavy ? sky.FogDensity : foggy ? CloudySky.FogDensity : Aug2017Clear.Sky.FogDensity,
+                FogFloor = !heavy ? sky.FogFloor : foggy ? CloudySky.FogFloor : Aug2017Clear.Sky.FogFloor,
+                CloudShadows = foggy ? 0.2f : sky.CloudShadows,
                 CloudWeight0 = heavy ? 0.22f : 0.07f,
                 CloudWeight1 = heavy ? 0.40f : 0.02f,
                 CloudWeight2 = heavy ? 0.36f : 0.12f,
