@@ -198,6 +198,7 @@ internal sealed class GamePanel : Form
         ]),
         Id(T("按 ID 给物品", "Give by item ID", "Donner par ID"), "give "),
         Act(T("拉上 / 放下帽兜", "Hood up / down", "Capuche haut / bas"), "hood", T("帽衫、雨衣；不能同时戴帽子", "hoodies and parkas; not with a hat on", "sweats et parkas ; sans chapeau")),
+        Act(T("领取衣柜里选的装备", "Hand over wardrobe gear", "Prendre l’équipement choisi"), "gear", T("斧头、工具、投掷物；落地后不再自动发", "axes, tools, throwables; no longer given on landing", "haches, outils, projectiles ; plus donnés à l’atterrissage")),
         Act(T("丢掉手上的武器", "Drop held weapon", "Lâcher l'arme"), "drop hand"),
         Act(T("请求空投", "Call an airdrop", "Demander un largage"), "loot airdrop"),
         Act(T("查看背包", "List inventory", "Voir l'inventaire"), "inv"),

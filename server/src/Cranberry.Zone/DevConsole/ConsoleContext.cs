@@ -188,6 +188,7 @@ public sealed class ConsoleContext
     public Func<string, ConsoleReply>? GiveKit { get; init; }
     public Func<uint, ConsoleReply>? GiveAmmo { get; init; }
     public Func<ConsoleReply>? Hood { get; init; }
+    public Func<ConsoleReply>? Gear { get; init; }
     public Func<string, ConsoleReply>? DropItem { get; init; }
     public Func<float, ConsoleReply>? Parachute { get; init; }
     public Func<float, ConsoleReply>? Speed { get; init; }

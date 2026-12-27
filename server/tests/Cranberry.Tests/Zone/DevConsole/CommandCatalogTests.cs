@@ -32,7 +32,7 @@ public class CommandCatalogTests
 
     /// <summary>The skin-test build's own commands and aliases (MODIFICATIONS.md).</summary>
     private static readonly string[] LocalModNames =
-        ["wear", "skin", "skins", "mods", "dummies", "dummy", "jiaren", "sky", "weather", "clouds", "model", "mote", "mannequin", "models", "time", "hood"];
+        ["wear", "skin", "skins", "mods", "dummies", "dummy", "jiaren", "sky", "weather", "clouds", "model", "mote", "mannequin", "models", "time", "hood", "gear"];
 
     [Fact]
     public void TheShippedNamesAreExactlyTheOnesOfAppendixA()

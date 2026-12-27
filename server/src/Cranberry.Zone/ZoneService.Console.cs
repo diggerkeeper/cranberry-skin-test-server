@@ -371,6 +371,7 @@ public sealed partial class ZoneService
             GiveKit = kit => ConsoleKit(connection, state, kit),
             GiveAmmo = count => ConsoleAmmo(connection, state, count),
             Hood = () => ConsoleHood(connection, state),
+            Gear = () => ConsoleGear(connection, state),
             DropItem = slot => ConsoleDrop(connection, state, slot),
             Parachute = height => ConsoleParachute(connection, state, height),
             Speed = multiplier => ConsoleSpeed(connection, state, multiplier),

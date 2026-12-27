@@ -4154,7 +4154,6 @@ public sealed partial class ZoneService : ISoeService
         // any configured development drops and practice targets, or starts the world if no
         // descent startup occurred. The shared startup barrier keeps overlapping bursts safe.
         ArmGroundLoot(connection, state, "parachute landing");
-        GiveWardrobeWeapons(connection, state);
     }
 
     /// <summary>
@@ -9625,8 +9624,6 @@ public sealed partial class ZoneService : ISoeService
         public Emotes.EmoteLoadout Emotes = new();
         public SessionDiagnostics? ProductionMetrics;
         public int WorldGeneration { get; set; }
-        /// <summary>The world in which the wardrobe's axes, tools and grenades were handed over (ZoneService.WardrobeWeapons.cs).</summary>
-        public int WardrobeWeaponsGiven { get; set; } = -1;
         public PendingMeleeGlass? PendingGlassSwing { get; set; }
         public PunchAnimation? LastPunchAnimation { get; set; }
         public uint? ActiveEmoteAnimationId { get; set; }

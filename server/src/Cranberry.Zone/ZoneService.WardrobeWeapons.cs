@@ -6,18 +6,17 @@ namespace Cranberry.Zone;
 
 public sealed partial class ZoneService
 {
-    /// <summary>Long enough for the landing's own equipment packets to have gone out.</summary>
+    /// <summary>How long to wait for the inventory when it is not there yet.</summary>
     private const int WardrobeWeaponsDelayMs = 1500;
 
     /// <summary>
-    /// What was chosen in the wardrobe's cells for axes, tools, bows and grenades (mods/weapons.json) is carried into the
-    /// match: each is handed over after the landing like the console's /give, so capacity, slots and the draw follow the
-    /// ordinary pickup. What does not fit lies at the player's feet. Once per match.
+    /// /gear: what was chosen in the wardrobe's cells for axes, tools, bows and grenades (mods/weapons.json), each handed over
+    /// like the console's /give, so capacity, slots and the draw follow the ordinary pickup. Only when it is asked for: a
+    /// choice in the wardrobe says how a thing looks once it is found, a match starts with empty hands.
     /// </summary>
-    private void GiveWardrobeWeapons(SoeConnection connection, GatewaySessionState state)
+    private ConsoleReply ConsoleGear(SoeConnection connection, GatewaySessionState state)
     {
-        if (CranberrySkinMods.MoreWeapons.Length == 0 || state.WardrobeWeaponsGiven == state.WorldGeneration) return;
-        state.WardrobeWeaponsGiven = state.WorldGeneration;
+        if (state.Inventory is null) return ConsoleReply.Failed("no inventory yet; land first");
         uint[] items =
         [
             .. state.Wardrobe.WeaponSnapshot()
@@ -26,7 +25,7 @@ public sealed partial class ZoneService
                 .Select(entry => CranberrySkinMods.MoreWeaponToGive(entry.RewardItemId))
                 .Where(item => item != 0),
         ];
-        if (items.Length == 0) return;
+        if (items.Length == 0) return ConsoleReply.Failed("nothing is chosen in the wardrobe for axes, tools or throwables");
         var generation = state.WorldGeneration;
 
         void Give(int at, int tries)
@@ -46,6 +45,7 @@ public sealed partial class ZoneService
             }
             if (at + 1 < items.Length) Later(connection, 250, () => Give(at + 1, 0));
         }
-        Later(connection, WardrobeWeaponsDelayMs, () => Give(0, 0));
+        Give(0, 0);
+        return ConsoleReply.Did($"{items.Length} thing(s) from the wardrobe; what you carry already is left out");
     }
 }

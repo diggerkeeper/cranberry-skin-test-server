@@ -51,8 +51,8 @@ public static class CranberrySkinMods
 
     /// <summary>A thing of the game that is held in the hand and had no place in the wardrobe: an axe, a bat, a tool, a
     /// grenade (mods/weapons.json, written by Asset Studio beside the client's rows). <paramref name="Category"/>: the
-    /// prototype of its wardrobe cell; <paramref name="Reward"/>: the item itself. Every account owns them, and what is
-    /// chosen in the wardrobe is given to the player on landing (ZoneService.WardrobeWeapons.cs). <paramref name="Held"/>: the
+    /// prototype of its wardrobe cell; <paramref name="Reward"/>: the item itself. Every account owns them; what is
+    /// chosen is how one looks that is picked up, and /gear hands it over (ZoneService.WardrobeWeapons.cs). <paramref name="Held"/>: the
     /// client's own row only lets it lie in the bag; the built client has it as an item of the hatchet's class, and so has
     /// the server then.</summary>
     public sealed record ModWeapon(uint Category, uint Reward, uint Account, uint Slot, string Model, string? Name = null, uint NameId = 0, uint ImageSet = 0,
