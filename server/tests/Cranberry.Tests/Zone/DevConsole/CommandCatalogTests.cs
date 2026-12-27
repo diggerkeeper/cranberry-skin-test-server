@@ -130,7 +130,7 @@ public class CommandCatalogTests
 
         // 43 commands, of which the nine LATER rows are chute, speed, give, kit, drop, players,
         // evict, tier, tphere. If this number moves, a backend either landed or regressed.
-        Assert.Equal(51 + 7, registry.Commands.Count);   // + wear, skins, dummies, sky, model, time, hood
+        Assert.Equal(51 + 8, registry.Commands.Count);   // + wear, skins, dummies, sky, model, time, hood, gear
         Assert.Equal(0, registry.NotYetCount);
         Assert.Contains($"{63 + LocalModNames.Length} names", registry.Summary);
         Assert.Contains("0 refused last run", registry.Summary);
