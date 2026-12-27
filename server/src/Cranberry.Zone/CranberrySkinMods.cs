@@ -44,10 +44,13 @@ public static class CranberrySkinMods
     /// row in the client's Vehicles.txt (<paramref name="Id"/>), built like the game vehicle <paramref name="Base"/>.
     /// Move: its first MoveInfo row; Speed, Health, Fuel: percent of the base's; Share: percent of the base's places on
     /// the map that it takes. Lights, Boost, Damage (four stages), Horn: composite effects with their places on this model;
-    /// Wreck: the model it turns into. 0 or missing: the base's. Silent: no horn at all.</summary>
+    /// Wreck: the model it turns into. 0 or missing: the base's. Silent: no horn at all. Doors: for each seat the place
+    /// (x, y, z in the model's metres) where one gets in, and Reach how close one has to stand; missing: F takes the next
+    /// free seat, as in the game. Air: its rows in the client's tables are those of free flight.</summary>
     public sealed record ModNewVehicle(uint Id, uint Base, uint ModelId, string File, string? Name = null, uint NameId = 0,
         uint Seats = 0, uint Move = 0, float Speed = 100f, float Health = 100f, float Fuel = 100f, float Share = 0f,
-        uint Lights = 0, uint Boost = 0, uint[]? Damage = null, uint Wreck = 0, uint Horn = 0, bool Silent = false);
+        uint Lights = 0, uint Boost = 0, uint[]? Damage = null, uint Wreck = 0, uint Horn = 0, bool Silent = false,
+        float[][]? Doors = null, float Reach = 1.5f, bool Air = false);
 
     /// <summary>A thing of the game that is held in the hand and had no place in the wardrobe: an axe, a bat, a tool, a
     /// grenade (mods/weapons.json, written by Asset Studio beside the client's rows). <paramref name="Category"/>: the

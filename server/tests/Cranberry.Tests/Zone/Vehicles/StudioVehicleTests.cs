@@ -25,6 +25,26 @@ public sealed class StudioVehicleTests
     }
 
     [Fact]
+    public void OneGetsInWhereThePlacesAre()
+    {
+        var doors = Fast with { Doors = [[1.5f, 1, 0], [-1.5f, 1, 0], [0, 1, -3]], Reach = 1.2f };
+        VehicleRoster roster = With(doors);
+        // It stands at (100, 5, 50) and looks along +x, so its left (+x of the model) is -z of the world.
+        var car = new MatchVehicle(100, 101, roster.Require(101), new(100, 5, 50), MathF.PI / 2, 100000, 7500);
+        const float North = 0f, South = MathF.PI;
+        Assert.Equal(0, ZoneService.SeatByDoor(car, new(100, 5, 48), North, -1));
+        Assert.Equal(1, ZoneService.SeatByDoor(car, new(100, 5, 52), South, -1));
+        Assert.Equal(2, ZoneService.SeatByDoor(car, new(96.5f, 5, 50), MathF.PI / 2, -1));
+        Assert.Equal(-1, ZoneService.SeatByDoor(car, new(100, 5, 48), South, -1));      // with the back to it
+        Assert.Equal(-1, ZoneService.SeatByDoor(car, new(104, 5, 50), null, -1));       // too far away
+        car.Seat(0, 7);
+        Assert.Equal(-1, ZoneService.SeatByDoor(car, new(100, 5, 48), North, -1));      // taken
+        var plain = new MatchVehicle(100, 101, roster.Require(2), new(100, 5, 50), 0, 100000, 7500);
+        Assert.Equal(-1, ZoneService.SeatByDoor(plain, new(0, 0, 0), null, -1));
+        Assert.Equal(3, ZoneService.SeatByDoor(plain, new(0, 0, 0), null, 3));
+    }
+
+    [Fact]
     public void ItHasItsOwnNumbersAndIsBuiltLikeItsBase()
     {
         VehicleRoster roster = With(Fast);

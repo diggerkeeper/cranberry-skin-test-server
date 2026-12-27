@@ -5314,6 +5314,17 @@ public sealed partial class ZoneService : ISoeService
 
         if (!state.StreamedVehicles.IsSpawned(vehicleGuid) || state.ChuteGuid != 0) return true;
         if (TryRightVehicle(connection, state, fleet, known, arm)) return true;
+        if (arm is VehicleEntrySource.InteractRequest or VehicleEntrySource.PlayerSelect
+            && known.Definition.Mod?.Doors is { Length: > 0 } && !fleet.TryGetForOccupant(state.Guid, out _)
+            && state.Movement.Player is { Position: Vector3 standing } player)
+        {
+            seatIndex = SeatByDoor(known, standing, player.Orientation, seatIndex);
+            if (seatIndex < 0)
+            {
+                _log.Info($"{connection} vehicles: {source} on {known} from outside of its places to get in");
+                return true;
+            }
+        }
 
         // docs/61 §5: one E/F press produces 09 15 PlayerSelect AND 09 07 InteractRequest 1-2 ms
         // apart with the same guid (logs/host-20260829-201025.log, three times out of three), and

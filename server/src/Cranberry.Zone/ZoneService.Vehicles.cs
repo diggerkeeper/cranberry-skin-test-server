@@ -207,6 +207,7 @@ public sealed partial class ZoneService
     {
         if (!_options.VehicleDamage.Enabled
             || !_options.VehicleDamage.Flip
+            || vehicle.Definition.Mod is { Air: true } && vehicle.OwnerGuid != 0      // a roll is part of flying
             || state.Fleet is not VehicleFleet fleet)
         {
             return;

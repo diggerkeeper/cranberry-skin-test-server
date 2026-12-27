@@ -832,7 +832,9 @@ public sealed partial class VehicleFleet
             float dx = position.X - vehicle.Position.X;
             float dz = position.Z - vehicle.Position.Z;
             float travelled = MathF.Sqrt((dx * dx) + (dz * dz));
-            if (travelled > Options.MaxPoseSpeedMetresPerSecond * seconds)
+            // What flies may be as fast as its own table says.
+            float most = vehicle.Definition.Mod is { Air: true } ? Math.Max(Options.MaxPoseSpeedMetresPerSecond, 500f) : Options.MaxPoseSpeedMetresPerSecond;
+            if (travelled > most * seconds)
             {
                 vehicle.RejectedPoses++;
                 vehicle = null;
