@@ -7,7 +7,8 @@ public static class ConsoleAccessPolicy
 
     // Hosting rights are still checked by HostedGameStore for every backend action.
     public static bool IsPlayerCommand(string name) =>
-        name.Equals("hostgame", StringComparison.OrdinalIgnoreCase);
+        name.Equals("hostgame", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("watchround", StringComparison.OrdinalIgnoreCase);
 
     public static bool Allows(ConsoleTier tier, string? name, string arguments) =>
         HasDevelopmentAccess(tier)

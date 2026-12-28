@@ -115,6 +115,14 @@ public sealed partial class ZoneService
         Vector3? position = freeCamera ? state.HostedCameraPosition ?? state.Movement.Player?.Position
             : WorldStreamPosition(target.Value);
         if (position is null) return ConsoleReply.Failed("the camera destination has no position yet");
+        BeginObservation(connection, state, targetGuid, freeCamera, position.Value);
+        return ConsoleReply.Did(freeCamera ? "free camera enabled; select a player to follow them"
+            : $"spectating {target.Value.CharacterName}");
+    }
+
+    private void BeginObservation(SoeConnection connection, GatewaySessionState state, ulong targetGuid,
+        bool freeCamera, Vector3 position)
+    {
         if (!state.HostedObserverActive)
         {
             // August FUN_140af3950 case E2/1: controller 0x2a, spectator flag, Enabled=1.
@@ -123,17 +131,15 @@ public sealed partial class ZoneService
             state.HostedObserverActive = true;
         }
         state.HostedFreeCamera = freeCamera;
-        if (!freeCamera) state.HostedSpectateTarget = targetGuid;
+        if (!freeCamera || state.RegularObserver) state.HostedSpectateTarget = targetGuid;
         state.HostedObserverSequence++;
-        SendHostedSpectatorRoster(connection, state, force: true);
-        SetHostedCameraPosition(connection, state, position.Value, teleport: true);
+        if (!state.RegularObserver) SendHostedSpectatorRoster(connection, state, force: true);
+        SetHostedCameraPosition(connection, state, position, teleport: true);
         if (!state.WorldPumping && WorldPumpIntervalMs > 0)
         {
             int generation = state.WorldGeneration;
             state.WorldPumping = Later(connection, WorldPumpIntervalMs, () => PumpWorld(connection, state, generation));
         }
-        return ConsoleReply.Did(freeCamera ? "free camera enabled; select a player to follow them"
-            : $"spectating {target.Value.CharacterName}");
     }
 
     private void SetHostedCameraPosition(SoeConnection connection, GatewaySessionState state, Vector3 position, bool teleport)
@@ -156,6 +162,11 @@ public sealed partial class ZoneService
 
     private void RefreshHostedObserverTarget(SoeConnection connection, GatewaySessionState state)
     {
+        if (state.RegularObserver)
+        {
+            Spectate(connection, state, "refresh");
+            return;
+        }
         if (!state.HostedObserverActive || state.HostedFreeCamera
             || _hostedGames.GetGame(state.BountyWorldId) is not { IsActive: true } game) return;
         var target = HostedMembers(game).FirstOrDefault(pair => pair.Value.Guid == state.HostedSpectateTarget
@@ -176,7 +187,7 @@ public sealed partial class ZoneService
 
     private void HandleHostedSpectatorRequest(SoeConnection connection, GatewaySessionState state, ReadOnlySpan<byte> payload)
     {
-        if (!state.HostedObserverActive || !CanHostedObserve(connection, state,
+        if (state.RegularObserver || !state.HostedObserverActive || !CanHostedObserve(connection, state,
                 ResolveConsoleTier(connection, state) >= ConsoleTier.Owner, state.BountyWorldId)) return;
         var reader = new PacketReader(payload);
         if (reader.ReadByte() != ZoneOpcodes.SpectatorBase) return;

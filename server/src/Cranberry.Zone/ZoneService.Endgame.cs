@@ -136,6 +136,7 @@ public sealed partial class ZoneService
         StopCombatPresentationOnDeath(state);
         StopDemo(connection, state);
         state.DeathSent = true;
+        LostSubject(state, state.Guid, killerGuid);
         CancelVehicleComponentRemoval(connection, state);
         DropPlayerBodyBag(connection, state);
         state.Score.PlayerPlacement ??= checked((uint)AliveCount(state) + 1);
@@ -279,6 +280,8 @@ public sealed partial class ZoneService
             return;
         }
 
+        StopDemo(connection, state);
+        EndObservationRound(state);
         state.VictorySent = true;
         NotePublicMatchPhase(state, PublicMatchPhase.ENDING);
         StopPlayerBleeding(connection, state);

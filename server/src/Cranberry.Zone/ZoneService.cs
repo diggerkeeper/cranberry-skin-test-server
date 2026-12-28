@@ -2221,7 +2221,7 @@ public sealed partial class ZoneService : ISoeService
             if (state.HostedObserverActive)
             {
                 // Spectator input only moves interest. It never moves or republishes the dead body.
-                if (update.EffectivePosition is { } camera)
+                if ((!state.RegularObserver || state.HostedFreeCamera) && update.EffectivePosition is { } camera)
                     SetHostedCameraPosition(connection, state, camera, teleport: false);
                 diagnosticOutcome = MovementOutcome.Applied;
                 return;
@@ -2761,6 +2761,9 @@ public sealed partial class ZoneService : ISoeService
             state.StreamedLoot.Clear();
             StopCharacterFire(connection, state);
             CancelInventoryCasts(state);
+            StopDemo(connection, state);
+            StopObservation(connection, state, restore: false);
+            state.ObservationEnded = false;
             state.WorldGeneration++;
             state.Combat.Grenades.Clear();
             state.Combat.Draw.Clear();
@@ -3436,6 +3439,8 @@ public sealed partial class ZoneService : ISoeService
         state.HostedGameId = null;
         ClearHostedSpectatorRoster(connection, state);
         SendHostedAdminWorld(connection, state);
+        state.ObservationEnded = false;
+        state.RegularObserver = false;
         state.HostedObserverActive = false;
         state.HostedFreeCamera = false;
         state.HostedSpectateTarget = 0;
@@ -9673,6 +9678,8 @@ public sealed partial class ZoneService : ISoeService
         public long NextHostedSpectatorRosterMs { get; set; }
         public bool HostedAccessPumping { get; set; }
         public PracticeTarget? Demonstrator { get; set; }
+        public bool ObservationEnded { get; set; }
+        public bool RegularObserver { get; set; }
         public bool HostedObserverActive { get; set; }
         public bool HostedFreeCamera { get; set; }
         public ulong HostedSpectateTarget { get; set; }

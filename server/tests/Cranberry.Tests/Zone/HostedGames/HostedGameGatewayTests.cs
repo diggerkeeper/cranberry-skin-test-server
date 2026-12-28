@@ -85,7 +85,7 @@ public sealed partial class HostedGameGatewayTests
         {
             var session = Get<ConsoleSession>(player.Tag!, "DevConsole");
             session.TierOverride = tier;
-            var context = (ConsoleContext)Call(Service, "BuildConsoleContext", player, player.Tag)!;
+            var context = (ConsoleContext)Call(Service, "BuildConsoleContext", player, player.Tag, null)!;
             var command = CommandCatalog.Build().ByName("hostgame")!;
             return command.Run(new(context, command, CommandLine.Parse("hostgame", arguments, command.KeepCase), session));
         }
@@ -549,7 +549,7 @@ public sealed partial class HostedGameGatewayTests
         Set(host.Tag!, "PregameClientReady", true);
         Set(guest.Tag!, "PregameClientReady", true);
         Get<ConsoleSession>(host.Tag!, "DevConsole").TierOverride = ConsoleTier.Owner;
-        var context = (ConsoleContext)Call(f.Service, "BuildConsoleContext", host, host.Tag)!;
+        var context = (ConsoleContext)Call(f.Service, "BuildConsoleContext", host, host.Tag, null)!;
         f.Sent.Clear();
 
         var result = context.StartMatch!.Invoke();

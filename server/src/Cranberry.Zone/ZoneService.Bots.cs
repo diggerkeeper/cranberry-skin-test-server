@@ -170,19 +170,23 @@ public sealed partial class ZoneService
         ScheduleBots(world);
     }
 
+    private static bool CanReceiveBots(GatewaySessionState viewer) =>
+        viewer.Match is MatchStep.InMatch or MatchStep.Lobby ||
+        (viewer.Match == MatchStep.Ended && viewer.RegularObserver && viewer.DeathSent);
+
     private void SyncBotViewers(BotWorld world)
     {
         foreach (var (viewer, link) in world.Viewers.ToArray())
-            if (link.State != ConnectionState.Open || BotKey(viewer) != world.Key || viewer.Match is not (MatchStep.InMatch or MatchStep.Lobby))
+            if (link.State != ConnectionState.Open || BotKey(viewer) != world.Key || !CanReceiveBots(viewer))
             {
                 foreach (var bot in world.Bots) RemoveBotFromViewer(viewer, link, bot.Body);
                 world.Viewers.Remove(viewer);
             }
         foreach (var (link, viewer) in _throwableSessions.Values)
         {
-            if (link.State != ConnectionState.Open || viewer.Match is not (MatchStep.InMatch or MatchStep.Lobby) || BotKey(viewer) != world.Key) continue;
+            if (link.State != ConnectionState.Open || !CanReceiveBots(viewer) || BotKey(viewer) != world.Key) continue;
             world.Viewers[viewer] = link;
-            viewer.Score.PracticeSession = true;
+            if (!viewer.RegularObserver) viewer.Score.PracticeSession = true;
             foreach (var bot in world.Bots)
             {
                 var body = bot.Body;
@@ -232,6 +236,7 @@ public sealed partial class ZoneService
     {
         if (dead.IsAlive || dead.DeathPublished || !_botWorlds.TryGetValue(BotKey(killer), out var world)) return;
         dead.DeathPublished = true;
+        LostSubject(killer, dead.WorldGuid, killer.Guid);
         DropPracticeBodyBag(connection, killer, dead);
         bool credited = killer.Score.Credit(dead.WorldGuid, true);
         var feed = new RetailKillFeed(new(dead.WorldGuid, dead.Name, dead.Badge), FeedPlayer(killer),

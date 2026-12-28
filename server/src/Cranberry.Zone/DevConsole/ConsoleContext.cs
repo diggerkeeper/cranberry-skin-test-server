@@ -255,6 +255,8 @@ public sealed class ConsoleContext
 
     /// <summary>Practice targets: <c>spawn</c> / <c>status</c> (R3 #21).</summary>
     public Func<string, ConsoleReply>? PracticeTarget { get; init; }
+    public Func<string, ConsoleReply>? Spectate { get; init; }
+
     public Func<string, int, string, float, ConsoleReply>? Bots { get; init; }
 
     public Func<string, ConsoleReply>? Rank { get; init; }

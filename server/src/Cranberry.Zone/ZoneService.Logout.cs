@@ -107,6 +107,8 @@ public sealed partial class ZoneService
         // The UI starts native Logout only after the cancellable action has finished.
         // Native Logout changes global login state and must never be armed while the
         // player can cancel and continue using the old world. Its ensuing 09/4e is immediate.
+        StopObservation(connection, state, restore: false);
+        StopDemo(connection, state);
         state.LogoutPrepared = true;
         SendTunnel(connection, new ConsolePrint("@cranberry/match-exit/1;logout").WriteTo);
     }

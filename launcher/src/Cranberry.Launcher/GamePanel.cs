@@ -259,6 +259,13 @@ internal sealed class GamePanel : Form
 
     private IReadOnlyList<Row> Bots() =>
     [
+        Sub(T("阵亡后旁观", "Spectate after death", "Observer après élimination"), () =>
+        [
+            Act(T("下一个", "Next", "Suivant"), "spectate next"),
+            Act(T("上一个", "Previous", "Précédent"), "spectate prev"),
+            Act(T("自由视角", "Free camera", "Caméra libre"), "spectate free"),
+            Act(T("退出旁观", "Stop watching", "Quitter"), "spectate stop"),
+        ]),
         Sub(T("动作演示", "Action demo", "Démo des gestes"), () =>
         [
             Act(T("循环全部", "Loop all", "Tout en boucle"), "bots demo"),

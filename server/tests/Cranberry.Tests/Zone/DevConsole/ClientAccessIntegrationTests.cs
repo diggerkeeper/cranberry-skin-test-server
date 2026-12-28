@@ -24,12 +24,12 @@ public partial class ConsoleIntegrationTests
             var reader = new PacketReader(packet.AsSpan(4));
             return reader.ReadString();
         }).ToArray();
-        Assert.Equal(["hostgame"], names);
+        Assert.Equal(["hostgame", "watchround"], names);
         Assert.Equal(["@cranberry/match-exit/1;ready"], ConsoleLines(recorder));
         Assert.False(Session(connection).ReadyLineSent);
 
         int before = SentCount(recorder);
-        foreach (var command in CommandCatalog.Build(TestConsole).Commands.Where(c => c.Name != "hostgame"))
+        foreach (var command in CommandCatalog.Build(TestConsole).Commands.Where(c => c.Name is not ("hostgame" or "watchround")))
             foreach (string name in command.AllNames) SendExecuteCommand(service, connection, name);
         SendRawHash(service, connection, 0xdeadbeef);
         using var menu = new PacketWriter();

@@ -110,6 +110,9 @@ public sealed class ConsoleEngine
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(name);
 
+        // ClientRegistry1148 owns /spectate. Only translate text from server-side
+        // surfaces (including F8), never advertise a conflicting AddWorldCommand.
+        if (name == "spectate") name = "watchround";
         ConsoleCommand? command = Registry.ByName(name);
         if (!ConsoleAccessPolicy.Allows(session.Tier, command?.Name, arguments)) return;
         IConsoleSurface surface = SurfaceOf(ctx, session);

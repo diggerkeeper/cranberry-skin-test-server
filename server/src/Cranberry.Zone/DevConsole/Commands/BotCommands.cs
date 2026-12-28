@@ -19,6 +19,13 @@ public static class BotCommands
                 "Use outdoors: terrain movement and sight checks; building navigation is not implemented."],
             Run = Run,
         });
+        registry.Register(new ConsoleCommand
+        {
+            Name = "watchround", Group = "match", Usage = "/watchround next|prev|free|stop",
+            Summary = "Observe a regular match after elimination",
+            Run = call => call.Ctx.Spectate?.Invoke(call.Line.Word(0) ?? "next")
+                ?? ConsoleReply.Failed("spectating unavailable"),
+        });
         return registry;
     }
 

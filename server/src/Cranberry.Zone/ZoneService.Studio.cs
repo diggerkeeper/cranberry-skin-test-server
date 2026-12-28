@@ -123,6 +123,7 @@ public sealed partial class ZoneService
         + @"|sky (?:clear|cloudy|rain|fog|vivid|reset)"
         + @"|dummies (?:[1-9]|[1-4][0-9]|50|clear|dress (?:me|kit))|model(?: refresh| clear)?|skins"
         + @"|bots (?:spawn (?:[1-9]|[1-4][0-9]|50) (?:easy|normal|hard)|freeze|resume|clear|status|demo(?: (?:move|crouch|jump|aim|swap|reload|heal|emote|stop))?)"
+        + @"|spectate (?:next|prev|free|stop)"
         + @"|target (?:spawn|clear)"
         + @"|kit (?:guns|meds|armour|throwables|pvp|ammo)|loot (?:airdrop|ring)|drop (?:hand|guns)"
         + @"|give [1-9][0-9]{0,9}(?: [1-9][0-9]{0,2})?|wear (?:off )?[1-9][0-9]{0,9}"

@@ -400,6 +400,7 @@ public sealed partial class ZoneService
             Gas = verb => ConsoleGas(connection, state, verb),
             Doors = (verb, radius) => ConsoleDoors(connection, state, verb, radius),
             PracticeTarget = verb => ConsolePracticeTarget(connection, state, verb),
+            Spectate = action => Spectate(connection, state, action),
             Bots = (verb, count, difficulty, distance) => ConsoleBots(connection, state, verb, count, difficulty, distance),
             Rank = argument => ConsoleRank(state, argument),
             Announce = text => ConsoleAnnounce(connection, text),
