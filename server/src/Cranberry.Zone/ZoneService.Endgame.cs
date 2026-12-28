@@ -134,6 +134,7 @@ public sealed partial class ZoneService
         ClearHealingHud(connection, state);
         CancelInventoryCasts(state);
         StopCombatPresentationOnDeath(state);
+        StopDemo(connection, state);
         state.DeathSent = true;
         CancelVehicleComponentRemoval(connection, state);
         DropPlayerBodyBag(connection, state);
@@ -326,6 +327,7 @@ public sealed partial class ZoneService
             return;
         }
 
+        StopDemo(connection, state);
         state.Match = MatchStep.Ended;
         CancelLogout(connection, state, "match ended");
         state.EndedAtMs = Environment.TickCount64;

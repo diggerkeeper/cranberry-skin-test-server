@@ -183,6 +183,7 @@ public sealed partial class ZoneService
 
         int told = _peerViewers.Count;
         _peers.Remove(state.Guid);
+        state.Demonstrator = null;
         ForgetThrowableSession(state);
         state.Peer = null;
         LeaveSharedGas(state);

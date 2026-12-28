@@ -10,7 +10,7 @@ public static class BotCommands
         {
             Name = "bots", Aliases = ["spawnbots"], Group = "world", Tier = ConsoleTier.Owner,
             Gate = MatchGate.InMatch,
-            Usage = "/bots [spawn <count=1> [easy|normal|hard] [metres=25]|clear|freeze|resume|status]",
+            Usage = "/bots [spawn <count=1> [easy|normal|hard] [metres=25]|clear|freeze|resume|status|demo [action|stop]]",
             Summary = "shared moving combat bots; everyone in this match can fight them",
             Examples = ["/bots 10", "/bots spawn 5 easy 30", "/bots clear"],
             Detail = ["Spawns add bots, up to 50 per match. They chase and shoot nearby players with AR-15s.",
@@ -25,6 +25,12 @@ public static class BotCommands
     private static ConsoleReply Run(CommandCall call)
     {
         string verb = call.Line.Name == "spawnbots" ? "spawn" : call.Line.Word(0) ?? "status";
+        if (verb == "demo")
+        {
+            if (call.Line.Word(2) is not null) return ConsoleReply.Failed("use /bots demo [action|stop]");
+            return call.Ctx.Bots?.Invoke("demo", 0, call.Line.Word(1) ?? "all", 0)
+                ?? ConsoleReply.Failed("bots unavailable");
+        }
         int offset = call.Line.Name == "spawnbots" ? 0 : 1;
         if (call.Line.TryInt(0, out _)) { verb = "spawn"; offset = 0; }
         if (verb is "clear" or "freeze" or "resume" or "status")

@@ -3432,6 +3432,7 @@ public sealed partial class ZoneService : ISoeService
         LeaveSharedLoot(state);
         state.BountyAdmission = MatchAdmissionContext.Unknown;
         state.MatchTransferRequest = null;
+        StopDemo(connection, state);
         state.HostedGameId = null;
         ClearHostedSpectatorRoster(connection, state);
         SendHostedAdminWorld(connection, state);
@@ -9671,6 +9672,7 @@ public sealed partial class ZoneService : ISoeService
         public bool HostedSpectatorRosterSent { get; set; }
         public long NextHostedSpectatorRosterMs { get; set; }
         public bool HostedAccessPumping { get; set; }
+        public PracticeTarget? Demonstrator { get; set; }
         public bool HostedObserverActive { get; set; }
         public bool HostedFreeCamera { get; set; }
         public ulong HostedSpectateTarget { get; set; }

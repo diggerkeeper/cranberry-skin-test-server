@@ -259,6 +259,19 @@ internal sealed class GamePanel : Form
 
     private IReadOnlyList<Row> Bots() =>
     [
+        Sub(T("动作演示", "Action demo", "Démo des gestes"), () =>
+        [
+            Act(T("循环全部", "Loop all", "Tout en boucle"), "bots demo"),
+            Act(T("站立、走、跑、冲刺", "Movement", "Déplacements"), "bots demo move"),
+            Act(T("蹲下", "Crouch", "S'accroupir"), "bots demo crouch"),
+            Act(T("跳跃", "Jump", "Sauter"), "bots demo jump"),
+            Act(T("瞄准", "Aim", "Viser"), "bots demo aim"),
+            Act(T("空手和持枪", "Holster and draw", "Ranger et sortir"), "bots demo swap"),
+            Act(T("换弹", "Reload", "Recharger"), "bots demo reload"),
+            Act(T("绷带效果", "Bandage effect", "Effet de bandage"), "bots demo heal"),
+            Act(T("表情", "Emote", "Émote"), "bots demo emote"),
+            Act(T("移除演示", "Remove demo", "Retirer la démo"), "bots demo stop"),
+        ]),
         Slide(T("放置假人", "Place dummies", "Placer des mannequins"), "", 1, 50, 1, 1, v => T($"{v:0} 个", $"{v:0}", $"{v:0}"), v => $"dummies {v:0}"),
         Act(T("假人穿我的衣服", "Dress them like me", "Copier ma tenue"), "dummies dress me"),
         Act(T("假人穿全套", "Dress them in a kit", "Équiper d'un kit"), "dummies dress kit"),

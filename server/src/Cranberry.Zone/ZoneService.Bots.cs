@@ -60,6 +60,7 @@ public sealed partial class ZoneService
     private ConsoleReply ConsoleBots(SoeConnection connection, GatewaySessionState state,
         string verb, int count, string difficulty, float distance)
     {
+        if (verb == "demo") return Demo(connection, state, difficulty);
         var key = BotKey(state);
         _botWorlds.TryGetValue(key, out var world);
         if (verb == "status") return ConsoleReply.Plain(world is null
