@@ -190,7 +190,7 @@ public sealed partial class LivePlayerCombatTests
     [InlineData(true, "HEAD")]
     [InlineData(false, "GLASSES")]
     [InlineData(true, "GLASSES")]
-    public void HitFeedbackForShotgunHeadPelletsShowsHelmetContactWithoutChangingDamageOrBreakingIt(
+    public void HitFeedbackForShotgunHeadPelletsShowsHelmetContactWithBonusAndDoesNotBreakIt(
         bool practice, string location)
     {
         using var f = new Fixture();
@@ -207,8 +207,8 @@ public sealed partial class LivePlayerCombatTests
 
         FeedbackShot(f, shooter, victim.Guid, 1, location, weaponItem: 1374);
 
-        Assert.Equal(9294u, victim.Health());
-        AssertHitFeedback(f, mark, shooter, head: true, armour: true, damageUnits: 706);
+        Assert.Equal(8094u, victim.Health());
+        AssertHitFeedback(f, mark, shooter, head: true, armour: true, damageUnits: 1906);
         if (practice)
         {
             var dummy = Get<SessionCombat>(shooter.Tag!, "Combat").Targets.Find(victim.Guid)!;
@@ -225,8 +225,8 @@ public sealed partial class LivePlayerCombatTests
         mark = f.Recorder.Routed.Count;
         FeedbackShot(f, shooter, victim.Guid, 2, location, weaponItem: 1374);
 
-        Assert.Equal(8588u, victim.Health());
-        AssertHitFeedback(f, mark, shooter, head: true, damageUnits: 706);
+        Assert.Equal(6188u, victim.Health());
+        AssertHitFeedback(f, mark, shooter, head: true, damageUnits: 1906);
     }
 
     [Theory]

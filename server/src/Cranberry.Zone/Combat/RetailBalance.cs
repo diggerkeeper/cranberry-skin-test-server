@@ -58,6 +58,11 @@ public readonly record struct RetailWeapon(string Name, double BodyHp, WeaponCla
 /// </summary>
 public static class RetailBalance
 {
+    // May 2017 head bonus with August's distance window, retaining the existing pellet budget.
+    public static double ShotgunHeadMultiplier(double distance) =>
+        !double.IsFinite(distance) || distance < 0 || distance >= 13 ? 1 :
+        distance <= 8 ? 2.7 : 1 + (13 - distance) * 1.7 / 5;
+
     /// <summary>
     /// Health units per hit point. <c>MatchSettings.StartingHealth</c> and
     /// <c>GasSettings.MaxHitpoints</c> are both 10,000 on a 100 HP bar, which is exactly the owner's

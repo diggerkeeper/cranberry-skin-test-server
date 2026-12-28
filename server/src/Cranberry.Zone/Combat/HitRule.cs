@@ -26,8 +26,7 @@ public readonly record struct HitOutcome(
 /// <item><b>Head + rifle/pistol + no intact helmet</b> - lethal.</item>
 /// <item><b>Head + rifle/pistol + intact helmet</b> - 0 damage, the helmet is destroyed. The next
 /// one kills: the retail two-tap, and Daybreak's own stated design.</item>
-/// <item><b>Head + shotgun</b> - treated as a body pellet. One pellet of eight is not a "headshot"
-/// in the two-tap sense, and no retail source says otherwise.</item>
+/// <item><b>Head + shotgun</b> - 2.7x through 8 m, falling to 1x at 13 m. Ignores helmets.</item>
 /// <item><b>Body + armour with absorbs left</b> - 0 damage, one absorb spent; at 0 the armour is
 /// destroyed.</item>
 /// <item>Otherwise - the table's body damage times <see cref="RetailBalance.LimbMultiplier"/>.</item>
@@ -113,7 +112,10 @@ public static class HitRule
                 + (broke ? ", which is destroyed" : $" ({armour.AbsorbsLeft} absorb(s) left)"));
         }
 
-        int damage = (int)Math.Round(body * (head ? 1.0 : RetailBalance.LimbMultiplier));
+        double multiplier = head && weaponClass == WeaponClass.Shotgun
+            ? RetailBalance.ShotgunHeadMultiplier(distance)
+            : head ? 1.0 : RetailBalance.LimbMultiplier;
+        int damage = (int)Math.Round(body * multiplier);
 
         return new HitOutcome(
             damage, head, false, false, true,

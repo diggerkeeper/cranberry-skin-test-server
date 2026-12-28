@@ -173,18 +173,35 @@ public sealed class ShootingArbitrationTests
         Assert.False(outcome.DamagedArmour);   // the helmet is not even consumed
     }
 
-    [Fact]
-    public void AShotgunPelletToTheHeadIsABodyPellet()
+    [Theory]
+    [InlineData(0, 2.7)]
+    [InlineData(8, 2.7)]
+    [InlineData(10.5, 1.85)]
+    [InlineData(13, 1)]
+    [InlineData(30, 1)]
+    [InlineData(-1, 1)]
+    [InlineData(double.NaN, 1)]
+    [InlineData(double.PositiveInfinity, 1)]
+    [InlineData(double.NegativeInfinity, 1)]
+    public void ShotgunPelletBonusIgnoresHelmets(double distance, double factor)
     {
-        // One pellet of seventeen is not a "headshot" in the TWO-TAP sense: it neither kills outright
-        // nor consumes a helmet, and it pays exactly the body-pellet damage. The marker bit still
-        // says head, which is the owner's own behaviour and is honest - the shooter did hit a head.
-        var armour = default(Armour);
-        HitOutcome outcome = Resolve(ref armour, weapon: 1374, "HEAD", helmetItemId: FirstHelmetId());
-
-        Assert.Equal(706, outcome.DamageUnits);
-        Assert.False(outcome.DamagedArmour);
-        Assert.True(armour.HelmetIntact || armour.HeadItemId == 0);
+        Assert.Equal(factor, RetailBalance.ShotgunHeadMultiplier(distance), 10);
+        uint helmet = FirstHelmetId();
+        var armour = new Armour { HeadItemId = helmet, HelmetIntact = true };
+        var bare = default(Armour);
+        var hit = Resolve(ref armour, 1374, "HEAD", helmetItemId: helmet, distance: distance);
+        Assert.Equal((int)Math.Round(706 * factor), hit.DamageUnits);
+        Assert.Equal(hit.DamageUnits, Resolve(ref bare, 1374, "HEAD", distance: distance).DamageUnits);
+        Assert.False(hit.DamagedArmour);
+        Assert.True(armour.HelmetIntact);
+        Assert.Equal(helmet, armour.HeadItemId);
+        Assert.Equal(706, Resolve(ref bare, 1374, "BODY", distance: distance).DamageUnits);
+        if (factor == 2.7)
+        {
+            Assert.Equal(1906, hit.DamageUnits);
+            Assert.True(5 * hit.DamageUnits < RetailBalance.FullHealthUnits);
+            Assert.True(6 * hit.DamageUnits >= RetailBalance.FullHealthUnits);
+        }
     }
 
     [Fact]
