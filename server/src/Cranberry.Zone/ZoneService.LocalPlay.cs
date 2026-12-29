@@ -32,13 +32,17 @@ public sealed record LocalPlaySettings
     /// <summary>A place name from the map, or empty for a random town.</summary>
     public string Place { get; init; } = "";
 
+    /// <summary>"" for a match without bots, or the field of the bot battle royale: "normal" (2017) or "novice" (2016).</summary>
+    public string Bots { get; init; } = "";
+
     /// <summary>The panel's opening: a low drop on open ground beside a looting area.</summary>
-    public bool Quick => DropHeight < RetailHeight;
+    public bool Quick => Bots.Length == 0 && DropHeight < RetailHeight;
 
     public LocalPlaySettings Normalised() => this with
     {
         DropHeight = float.IsFinite(DropHeight) ? Math.Clamp(DropHeight, MinimumHeight, RetailHeight) : 60f,
         Place = Place ?? "",
+        Bots = Bots is "normal" or "novice" ? Bots : "",
     };
 }
 
@@ -92,7 +96,7 @@ public sealed partial class ZoneService
     }
 
     /// <summary>Whether this match opens with gas; <c>/gas start</c> can still open it later.</summary>
-    private bool GasAtDrop => _options.EnableGas && LocalPlay is not { Gas: false };
+    private bool GasAtDrop => _options.EnableGas && LocalPlay is not { Gas: false, Bots: "" };
 
     /// <summary>
     /// Moves a planned drop to the owner's choice: the named place or a random town, on the parking
@@ -136,7 +140,7 @@ public sealed partial class ZoneService
     /// From the menu, a lobby or a finished match straight into a new one. The lobby itself cannot be
     /// skipped (the client builds the world there), so this waits for it and starts at once.
     /// </summary>
-    private ConsoleReply QuickStart(SoeConnection connection, GatewaySessionState state)
+    private ConsoleReply QuickStart(SoeConnection connection, GatewaySessionState state, bool waitLobby = false)
     {
         if (state.Match == MatchStep.Lobby && state.PregameClientReady)
             return ConsoleStartMatch(connection, state);
@@ -154,6 +158,9 @@ public sealed partial class ZoneService
         int attempt = ++state.QuickStartAttempt;
         long until = Environment.TickCount64 + (fromMenu ? 600_000 : 90_000);
         long lobbySince = 0;
+        // With bots the lobby is part of the game: it runs its normal countdown.
+        if (waitLobby)
+            return ConsoleReply.Did(fromMenu ? "press PLAY; the lobby is full of bots" : "loading a fresh match; the lobby is full of bots");
         void Wait()
         {
             if (state.QuickStartAttempt != attempt || Environment.TickCount64 > until
@@ -186,6 +193,21 @@ public sealed partial class ZoneService
         {
             case "quick":
                 return QuickStart(connection, state);
+            case "bots" when value is "off" or "normal" or "novice":
+                SetLocalPlay(play with { Bots = value == "off" ? "" : value });
+                if (value != "off") _ = RoyaleDataTask.Value;
+                return ConsoleReply.Did(value == "off" ? "no bots from the next match on"
+                    : $"the next match is a bot battle royale ({value}): 150 people, gas, retail drop height");
+            case "royale" when value is "normal" or "novice":
+                SetLocalPlay(play with { Bots = value });
+                _ = RoyaleDataTask.Value;
+                // A lobby that is already waiting is filled on the spot.
+                if (state.Match == MatchStep.Lobby && RoyaleOf(state) is null)
+                {
+                    OpenRoyale(connection, state);
+                    return ConsoleReply.Did("the lobby fills up; the match starts by itself, or with Start now");
+                }
+                return QuickStart(connection, state, waitLobby: true);
             case "gas" when value is "on" or "off":
                 SetLocalPlay(play with { Gas = value == "on" });
                 return ConsoleReply.Did(value == "on" ? "gas opens at the next drop" : "no gas from the next match on");

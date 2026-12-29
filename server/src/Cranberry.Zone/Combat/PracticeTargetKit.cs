@@ -36,6 +36,7 @@ public static class PracticeTargetKit
 
     public static IReadOnlyList<CharacterEquipmentAttachment> Dress(PracticeTarget target)
     {
+        if (target.Dressed is { } dressed) return dressed;
         if (target.IsMannequin) return target.Outfit ?? [];   // exactly the player's look, no kit
         var visuals = CharacterVisuals.FromSelection(1, 1, 1, 664, 270);
         var result = visuals.StarterOutfit.Where(x => x.SlotId != 7).ToList();

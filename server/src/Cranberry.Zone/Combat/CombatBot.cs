@@ -59,7 +59,7 @@ public sealed class CombatBot
     public ulong Opponent => _opponent;
 
     public BotShot? Tick(long nowMs, IReadOnlyList<BotOpponent> opponents,
-        Func<float, float, float?> ground, bool frozen)
+        Func<float, float, float?> ground, bool frozen, Bots.BotMap? map = null)
     {
         float dt = Math.Clamp((nowMs - _lastTickMs) / 1000f, 0, 0.2f);
         _lastTickMs = nowMs;
@@ -94,7 +94,8 @@ public sealed class CombatBot
         }
         Vector3 delta = target.Position - Body.Position;
         float toTarget = MathF.Atan2(delta.X, delta.Z);
-        bool sight = HasTerrainSight(Body.Position + Vector3.UnitY * 1.5f, target.Position + Vector3.UnitY, ground);
+        bool sight = HasTerrainSight(Body.Position + Vector3.UnitY * 1.5f, target.Position + Vector3.UnitY, ground)
+            && (map is null || map.CanSee(Body.Position + Vector3.UnitY * 1.5f, target.Position + Vector3.UnitY));
 
         // Run, stop, aim, fire. The client carries another character on along its heading between two
         // records, so a body that slid sideways while facing its opponent was pulled back ten times a
@@ -131,7 +132,9 @@ public sealed class CombatBot
         if (Speed > 0)
         {
             Vector3 next = Body.Position + new Vector3(MathF.Sin(Heading), 0, MathF.Cos(Heading)) * (Speed * dt);
-            if (!TryGroundedStep(Body.Position, ref next, ground))
+            bool stepped = map is null ? TryGroundedStep(Body.Position, ref next, ground)
+                : map.CanWalk(Body.Position, next, out next) || map.CanHop(Body.Position, next, out next);
+            if (!stepped)
             {
                 next = Body.Position;
                 Speed = 0;

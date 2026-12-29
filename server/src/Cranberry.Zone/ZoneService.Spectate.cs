@@ -65,6 +65,10 @@ public sealed partial class ZoneService
         var choices = new List<(ulong Id, Vector3 At)>();
         bool restricted = IsTeamMode(state) && TeamMembers(state).Any(m => m != state && !m.DeathSent
             && !m.VictorySent && !m.LogoutPrepared && m.Match is MatchStep.InMatch or MatchStep.Dropping);
+        var royale = RoyaleOf(state);
+        ulong squad = IsTeamMode(state) ? TeamGuid(state) : 0;
+        // Bots who play in his squad are living team mates like any other.
+        restricted |= squad != 0 && royale?.Sim.Bots.Any(b => b.Team == squad && b.Body.IsAlive) == true;
         foreach (var (other, member) in _throwableSessions.Values)
         {
             if (member == state || BotKey(member) != key || member.HostedGameId != null
@@ -78,6 +82,10 @@ public sealed partial class ZoneService
         if (!restricted && _botWorlds.TryGetValue(key, out var world))
             foreach (var bot in world.Bots)
                 if (bot.Body.IsAlive) choices.Add((bot.Body.WorldGuid, bot.Body.Position));
+
+        if (royale is not null)
+            foreach (var bot in royale.Sim.Bots)
+                if (bot.Body.IsAlive && (!restricted || bot.Team == squad)) choices.Add((bot.Id, bot.Position));
 
         if (restricted && (choices.Count == 0 || action == "free"))
         {

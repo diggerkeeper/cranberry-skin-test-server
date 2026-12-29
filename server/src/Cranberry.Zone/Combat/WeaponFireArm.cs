@@ -20,6 +20,8 @@ public sealed class SessionCombat
 
     /// <summary>The dummies this session has in the world.</summary>
     public PracticeTargetPack Targets { get; } = new();
+    /// <summary>Bots of this squad take no harm from this player's gun. 0: none.</summary>
+    public ulong FriendlyTeam { get; set; }
 
     /// <summary>The practice dummies have been spawned once for this session's match.</summary>
     public bool TargetsArmed { get; set; }
@@ -1019,6 +1021,9 @@ public static partial class WeaponFireArm
                 + $"{options.MaxHitDistance:0}-unit registration limit.",
                 target, false, null);
         }
+
+        if (session.FriendlyTeam != 0 && target.Team == session.FriendlyTeam)
+            return new WeaponArmResult($"{seen} - REFUSED, a bot of the shooter's own squad.", target, false, null);
 
         // Feedback describes the surface hit, including helmet-penetrating weapons.
         // Inspect a copy so shotgun/sniper feedback cannot change armour durability.

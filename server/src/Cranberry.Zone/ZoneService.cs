@@ -3070,6 +3070,7 @@ public sealed partial class ZoneService : ISoeService
         // World-ready has now admitted infantry input; finish that bootstrap without requiring a
         // hotbar switch or the unsafe server-driven 86/07 selection.
         BindSelectedFists(connection, state, force: true);
+        OpenRoyale(connection, state);
 
         if (lobbyDeadlineMs is { } dropDeadline) Later(connection, LobbyDelayMs(dropDeadline), () =>
         {
@@ -3186,6 +3187,7 @@ public sealed partial class ZoneService : ISoeService
                 + $"false) — fixed spawn {drop} (seed {MatchSeeds.Format(state.MatchSeed)})");
         }
 
+        DropRoyale(state, air.Y - drop.Y);
         // Every burst centre falls back to this, not to the option, until the client's own pose
         // arrives (docs/48 §Integration step 6).
         state.Drop = drop;

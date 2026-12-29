@@ -87,7 +87,7 @@ public sealed partial class ZoneService
                     if (vehicle.Health > 0 && damage > 0)
                         ApplyVehicleDamage(connection, attacker, vehicle, damage, "barrel/fuel explosion", attacker: attacker);
                 }
-            foreach (var target in attacker.Combat.Targets.All)
+            foreach (var target in attacker.Combat.Targets.All.ToArray())
             {
                 uint damage = WorldExplosive.DamageAt(Vector3.Distance(target.Position, position));
                 if (target.IsAlive && damage > 0 && target.Damage((int)damage, Environment.TickCount64))

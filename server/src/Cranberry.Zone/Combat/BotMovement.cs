@@ -13,7 +13,8 @@ public static class BotMovement
 
     /// <summary>One ordinary movement record: where a body stands, which way it faces (radians,
     /// atan2(x, z) like the player's own heading) and how fast it moves.</summary>
-    public static byte[] Record(System.Numerics.Vector3 position, float heading, float speed, long nowMs, uint? posture = null)
+    public static byte[] Record(System.Numerics.Vector3 position, float heading, float speed, long nowMs, uint? posture = null,
+        float? look = null, float pitch = 0)
     {
         using var w = new PacketWriter();
         w.WriteUInt16((ushort)(MovementFieldMask.Posture | MovementFieldMask.Position
@@ -26,8 +27,23 @@ public static class BotMovement
         Signed(w, speed * 10);
         // 0x200 is the native lookInfo (yaw, pitch, 0, 0), read after the speeds. Without it the head
         // keeps looking the way the spawn's initial pose said while the body turns to the heading.
-        Signed(w, heading * 100); Signed(w, 0); Signed(w, 0); Signed(w, 0);
+        Signed(w, (look ?? heading) * 100); Signed(w, pitch * 100); Signed(w, 0); Signed(w, 0);
         return w.Written.ToArray();
+    }
+
+    /// <summary>
+    /// A royale bot: the feet go along Heading, the look info names the way he aims. Both are fields every
+    /// client record carries; a side step therefore keeps the course the viewer's client extrapolates.
+    /// </summary>
+    public static byte[] Record(Bots.RoyaleBot bot, long nowMs, System.Numerics.Vector3 position)
+    {
+        uint posture = bot.Speed <= 0.05f ? 0x0441u : bot.Sprinting ? 0x10405u : 0x10401u;
+        if (bot.Crouched) posture |= Movement.MovementPostureBits.Mask(Movement.MovementPostureBits.Crouching);
+        if (bot.Airborne) posture = posture & ~Movement.MovementPostureBits.Mask(Movement.MovementPostureBits.OnGround)
+            | Movement.MovementPostureBits.Mask(Movement.MovementPostureBits.Airborne);
+        // Standing still, the body faces the way he looks.
+        float heading = bot.Speed <= 0.05f ? bot.Look : bot.Heading;
+        return Record(position, heading, bot.Speed, nowMs, posture, bot.Look, bot.Pitch);
     }
 
     public static byte[] Packet(CombatBot bot, long nowMs) => PeerSpawnWriter.PlayerUpdatePosition(bot.Body.TransientId, Record(bot, nowMs));

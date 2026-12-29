@@ -266,6 +266,13 @@ public sealed record ZoneOptions
     public int AutoMatchMs { get; init; }
 
     /// <summary>
+    /// Fill every public match with bots: "" none, "normal" or "novice". The local edition sets this from
+    /// its F8 menu instead; a dedicated server from <c>CRANBERRY_ROYALE_BOTS</c>.
+    /// </summary>
+    public string RoyaleBots { get; init; } = 
+        Environment.GetEnvironmentVariable("CRANBERRY_ROYALE_BOTS") switch { "normal" => "normal", "novice" => "novice", _ => "" };
+
+    /// <summary>
     /// The parachute: row 13 of the client's own <c>Vehicles.txt</c> (VEHICLE_TYPE 8, CONTROL_TYPE 4,
     /// LANDING_HEIGHT 20, one seat via <c>VehicleSeatMappings</c> 13 → <c>SeatInfo</c> 12) and model
     /// 9374 = <c>Common_Parachute01.adr</c> in <c>Models.txt</c> (docs/12 §Definition).

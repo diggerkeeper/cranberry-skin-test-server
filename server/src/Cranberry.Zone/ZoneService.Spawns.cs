@@ -11,7 +11,7 @@ public sealed partial class ZoneService
         .Where(p => p.Value.State == ConnectionState.Open
             && p.Key.Match is not (MatchStep.Menu or MatchStep.Ended)
             && p.Key.PendingLogout is null && !p.Key.LogoutPrepared)
-        .Select(p => new DropParticipant(p.Key.Guid, TeamGuid(p.Key))).ToArray();
+        .Select(p => new DropParticipant(p.Key.Guid, TeamGuid(p.Key))).Concat(RoyaleRoster(match)).ToArray();
 
     private void PreparePopulationPlan(GatewaySessionState state)
     {
@@ -22,6 +22,7 @@ public sealed partial class ZoneService
             var match = _sharedLootMatches[id];
             if (match.PopulationPlan is null)
             {
+                TopUpRoyale(match, state);
                 match.PopulationPlan = PopulationMatchPlan.Create(places, _options.Drop, _options.Gas,
                     GasAtDrop, state.MatchSeed, SpawnRoster(match), TeamSize(state));
                 match.Spawns = match.PopulationPlan.Spawns;

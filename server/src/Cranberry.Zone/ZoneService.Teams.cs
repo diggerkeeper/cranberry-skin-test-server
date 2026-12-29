@@ -130,7 +130,13 @@ public sealed partial class ZoneService
 
     private int CountSharedTeams(SharedLootMatch match) => match.Members
         .Where(pair => IsSharedAlive(pair.Key, pair.Value))
-        .Select(pair => match.Teams[pair.Key]).Distinct().Count() + (CountCombatBots(match) > 0 ? 1 : 0);
+        .Select(pair => match.Teams[pair.Key]).Concat(BotTeams(match)).Distinct().Count();
+
+    /// <summary>Practice bots are one hostile team; the people of a bot battle royale have squads of their own.</summary>
+    private IEnumerable<ulong> BotTeams(SharedLootMatch match) =>
+        match.Members.Keys.FirstOrDefault() is { } member && RoyaleOf(member) is { } royale
+            ? royale.Sim.Bots.Where(b => b.Body.IsAlive).Select(b => b.Team)
+            : CountCombatBots(match) > 0 ? [ulong.MaxValue] : [];
 
     private uint TeamForfeitPlacement(GatewaySessionState state)
     {
@@ -138,7 +144,7 @@ public sealed partial class ZoneService
         ulong own = TeamGuid(state);
         var match = _sharedLootMatches[id];
         return (uint)(1 + match.Members.Where(pair => IsSharedAlive(pair.Key, pair.Value))
-            .Select(pair => match.Teams[pair.Key]).Where(team => team != own).Distinct().Count());
+            .Select(pair => match.Teams[pair.Key]).Concat(BotTeams(match)).Where(team => team != own).Distinct().Count());
     }
 
     private void AssignMatchTeam(SharedLootMatch match, GatewaySessionState state)
@@ -210,7 +216,7 @@ public sealed partial class ZoneService
     {
         var aliveTeams = match.Members.Where(pair => IsSharedAlive(pair.Key, pair.Value))
             .Select(pair => match.Teams[pair.Key]).ToHashSet();
-        if (CountCombatBots(match) > 0) aliveTeams.Add(ulong.MaxValue); // Hostile bot team.
+        aliveTeams.UnionWith(BotTeams(match));
         foreach (var (member, connection) in match.Members.ToArray())
         {
             if (!_pendingTeamDeaths.TryGetValue(member, out var death)

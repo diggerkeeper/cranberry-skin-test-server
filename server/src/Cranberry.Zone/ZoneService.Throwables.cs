@@ -281,6 +281,7 @@ public sealed partial class ZoneService
             {
                 KillPracticeTarget(connection, state, target);
             }
+            else NoteRoyaleHit(state, target);
         }
 
         // The thrower. A fallback detonation is at his own hand and the grenade is provably not

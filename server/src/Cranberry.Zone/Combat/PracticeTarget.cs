@@ -27,6 +27,10 @@ public sealed class PracticeTarget
 
     public Vector4 Rotation { get; private set; }
     public bool IsCombatBot { get; init; }
+    /// <summary>The squad a royale bot belongs to; 0 for everybody else.</summary>
+    public ulong Team { get; set; }
+    /// <summary>The finished look of a royale bot; it replaces the kit altogether.</summary>
+    public IReadOnlyList<CharacterEquipmentAttachment>? Dressed { get; set; }
 
     public void Move(Vector3 position, float heading)
     {

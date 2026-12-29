@@ -660,6 +660,7 @@ public sealed partial class ZoneService
     /// </summary>
     private void RelayProjectileLaunch(SoeConnection connection, GatewaySessionState state, string what, ulong weaponGuid)
     {
+        if (what == "shot") NoteRoyaleShot(state);
         PeerOptions options = _options.Peers;
         if (!options.Relay || !options.ProjectileLaunch
             || state.Peer is not PeerSession subject

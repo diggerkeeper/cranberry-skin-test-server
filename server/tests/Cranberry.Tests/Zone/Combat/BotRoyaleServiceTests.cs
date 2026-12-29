@@ -1,0 +1,163 @@
+using System.Collections;
+using System.Numerics;
+using System.Reflection;
+using Cranberry.Transport;
+using Cranberry.Zone;
+using Cranberry.Zone.Bots;
+using Cranberry.Zone.Combat;
+using Cranberry.Zone.DevConsole;
+using Cranberry.Zone.Loot;
+using Cranberry.Zone.Match;
+
+namespace Cranberry.Tests.Zone.Combat;
+
+public sealed partial class LivePlayerCombatTests
+{
+    private static object RoyaleFor(Fixture f, ulong match = 1) =>
+        ((IDictionary)typeof(ZoneService).GetField("_royales", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(f.Service)!)[match]!;
+    private static bool HasRoyale(Fixture f) =>
+        ((IDictionary)typeof(ZoneService).GetField("_royales", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(f.Service)!).Count > 0;
+
+    private static object SharedMatch(Fixture f) =>
+        ((IDictionary)typeof(ZoneService).GetField("_sharedLootMatches", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(f.Service)!)[1ul]!;
+
+    private static void Phase(SoeConnection c, string step)
+    {
+        var property = c.Tag!.GetType().GetProperty("Match")!;
+        property.SetValue(c.Tag, Enum.Parse(property.PropertyType, step));
+    }
+
+    private static Fixture WithBots()
+    {
+        Assert.True(ZoneService.WarmBots().Wait(60_000));
+        var f = new Fixture(new ZoneOptions { RoyaleBots = "normal" });
+        f.Service.Post = _ => { };      // the test turns the crank itself
+        return f;
+    }
+
+    private static void Step(Fixture f, object world, int ticks, int ms = 100)
+    {
+        for (int i = 0; i < ticks; i++) { f.Service.BotClockSkewMs += ms; Call(f.Service, "PumpRoyale", world); }
+    }
+
+    private static object OpenLobby(Fixture f, params SoeConnection[] players)
+    {
+        foreach (var c in players) { Phase(c, "Lobby"); f.Move(c, new(-233.83f, 506.36f, -4892.03f)); }
+        Call(f.Service, "OpenRoyale", players[0], players[0].Tag);
+        return RoyaleFor(f);
+    }
+
+    private static BotRoyale Drop(Fixture f, object world, params SoeConnection[] players)
+    {
+        Call(f.Service, "PreparePopulationPlan", players[0].Tag);
+        Call(f.Service, "DropRoyale", players[0].Tag, 100f);
+        foreach (var c in players) Phase(c, "InMatch");
+        return Get<BotRoyale>(world, "Sim");
+    }
+
+    [Fact]
+    public void ALobbyFullOfBotsDropsLootsFightsAndIsWatched()
+    {
+        using var f = WithBots();
+        var a = f.Add(1, default);
+        var world = OpenLobby(f, a);
+        var sim = Get<BotRoyale>(world, "Sim");
+        Assert.Equal(150 - 8 - 1, sim.Bots.Count);
+        Assert.Equal(142, (int)Call(f.Service, "AliveCount", a.Tag)!);
+        f.Recorder.Routed.Clear();
+        Step(f, world, 300);
+        var targets = Get<SessionCombat>(a.Tag!, "Combat").Targets;
+        Assert.InRange(targets.Count, 30, 60);
+        Assert.Contains(f.Recorder.Routed, p => p.Packet.Length > 3 && p.Packet[1] == 0xf7 && p.Packet[2] == 3);      // somebody waves
+        Assert.Contains(f.Recorder.Routed, p => p.Packet.Length > 1 && p.Packet[1] == 0xd5);
+
+        Drop(f, world, a);
+        Assert.Equal(149, sim.Bots.Count);
+        Assert.Equal(0, targets.Count);        // the lobby world is gone from this client
+        f.Move(a, sim.Bots[0].Landing);
+        Get<ConsoleSession>(a.Tag!, "DevConsole").Invulnerable = true;
+        Step(f, world, 250);
+        Assert.All(sim.Bots, b => Assert.False(b.Falling));
+        Assert.True(targets.Count > 0 && targets.Count <= 60);
+        Get<ConsoleSession>(a.Tag!, "DevConsole").Invulnerable = true;      // he stands in the open and would be shot
+        Step(f, world, 900);
+        Get<ConsoleSession>(a.Tag!, "DevConsole").Invulnerable = false;
+        Assert.False(Get<bool>(a.Tag!, "DeathSent"));
+        Assert.True(sim.Bots.Count(b => b.Armed) > 100, $"a minute and a half in, only {sim.Bots.Count(b => b.Armed)} armed of {sim.Alive}: " + string.Join(" | ", sim.Bots.Take(12).Select(b => $"{b.Act} {b.Position:0} {b.Landing:0} {b.Awake} {b.Goal:0}")));
+        Assert.False(Get<bool>(a.Tag!, "VictorySent"));
+
+        // Shoot one that this client sees: helmet off, second headshot kills; feed, count, bag.
+        var prey = sim.Bots.First(b => b.Body.IsAlive && targets.Find(b.Id) is not null);
+        f.Move(a, prey.Position + new Vector3(3, 0, 0));
+        int alive = sim.Alive;
+        f.Recorder.Routed.Clear();
+        for (uint n = 1; n <= 3 && prey.Body.IsAlive; n++)
+        {
+            f.Weapon(a, ShootingPacketBuilder.Fire(0x3100000000000001, 0, 0, 0, [n]), n * 1000);
+            f.Weapon(a, ShootingPacketBuilder.HitReport(n, prey.Id, "HEAD"), n * 1000);
+        }
+        Assert.False(prey.Body.IsAlive);
+        Assert.Equal(alive - 1, sim.Alive);
+        Assert.Equal(sim.Alive + 1, (int)Call(f.Service, "AliveCount", a.Tag)!);
+        Assert.Contains(f.Recorder.Routed, p => IsRetailKillFeed(p.Packet));
+        Assert.Equal(1, Get<MatchScore>(a.Tag!, "Score").Kills);
+        // Now one of them shoots back.
+        var hunter = sim.Bots.First(b => b.Body.IsAlive);
+        uint before = f.Health(a);
+        Call(f.Service, "Tell", world, SharedMatch(f), new BotEvent(BotEventKind.HitHuman, hunter, default, 1, 2425, 0, 1, 20), Environment.TickCount64);
+        Assert.Equal(before - 2500, f.Health(a));
+        for (int i = 0; i < 6 && f.Health(a) > 0; i++)
+            Call(f.Service, "Tell", world, SharedMatch(f), new BotEvent(BotEventKind.HitHuman, hunter, default, 1, 2425, 0, 1, 20), Environment.TickCount64);
+        Assert.True(Get<bool>(a.Tag!, "DeathSent"));
+        var watch = (ConsoleReply)Call(f.Service, "Spectate", a, a.Tag, "next", 0ul)!;
+        Assert.True(watch.Ok, string.Join(" ", watch.Lines));
+        ulong followed = Get<ulong>(a.Tag!, "HostedSpectateTarget");
+        Assert.NotNull(sim.Find(followed));
+        Step(f, world, 20);
+        Assert.True(HasRoyale(f));             // the match goes on while he watches
+        Assert.NotNull(targets.Find(followed));
+    }
+
+    [Fact]
+    public void TheLastPlayerStandingWinsAndEmptySquadPlacesAreFilledWithBots()
+    {
+        using var f = WithBots();
+        var a = f.Add(1, default, mode: MatchMode.Duos);
+        var world = OpenLobby(f, a);
+        var sim = Drop(f, world, a);
+        ulong team = (ulong)Call(f.Service, "TeamGuid", a.Tag)!;
+        var mate = Assert.Single(sim.Bots, b => b.Team == team);
+        Step(f, world, 250);
+        Assert.False(((ConsoleReply)Call(f.Service, "Spectate", a, a.Tag, "next", 0ul)!).Ok);     // alive: no peeking
+        foreach (var bot in sim.Bots.Where(b => b.Team != team).ToArray())
+        {
+            Assert.False(Get<bool>(a.Tag!, "VictorySent"), $"{sim.Alive} alive, teams {sim.Bots.Where(b => b.Body.IsAlive).Select(b => b.Team).Distinct().Count()}, warned {string.Join(";", (IEnumerable<string>)typeof(ZoneService).GetField("_royaleWarned", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(f.Service)!)}");
+            bot.Body.Damage(10_000, 1);
+            Call(f.Service, "RoyaleBotFell", world, SharedMatch(f), bot, 1ul, 2425u, false);
+        }
+        Assert.True(Get<bool>(a.Tag!, "VictorySent"));
+        Assert.True(mate.Body.IsAlive);
+    }
+
+    [Fact]
+    public void WithoutTheSwitchNothingChangesAndAnEmptyMatchCloses()
+    {
+        using (var plain = new Fixture())
+        {
+            plain.Service.Post = _ => { };
+            var c = plain.Add(1, default);
+            Phase(c, "Lobby");
+            Call(plain.Service, "OpenRoyale", c, c.Tag);
+            Assert.False(HasRoyale(plain));
+            Assert.Equal(1, (int)Call(plain.Service, "AliveCount", c.Tag)!);
+        }
+        using var f = WithBots();
+        var a = f.Add(1, default);
+        var world = OpenLobby(f, a);
+        Drop(f, world, a);
+        Step(f, world, 5);
+        a.Disconnect(); f.Service.OnDisconnected(a, DisconnectCause.ServerRequested);
+        Step(f, world, 2);
+        Assert.False(HasRoyale(f));
+    }
+}

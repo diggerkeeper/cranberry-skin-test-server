@@ -61,6 +61,9 @@ public sealed partial class ZoneService
         string verb, int count, string difficulty, float distance)
     {
         if (verb == "demo") return Demo(connection, state, difficulty);
+        if (RoyaleOf(state) is { } royale)
+            return verb == "status" ? ConsoleReply.Plain([$"* bot battle royale ({royale.Field}): {royale.Sim.Alive} of {royale.Sim.Bots.Count} bots alive, slowest tick {royale.WorstTickMs:0.0} ms"])
+                : ConsoleReply.Refused("this match is a bot battle royale; practice bots belong in an ordinary one");
         var key = BotKey(state);
         _botWorlds.TryGetValue(key, out var world);
         if (verb == "status") return ConsoleReply.Plain(world is null
@@ -138,6 +141,7 @@ public sealed partial class ZoneService
         SyncBotViewers(world);
         if (world.Viewers.Count == 0) { RemoveBotWorld(world); return; }
         long now = Environment.TickCount64;
+        var sparring = Sparring;
         var opponents = world.Viewers.Where(p => p.Value.State == ConnectionState.Open
                 && !p.Key.DeathSent && !p.Key.VictorySent && p.Key.Hitpoints > 0
                 && p.Key.ChuteGuid == 0 && !p.Key.MountRequested && p.Key.Movement.Player?.Position is not null)
@@ -150,7 +154,7 @@ public sealed partial class ZoneService
                 continue;
             }
             uint stanceBefore = bot.Stance;
-            BotShot? shot = bot.Tick(now, opponents, BotGround, world.Frozen);
+            BotShot? shot = bot.Tick(now, opponents, BotGround, world.Frozen, sparring);
             if (bot.Stance != stanceBefore)
                 foreach (var (viewer, link) in world.Viewers)
                     if (link.State == ConnectionState.Open && BotKey(viewer) == world.Key)
@@ -226,6 +230,7 @@ public sealed partial class ZoneService
 
     private void PublishBotDress(GatewaySessionState shooter, PracticeTarget bot)
     {
+        if (NoteRoyaleHit(shooter, bot)) return;
         if (!_botWorlds.TryGetValue(BotKey(shooter), out var world)) return;
         foreach (var (viewer, link) in world.Viewers)
             if (link.State == ConnectionState.Open && BotKey(viewer) == world.Key)
@@ -234,6 +239,12 @@ public sealed partial class ZoneService
 
     private void KillCombatBot(SoeConnection connection, GatewaySessionState killer, PracticeTarget dead)
     {
+        if (RoyaleOf(killer) is { } royale && royale.Sim.Find(dead.WorldGuid) is { } fallen
+            && _sharedLootMembership.TryGetValue(killer, out ulong matchId))
+        {
+            if (!dead.IsAlive) RoyaleBotFell(royale, _sharedLootMatches[matchId], fallen, killer.Guid, dead.LastWeaponItemId, dead.LastHeadshot);
+            return;
+        }
         if (dead.IsAlive || dead.DeathPublished || !_botWorlds.TryGetValue(BotKey(killer), out var world)) return;
         dead.DeathPublished = true;
         LostSubject(killer, dead.WorldGuid, killer.Guid);
@@ -259,13 +270,14 @@ public sealed partial class ZoneService
     }
 
     private int CountCombatBots(GatewaySessionState state) => _botWorlds.TryGetValue(BotKey(state), out var world)
-        ? world.Bots.Count(b => b.Body.IsAlive) : 0;
+        ? world.Bots.Count(b => b.Body.IsAlive) : RoyaleOf(state)?.Sim.Alive ?? 0;
 
     private int CountCombatBots(SharedLootMatch match) => match.Members.Keys.FirstOrDefault() is { } member
         ? CountCombatBots(member) : 0;
 
     private PracticeTarget? FindCombatBot(GatewaySessionState state, ulong guid) =>
-        _botWorlds.TryGetValue(BotKey(state), out var world) ? world.Bots.FirstOrDefault(b => b.Body.WorldGuid == guid)?.Body : null;
+        _botWorlds.TryGetValue(BotKey(state), out var world) ? world.Bots.FirstOrDefault(b => b.Body.WorldGuid == guid)?.Body
+            : RoyaleOf(state)?.Sim.Find(guid)?.Body;
 
     private void FireCombatBot(BotWorld world, CombatBot bot, BotShot shot)
     {
