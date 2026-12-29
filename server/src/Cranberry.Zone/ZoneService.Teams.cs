@@ -48,7 +48,8 @@ public sealed partial class ZoneService
         var members = TeamMembers(state);
         return new(ClientTeamId(state), members[0].Guid,
             [.. members.Select((member, index) => new GroupMember(member.Guid, member.CharacterName,
-                WorldStreamPosition(member) ?? Vector3.Zero, (uint)index))]);
+                WorldStreamPosition(member) ?? Vector3.Zero, (uint)index)),
+                .. BotMates(state).Select((bot, index) => new GroupMember(bot.Id, bot.Body.Name, bot.Position, (uint)(members.Length + index)))]);
     }
 
     private void SendTeamRoster(SoeConnection connection, GatewaySessionState state)

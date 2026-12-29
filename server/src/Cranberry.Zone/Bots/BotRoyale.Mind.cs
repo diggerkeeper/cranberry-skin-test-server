@@ -100,12 +100,26 @@ public sealed partial class BotRoyale
                 if (!again) { bot.DriftYaw = bot.Random.Bell() * 0.07f; bot.DriftPitch = bot.Random.Bell() * 0.03f; }
                 bot.NextThink = Math.Min(bot.NextThink, _now + bot.Person.Reaction / 3);
                 bot.Burst = 0;
+                if (!again) { Say(bot, "spot", 0.22f); CallOut(bot, pick); }
             }
             bot.Target = pick.Id; bot.TargetVisible = true; bot.LastSeen = pick.Position; bot.LastSeenMs = _now;
         }
         else bot.TargetVisible = false;
 
         if (!visible) Listen(bot);
+    }
+
+    /// <summary>"There, by the red house": his squad looks the same way a moment later, and roughly right.</summary>
+    private void CallOut(RoyaleBot bot, in Someone who)
+    {
+        foreach (var mate in _bots)
+        {
+            if (mate == bot || mate.Team != bot.Team || !mate.Body.IsAlive || mate.Falling || mate.Target != 0) continue;
+            float error = Vector3.Distance(who.Position, mate.Position) * 0.12f;
+            mate.Target = who.Id; mate.LastSeenMs = _now - 1000;
+            mate.LastSeen = who.Position + new Vector3(mate.Random.Bell() * error, 0, mate.Random.Bell() * error);
+            mate.NextThink = Math.Min(mate.NextThink, _now + 500 + mate.Random.Range(700));
+        }
     }
 
     private readonly List<(float Far, Someone Who)> _candidates = [];
@@ -197,6 +211,7 @@ public sealed partial class BotRoyale
         {
             float gap = BotGas.Flat(leader, bot.Position);
             if (gap > 22) score[(int)BotAct.Follow] = MathF.Min(115, 45 + gap);
+            else if (_humans.Any(h => h.Team == bot.Team && h.InVehicle && h.Velocity.Length() < 4 && BotGas.Flat(h.Position, bot.Position) < 22)) score[(int)BotAct.Follow] = 105;
         }
 
         // Changing one's mind costs something, so nobody dithers between two equal ideas.

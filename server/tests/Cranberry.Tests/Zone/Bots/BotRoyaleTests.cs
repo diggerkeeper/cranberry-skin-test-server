@@ -81,7 +81,7 @@ public sealed class BotRoyaleTests(ITestOutputHelper output)
         float Rate(float skill, float distance, bool dodge)
         {
             int shots = 0, hits = 0;
-            for (uint s = 1; s <= 40; s++) { var r = Duel(skill, distance, dodge, s * 7); shots += r.Shots; hits += r.Hits; }
+            for (uint s = 1; s <= 200; s++) { var r = Duel(skill, distance, dodge, s * 7); shots += r.Shots; hits += r.Hits; }
             Assert.True(shots > 60, $"{shots} shots at skill {skill}");
             return hits / (float)shots;
         }

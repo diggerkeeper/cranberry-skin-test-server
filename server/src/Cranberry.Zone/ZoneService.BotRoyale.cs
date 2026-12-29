@@ -157,6 +157,8 @@ public sealed partial class ZoneService
             int missing = size - match.Teams.Values.Count(t => t == team);
             foreach (var bot in world.Sim.Bots.Reverse().Where(b => !match.Teams.ContainsValue(b.Team)).Take(missing).ToArray()) { bot.Team = team; bot.Body.Team = team; }
         }
+        // The squad list on the screen gets its new names.
+        foreach (var member in match.Members.Keys.DistinctBy(m => match.Teams.GetValueOrDefault(m)).ToArray()) PublishTeamRoster(member);
     }
 
     private IEnumerable<DropParticipant> RoyaleRoster(SharedLootMatch match)
@@ -168,7 +170,7 @@ public sealed partial class ZoneService
     }
 
     /// <summary>The first player leaves the lobby: everybody is in the air.</summary>
-    private void DropRoyale(GatewaySessionState state, float height)
+    private void DropRoyale(GatewaySessionState state, float height, Vector3 where)
     {
         if (RoyaleOf(state) is not { Dropped: false } world || !_sharedLootMembership.TryGetValue(state, out ulong id)) return;
         world.Dropped = true;
@@ -178,6 +180,9 @@ public sealed partial class ZoneService
         foreach (var bot in world.Sim.Bots)
         {
             Vector3 at = plans is not null && plans.TryGetValue(bot.Id, out var plan) ? plan.Position : new(_options.MatchDropSpawn.X, _options.MatchDropSpawn.Y, _options.MatchDropSpawn.Z);
+            // His own squad comes down with him, wherever he chose to.
+            if (IsTeamMode(state) && bot.Team == HumanTeam(_sharedLootMatches[id], state) && BotGas.Flat(at, where) > 40)
+                at = where + new Vector3(random.Between(-14, 14), 0, random.Between(-14, 14));
             bot.Landing = at;
             // Loading takes a player some seconds; people also steer: some dive, some glide.
             long start = now + 6000 + random.Range(3000);
@@ -195,6 +200,43 @@ public sealed partial class ZoneService
             if (_throwableSessions.TryGetValue(viewer.Guid, out var session) && session.State == viewer)
                 foreach (ulong guid in seen.ToArray()) HideRoyaleBot(world, viewer, session.Connection, guid);
         _log.Info($"bots: match {world.Match} closed; {world.Sim.Alive} left, slowest tick {world.WorstTickMs:0.0} ms");
+    }
+
+    // ---- squads --------------------------------------------------------------------------------------
+
+    /// <summary>The bots in this player's own squad.</summary>
+    private RoyaleBot[] BotMates(GatewaySessionState state)
+    {
+        if (!IsTeamMode(state) || RoyaleOf(state) is not { } world || !_sharedLootMembership.TryGetValue(state, out ulong id)) return [];
+        ulong team = HumanTeam(_sharedLootMatches[id], state);
+        return [.. world.Sim.Bots.Where(b => b.Team == team)];
+    }
+
+    private GroupMemberHudStatus BotHudStatus(GatewaySessionState state, RoyaleBot bot)
+    {
+        // The colours the real players do not wear.
+        var match = _sharedLootMatches[_sharedLootMembership[state]];
+        var worn = TeamMembers(state).Select(m => match.TeamColorSlots[m]).ToHashSet();
+        var free = Enumerable.Range(1, 5).Select(n => (byte)n).Where(n => !worn.Contains(n)).ToArray();
+        byte slot = free[Math.Clamp(Array.FindIndex(BotMates(state), b => b.Id == bot.Id), 0, free.Length - 1)];
+        return new(bot.Id, slot, !bot.Body.IsAlive, bot.Ride is not null, (byte)(Math.Clamp(bot.Body.Health, 0, bot.Body.MaxHealth) * 100 / bot.Body.MaxHealth),
+            bot.Held == 0 ? Inventory.PlayerInventory.SurvivorFistsItemDefinitionId : bot.Held, bot.HasArmour, bot.HasHelmet);
+    }
+
+    /// <summary>Once a second: where the bot mates are on the map, and how they are.</summary>
+    private void ShowMates(GatewaySessionState viewer, SoeConnection link)
+    {
+        if (!IsTeamMode(viewer) || viewer.Match is not (MatchStep.InMatch or MatchStep.Dropping or MatchStep.Ended)) return;
+        var mates = BotMates(viewer);
+        int first = TeamMembers(viewer).Length;
+        for (int i = 0; i < mates.Length; i++)
+        {
+            var bot = mates[i];
+            var member = new GroupMember(bot.Id, bot.Body.Name, bot.Position, (uint)(first + i));
+            SendTunnel(link, new GroupMemberUpdate(member).WriteTo);
+            // Rebuilding the row forgets the colour; the status restores it.
+            SendTunnel(link, BotHudStatus(viewer, bot).WriteTo);
+        }
     }
 
     // ---- the pump --------------------------------------------------------------------------------
@@ -326,6 +368,7 @@ public sealed partial class ZoneService
             if (life.FaceAt != 0 && now >= life.FaceAt) { life.FaceAt = 0; if (life.To < 0) life.Face = life.Then; }
             if (life.GestureAt != 0 && now >= life.GestureAt) { life.GestureAt = 0; if (life is { To: < 0, Emote: 0 }) Gesture(world, match, bot, life, life.Slot, now); }
             if (now < life.Next || life.To >= 0 || life.Emote != 0 || life.GestureAt != 0) continue;
+            if (BotSpoke is not null && bot.Random.Chance(0.05f + bot.Person.Boldness * 0.08f)) Speak(world, bot, bot.Random.Chance(0.2f) ? "laugh" : "lobby");
             float mood = bot.Random.Unit(), show = bot.Person.Style == BotStyle.Showoff ? 0.35f : 0.06f + bot.Person.Boldness * 0.1f;
             life.Next = now + 1500 + (long)(bot.Random.Unit() * bot.Random.Unit() * 26_000);
             if (mood < show)
@@ -376,6 +419,9 @@ public sealed partial class ZoneService
             bot.Body.Move(bot.Position with { Y = ground + 3.6f * t * (1 - t) }, bot.Look);
         }
     }
+
+    private void Speak(Royale world, RoyaleBot bot, string occasion) =>
+        BotSpoke?.Invoke(new(bot.Id, world.Match, bot.Position + new Vector3(0, 1.6f, 0), bot.Look, bot.Person.Look, occasion));
 
     private void Gesture(Royale world, SharedLootMatch match, RoyaleBot bot, Stroller life, uint slot, long now)
     {
@@ -432,6 +478,7 @@ public sealed partial class ZoneService
                         .OrderBy(b => b.Far).Take(Math.Min(RoyaleSpawnsPerTick, rules.MaxVisibleBots - seen.Count)))
                         ShowRoyaleBot(world, viewer, link, bot.Bot, now);
             }
+            if (world.Turn % 10 == 0) ShowMates(viewer, link);
             SeatRiders(world, viewer, link, seen);
             foreach (ulong guid in seen)
             {
@@ -546,6 +593,7 @@ public sealed partial class ZoneService
             case BotEventKind.Heal: Broadcast(new MedicalEffectTag(bot.Id, bot.Id, 120583, 8886).WriteTo); break;
             case BotEventKind.HealEnd: Broadcast(new RemoveMedicalEffect(bot.Id, bot.Id).WriteTo); break;
             case BotEventKind.Stance: Broadcast(new Weapons.WeaponStance(bot.Id, bot.Stance).WriteTo); break;
+            case BotEventKind.Say: Speak(world, bot, e.Text); break;
             case BotEventKind.HitHuman: HurtByBot(world, match, e); break;
             case BotEventKind.Explode: BotFrag(match, e, now); break;
             case BotEventKind.Died: RoyaleBotFell(world, match, bot, e.Other, e.Item, e.Head > 0); break;
@@ -617,6 +665,7 @@ public sealed partial class ZoneService
         if (dead.Body.DeathPublished) return;
         dead.Body.DeathPublished = true;
         world.Sim.Buried(dead);
+        if (world.Sim.Find(killer) is null) Speak(world, dead, "death");
         DropBotBag(match, dead);
         foreach (var (viewer, link) in match.Members)
             if (viewer.RegularObserver && viewer.HostedSpectateTarget == dead.Id) Spectate(link, viewer, "refresh", killer);

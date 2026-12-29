@@ -104,7 +104,8 @@ public sealed partial class ZoneService
     /// </summary>
     private DropPlan LocalDrop(DropPlan plan)
     {
-        if (LocalPlay is not { Quick: true } play || _drop.Places(out _) is not { Count: > 0 } places) return plan;
+        // With bots only a named place counts: the height, the ring and the flight stay the retail ones.
+        if (LocalPlay is not { } play || !play.Quick && !(play.Bots.Length > 0 && play.Place.Length > 0) || _drop.Places(out _) is not { Count: > 0 } places) return plan;
 
         DropPoi poi = plan.Poi;
         if (play.Place.Length > 0 && TeleportPlaces.Find(places, play.Place) is { Count: > 0 } named)
@@ -130,7 +131,7 @@ public sealed partial class ZoneService
         {
             Poi = poi,
             Position = ground,
-            AirPosition = ground with { Y = ground.Y + play.DropHeight },
+            AirPosition = ground with { Y = ground.Y + (play.Quick ? play.DropHeight : plan.DescentMetres) },
             MarkersWithinLootRadius = places.CountWithin(ground, _options.Drop.LootRadius),
             UsedAnchor = false,
         };

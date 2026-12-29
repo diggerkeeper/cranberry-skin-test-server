@@ -90,6 +90,7 @@ public sealed partial class BotRoyale
                 if (gap < 3.4f) { if (bot.Car is { } car && Board(bot, car)) { bot.Car = null; return; } bot.Car = null; bot.NextThink = _now; }
                 break;
             case BotAct.Gas: sprint = true; if (arrived) { bot.Goal = null; bot.NextThink = _now; } break;
+            case BotAct.Follow when gap < 14 && GetIn(bot): return;
             case BotAct.Follow: sprint = gap > 9; if (gap < 3) to = null; break;
             default: sprint = gap > 25 && bot.Person.Patience < 0.75f; if (arrived) { bot.Goal = null; bot.NextThink = Math.Min(bot.NextThink, _now + 400); } break;
         }

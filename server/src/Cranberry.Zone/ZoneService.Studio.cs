@@ -105,6 +105,8 @@ public sealed partial class ZoneService
         var play = LocalPlay ?? new LocalPlaySettings();
         return FormattableString.Invariant($"""
             match={state.Match}
+            bots={(play.Bots.Length > 0 ? play.Bots : "off")}
+            botson={(play.Bots.Length > 0 ? "on" : "off")}
             gas={(play.Gas ? "on" : "off")}
             gasnow={(state.Gas is { Running: true } gas ? gas.Paused ? "paused" : "on" : "off")}
             height={play.DropHeight:0}
@@ -130,7 +132,7 @@ public sealed partial class ZoneService
         + @"|godmode (?:on|off)|chute(?: [1-9][0-9]{1,3})?|speed [0-9](?:\.[0-9]{1,2})?|up(?: [1-9][0-9]{0,2})?"
         + @"|tp (?:back|[A-Za-z0-9]{2,40})|doors (?:open|close)"
         + @"|car (?:offroader|pickup|policecar|atv|[1-9][0-9]{2,5})|enter|exit|fuel 100|cars"
-        + @"|play (?:quick|camera|gas (?:on|off)|height [0-9]{2,3}|place [A-Za-z0-9]{2,40}|carskin(?: off)?)"
+        + @"|play (?:quick|camera|gas (?:on|off)|height [0-9]{2,3}|place [A-Za-z0-9]{2,40}|carskin(?: off)?|bots (?:off|normal|novice)|royale (?:normal|novice))"
         + @")\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     internal static bool AllowedStudioAction(string text) => PanelLine.IsMatch(text)

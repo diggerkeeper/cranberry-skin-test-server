@@ -3187,7 +3187,7 @@ public sealed partial class ZoneService : ISoeService
                 + $"false) — fixed spawn {drop} (seed {MatchSeeds.Format(state.MatchSeed)})");
         }
 
-        DropRoyale(state, air.Y - drop.Y);
+        DropRoyale(state, air.Y - drop.Y, new(drop.X, drop.Y, drop.Z));
         // Every burst centre falls back to this, not to the option, until the client's own pose
         // arrives (docs/48 §Integration step 6).
         state.Drop = drop;

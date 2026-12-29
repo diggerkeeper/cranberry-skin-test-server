@@ -44,6 +44,8 @@ public sealed class VoiceRouter
     private readonly Dictionary<string, VoicePeer> _peers = new(StringComparer.Ordinal);
     private readonly Dictionary<ulong, List<VoicePeer>> _matches = [];
     private readonly Dictionary<ulong, VoicePeer> _characters = [];
+    // Speakers without a client: bots. Forgotten a second after their last word.
+    private readonly Dictionary<ulong, (VoiceParticipant At, long Until)> _bots = [];
     private long _snapshotMs = long.MinValue / 2;
     public float RangeMetres { get; }
     public int MaxSpeakers { get; }
@@ -171,6 +173,32 @@ public sealed class VoiceRouter
         }
     }
 
+    /// <summary>One frame spoken by somebody the server itself plays. Heard like any other speaker.</summary>
+    public int Speak(VoiceParticipant speaker, uint sequence, ReadOnlyMemory<byte> opus, long now)
+    {
+        if (opus.Length is < 1 or > VoiceWire.MaxOpusBytes || speaker.CharacterId == 0 || !Finite(speaker.Position)) return 0;
+        int heard = 0;
+        lock (_gate)
+        {
+            _bots[speaker.CharacterId] = (speaker, now + 1000);
+            if (_bots.Count > 32) foreach (ulong old in _bots.Where(b => b.Value.Until < now).Select(b => b.Key).ToArray()) _bots.Remove(old);
+            if (now - _snapshotMs > MaxSnapshotAgeMs || !_matches.TryGetValue(speaker.MatchId, out var listeners)) return 0;
+            foreach (VoicePeer target in listeners)
+            {
+                if (target.Deafened || target.Position is not { } listener
+                    || !VoiceSpatial.TryGains(speaker, listener, RangeMetres, out float left, out float right)
+                    || !AdmitSpeaker(target, speaker.CharacterId, Vector3.DistanceSquared(speaker.Position, listener.Position), now)) continue;
+                target.Queue.Writer.TryWrite(new(speaker.CharacterId, listener.CharacterId, speaker.MatchId, sequence, now, left, right, opus));
+                heard++;
+            }
+        }
+        return heard;
+    }
+
+    private VoiceParticipant? Source(ulong character, long now) =>
+        _characters.TryGetValue(character, out var member) ? member.Deafened ? null : member.Position
+            : _bots.TryGetValue(character, out var bot) && bot.Until >= now ? bot.At : null;
+
     private bool AdmitSpeaker(VoicePeer listener, ulong speaker, float distance, long now)
     {
         if (!listener.Speakers.ContainsKey(speaker) && listener.Speakers.Count >= MaxSpeakers)
@@ -205,9 +233,8 @@ public sealed class VoiceRouter
                 {
                     if (speakers.Count == 10) break; // The August HUD has ten native voice rows.
                     if (now - entry.Value.At > SpeakerVisibleMs
-                        || !_characters.TryGetValue(entry.Key, out var source) || source.Deafened
-                        || now - source.LastAudioAt > SpeakerVisibleMs
-                        || source.Position is not { } speaker
+                        || _characters.TryGetValue(entry.Key, out var source) && now - source.LastAudioAt > SpeakerVisibleMs
+                        || Source(entry.Key, now) is not { } speaker
                         || !VoiceSpatial.TryGains(speaker, listener, RangeMetres, out _, out _)) continue;
                     speakers.Add(speaker.CharacterId);
                 }
@@ -225,8 +252,7 @@ public sealed class VoiceRouter
             if (now - _snapshotMs > MaxSnapshotAgeMs || now - delivery.CreatedMs > MaxQueuedAgeMs
                 || listener.Deafened || listener.Position is not { } target || target.CharacterId != delivery.Listener
                 || target.MatchId != delivery.Match || !listener.Speakers.ContainsKey(delivery.Speaker)) return false;
-            return _characters.TryGetValue(delivery.Speaker, out var member) && !member.Deafened
-                && member.Position is { } source && VoiceSpatial.TryGains(source, target, RangeMetres, out _, out _);
+            return Source(delivery.Speaker, now) is { } source && VoiceSpatial.TryGains(source, target, RangeMetres, out _, out _);
         }
     }
     private static bool Finite(Vector3 p) => float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z);

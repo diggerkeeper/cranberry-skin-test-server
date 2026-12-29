@@ -34,9 +34,32 @@ public sealed partial class ZoneService
             return true;
         }
 
+        public ulong Join(ulong human, RoyaleBot bot)
+        {
+            if (match.Fleet is not { } fleet || !fleet.TryGetForOccupant(human, out var car) || car.DriverGuid != human) return 0;
+            int seat = car.FirstFreeSeat();
+            // Refused within a second of the player's own entry; the bot simply tries again.
+            if (seat < 0 || fleet.TryEnter(car.Guid, bot.Id, seat, Environment.TickCount64, out _, out _) != VehicleActionResult.Ok) return 0;
+            Seats(car);
+            return car.Guid;
+        }
+
+        public BotCar? Carried(RoyaleBot bot) => match.Fleet is { } fleet && fleet.TryGetForOccupant(bot.Id, out var car) && car.Health > 0 && car.DriverGuid != 0
+            ? new(car.Guid, car.Position, car.Yaw) : null;
+
+        /// <summary>The people in the car learn who sits where.</summary>
+        private void Seats(MatchVehicle car)
+        {
+            foreach (var (viewer, link) in match.Members)
+                if (link.State == ConnectionState.Open && car.SeatOf(viewer.Guid) >= 0) { service.PublishVehicleOccupants(link, viewer, car); break; }
+        }
+
         public void Leave(RoyaleBot bot)
         {
+            bool drove = match.Fleet is { } fleet && fleet.TryGetForOccupant(bot.Id, out var own) && own.DriverGuid == bot.Id;
             if (match.Fleet?.Evict(bot.Id) is not { } car) return;
+            Seats(car);
+            if (!drove) return;
             car.LastSpeed = 0; car.EngineOn = false;
             if (car.Health == 0) return;
             Tell(car, VehicleEngine.ServerIssued(car.Guid, false).WriteTo);
@@ -81,24 +104,26 @@ public sealed partial class ZoneService
         }
     }
 
+    private static ulong CarOf(RoyaleBot bot) => bot.Ride?.Car ?? bot.Guest;
+
     /// <summary>Seats and unseats the bots a viewer sees, once he has both the bot and the car.</summary>
     private void SeatRiders(Royale world, GatewaySessionState viewer, SoeConnection link, HashSet<ulong> seen)
     {
         if (!world.Riders.TryGetValue(viewer, out var riders)) world.Riders.Add(viewer, riders = []);
         foreach (var (guid, car) in riders.ToArray())
         {
-            if (seen.Contains(guid) && world.Sim.Find(guid) is { Body.IsAlive: true, Ride: { } ride } && ride.Car == car && viewer.StreamedVehicles.IsSpawned(car)) continue;
+            if (seen.Contains(guid) && world.Sim.Find(guid) is { Body.IsAlive: true } bot && CarOf(bot) == car && viewer.StreamedVehicles.IsSpawned(car)) continue;
             riders.Remove(guid);
             link.ForgetLatest(guid);
             SendTunnel(link, w => new DismountResponse(guid, car).WriteTo(w));
         }
         foreach (ulong guid in seen)
         {
-            if (riders.ContainsKey(guid) || world.Sim.Find(guid) is not { Body.IsAlive: true, Ride: { } ride } || !viewer.StreamedVehicles.IsSpawned(ride.Car)
-                || viewer.Fleet?.TryGet(ride.Car, out var car) != true || car!.SeatOf(guid) is not (>= 0 and var seat)) continue;
-            riders.Add(guid, ride.Car);
+            if (riders.ContainsKey(guid) || world.Sim.Find(guid) is not { Body.IsAlive: true } bot || CarOf(bot) is not (not 0 and var id) || !viewer.StreamedVehicles.IsSpawned(id)
+                || viewer.Fleet?.TryGet(id, out var car) != true || car!.SeatOf(guid) is not (>= 0 and var seat)) continue;
+            riders.Add(guid, id);
             link.ForgetLatest(guid);
-            SendTunnel(link, new MountResponse(guid, ride.Car, (uint)seat, IsDriver: 1u).WriteTo);
+            SendTunnel(link, new MountResponse(guid, id, (uint)seat, IsDriver: bot.Ride is null ? 0u : 1u).WriteTo);
         }
     }
 

@@ -113,6 +113,11 @@ public sealed partial class BotRoyale
                 Upkeep(bot);
                 if (bot.Body.IsAlive) Drive(bot, dt);
             }
+            else if (bot.Guest != 0)
+            {
+                Upkeep(bot);
+                if (bot.Body.IsAlive) SitAlong(bot);
+            }
             else if (bot.Awake)
             {
                 // Over budget: he keeps moving and shooting, and thinks on the next tick instead.
@@ -161,7 +166,7 @@ public sealed partial class BotRoyale
     {
         foreach (var bot in _bots)
         {
-            if (!bot.Body.IsAlive || bot.Falling || bot.Ride is not null) continue;
+            if (!bot.Body.IsAlive || bot.Falling || bot.Ride is not null || bot.Guest != 0) continue;
             float near = float.MaxValue;
             foreach (var human in _humans) near = MathF.Min(near, BotGas.Flat(human.Position, bot.Position));
             if (cameras is not null) foreach (var eye in cameras) near = MathF.Min(near, BotGas.Flat(eye, bot.Position));
@@ -187,6 +192,7 @@ public sealed partial class BotRoyale
         bot.UnderFireMs = now; bot.HitBy = by; bot.HitFrom = from; bot.AwakeUntil = now + 15_000;
         bot.Bleed = Math.Min(3, bot.Bleed + 1);
         if (bot.Busy == 2) Interrupt(bot);
+        if (bot.Body.Health < 3000) Say(bot, "help", 0.5f); else Say(bot, "hurt", 0.3f);
         // Being hit tells where it came from, roughly, but it does not give him eyes in the back.
         if (!bot.TargetVisible)
         {
@@ -202,12 +208,23 @@ public sealed partial class BotRoyale
         if (bot.DownedAt != 0) return;
         bot.DownedAt = _now == 0 ? 1 : _now;
         Alive--;
-        if (bot.Ride is not null) { bot.Ride = null; Cars?.Leave(bot); }
+        if (bot.Ride is not null || bot.Guest != 0) { bot.Ride = null; bot.Guest = 0; Cars?.Leave(bot); }
         foreach (var list in _permits.Values) list.RemoveAll(p => p.Bot == bot.Id);
+    }
+
+    /// <summary>People talk now and then, not at every occasion, and each at his own rate.</summary>
+    private void Say(RoyaleBot bot, string occasion, float chance)
+    {
+        if (!bot.Awake && bot.Ride is null || _now < bot.NextWord) return;
+        if (!bot.Random.Chance(chance * (0.4f + bot.Person.Boldness))) return;
+        bot.NextWord = _now + 9000 + bot.Random.Range(25_000);
+        _events.Add(new(BotEventKind.Say, bot, bot.Position, Text: occasion));
     }
 
     private void Kill(RoyaleBot dead, RoyaleBot? killer, uint weapon, bool head)
     {
+        Say(dead, "death", 0.6f);
+        if (killer is not null) Say(killer, killer.Random.Chance(0.25f) ? "laugh" : "kill", 0.45f);
         dead.Body.LastWeaponItemId = weapon; dead.Body.LastHeadshot = head;
         if (killer is not null) killer.Kills++;
         Buried(dead);

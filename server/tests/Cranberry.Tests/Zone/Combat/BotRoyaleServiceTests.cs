@@ -8,6 +8,7 @@ using Cranberry.Zone.Combat;
 using Cranberry.Zone.DevConsole;
 using Cranberry.Zone.Loot;
 using Cranberry.Zone.Match;
+using Cranberry.Zone.Vehicles;
 
 namespace Cranberry.Tests.Zone.Combat;
 
@@ -50,7 +51,7 @@ public sealed partial class LivePlayerCombatTests
     private static BotRoyale Drop(Fixture f, object world, params SoeConnection[] players)
     {
         Call(f.Service, "PreparePopulationPlan", players[0].Tag);
-        Call(f.Service, "DropRoyale", players[0].Tag, 100f);
+        Call(f.Service, "DropRoyale", players[0].Tag, 100f, new Vector3(0, 0, 0));
         foreach (var c in players) Phase(c, "InMatch");
         return Get<BotRoyale>(world, "Sim");
     }
@@ -137,6 +138,74 @@ public sealed partial class LivePlayerCombatTests
         }
         Assert.True(Get<bool>(a.Tag!, "VictorySent"));
         Assert.True(mate.Body.IsAlive);
+    }
+
+    [Fact]
+    public void ABotDrivesARealCarAndAMateRidesAlong()
+    {
+        using var f = WithBots();
+        var a = f.Add(1, default, mode: MatchMode.Duos);
+        var world = OpenLobby(f, a);
+        var sim = Drop(f, world, a);
+        Get<ConsoleSession>(a.Tag!, "DevConsole").Invulnerable = true;
+        ulong team = (ulong)Call(f.Service, "TeamGuid", a.Tag)!;
+        var mate = Assert.Single(sim.Bots, b => b.Team == team);
+        Step(f, world, 250);
+        // The mate is on the squad list with a colour of his own.
+        f.Recorder.Routed.Clear();
+        Step(f, world, 12);
+        Assert.Contains(f.Recorder.Routed, p => p.Packet.Length > 12 && p.Packet[1] == 0x13 && p.Packet[2] == 0x24 && BitConverter.ToUInt64(p.Packet, 4) == mate.Id);
+
+        var fleet = (VehicleFleet)Call(f.Service, "EnsureVehicleFleet", a, a.Tag, true)!;
+        SharedMatch(f).GetType().GetProperty("Fleet")!.SetValue(SharedMatch(f), fleet);
+        var stream = Get<MatchVehicleStream>(a.Tag!, "StreamedVehicles");
+        var ground = BotGround.Load(BotGround.DefaultPath);
+        var cars = fleet.Vehicles.Where(v => v.Definition.BaseId is 1 or 2 or 3 && ground.ToRoad(v.Position.X, v.Position.Z) < 30).ToArray();
+        var ride = cars[0];
+        // The player takes a car, and his mate gets in with him.
+        Assert.Equal(VehicleActionResult.Ok, fleet.TryEnter(ride.Guid, 1, 0, Environment.TickCount64 + 5000, out _, out _));
+        mate.Body.Move(ride.Position + new Vector3(2, 0, 0), 0);
+        f.Move(a, ride.Position);
+        typeof(BotRoyale).GetField("_humans", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(sim,
+            new BotHuman[] { new(1, team, ride.Position, default, false, true, false) });
+        ride.LastInteractionMs = 0;
+        Assert.True((bool)typeof(BotRoyale).GetMethod("GetIn", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(sim, [mate])!);
+        Assert.True(ride.SeatOf(mate.Id) > 0);
+        Step(f, world, 3);
+        Assert.Equal(ride.Guid, mate.Guest);
+        fleet.Evict(1);
+        Step(f, world, 2);
+        Assert.Equal(0ul, mate.Guest);
+        Assert.True(ride.IsEmpty);
+
+        string why = "";
+        MatchVehicle? car = null; RoyaleBot driver = sim.Bots.First(b => b.Body.IsAlive && b != mate);
+        foreach (var one in cars)
+        {
+            Vector3? goal = ground.NearestRoad(one.Position + new Vector3(500, 0, 300), 300) ?? ground.NearestRoad(one.Position - new Vector3(500, 0, 300), 300);
+            if (goal is null || BotGas.Flat(goal.Value, one.Position) < 250) continue;
+            driver.Body.Move(one.Position + new Vector3(2, 0, 0), 0);
+            driver.DriveTo = goal.Value;
+            f.Move(a, one.Position + new Vector3(12, 0, 0));
+            stream.NoteSpawned(one.Guid, one.Position);
+            Step(f, world, 10);
+            driver.Body.Move(one.Position + new Vector3(2, 0, 0), 0);
+            if (!driver.Body.IsAlive || !sim.Board(driver, new(one.Guid, one.Position, one.Yaw))) continue;
+            Vector3 from = one.Position;
+            f.Recorder.Routed.Clear();
+            for (int i = 0; i < 40 && driver.Ride is { Route: null }; i++) { Step(f, world, 1); Thread.Sleep(50); }
+            Step(f, world, 110);
+            if (driver.Ride is not null && Vector3.Distance(from, one.Position) > 20) { car = one; break; }
+            why += $" | {driver.Body.IsAlive} {driver.Act} ride {driver.Ride is not null} {Vector3.Distance(from, one.Position):0} {one.Definition.Name}";
+            driver = sim.Bots.First(b => b.Body.IsAlive && b != mate && b.Ride is null);
+        }
+        Assert.True(car is not null, $"{cars.Length} cars, {sim.Alive} alive {why}");
+        Assert.Equal(driver.Id, car!.DriverGuid);
+        Assert.Contains(f.Recorder.Routed, p => p.Packet.Length > 1 && p.Packet[1] == 0x70);                 // he is shown at the wheel
+        // Shot off the seat: the car stays, empty and nobody's.
+        driver.Body.Damage(20_000, 1);
+        Call(f.Service, "RoyaleBotFell", world, SharedMatch(f), driver, 1ul, 2425u, false);
+        Assert.True(car.IsEmpty && car.OwnerGuid == 0 && car.CoastingOwnerGuid == 0);
     }
 
     [Fact]

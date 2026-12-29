@@ -44,6 +44,9 @@ public sealed class RoyaleBot
     internal MouseTurn Mouse;
     /// <summary>The car he drives, or null on foot.</summary>
     public BotRide? Ride { get; internal set; }
+    /// <summary>The car of a real player he sits in as a passenger, or 0.</summary>
+    public ulong Guest { get; internal set; }
+    internal long NextWord;
     internal long NextDrive, CarUntil, HitByCar;
     internal Vector3 DriveTo;
     internal BotCar? Car;

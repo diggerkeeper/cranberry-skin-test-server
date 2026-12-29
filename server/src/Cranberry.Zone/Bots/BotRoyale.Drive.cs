@@ -13,6 +13,10 @@ public interface IBotCars
     void Leave(RoyaleBot bot);
     /// <summary>False once the car is wrecked, or somebody else drives it.</summary>
     bool Drives(RoyaleBot bot);
+    /// <summary>Takes a free seat in the car a real player of his squad drives; the car's id, or 0.</summary>
+    ulong Join(ulong human, RoyaleBot bot) => 0;
+    /// <summary>Where that car is, while the player still drives it.</summary>
+    BotCar? Carried(RoyaleBot bot) => null;
     /// <summary>True while a real player sits in it too.</summary>
     bool Shared(RoyaleBot bot) => false;
 }
@@ -125,6 +129,35 @@ public sealed partial class BotRoyale
         PutDown(bot, ride.Position + left * 1.9f);
         bot.Act = BotAct.Idle; bot.Goal = null; bot.NextThink = _now + 400;
         bot.ReadyToShoot = Math.Max(bot.ReadyToShoot, _now + 900);
+    }
+
+    /// <summary>The player of his squad waits in a car near by: get in.</summary>
+    private bool GetIn(RoyaleBot bot)
+    {
+        if (Cars is null || _now < bot.NextDrive) return false;
+        foreach (var human in _humans)
+        {
+            if (human.Team != bot.Team || !human.InVehicle || BotGas.Flat(human.Position, bot.Position) > 6 || human.Velocity.Length() > 4) continue;
+            bot.NextDrive = _now + 1500;
+            if (Cars.Join(human.Id, bot) is not (not 0 and var car)) return false;
+            if (bot.Busy != 0) Interrupt(bot);
+            bot.Guest = car; bot.Crouched = false; bot.JumpMs = 0; bot.Speed = 0; bot.Path = null; bot.Goal = null;
+            return true;
+        }
+        return false;
+    }
+
+    private void SitAlong(RoyaleBot bot)
+    {
+        if (Cars?.Carried(bot) is { } car)
+        {
+            bot.Velocity = default; bot.FloorY = car.Position.Y; bot.Look = bot.Heading = car.Yaw;
+            bot.Body.Move(car.Position + new Vector3(0, 0.35f, 0), car.Yaw);
+            return;
+        }
+        bot.Guest = 0; bot.NextDrive = _now + 2500; bot.NextThink = _now + 300; bot.Act = BotAct.Idle;
+        Cars?.Leave(bot);
+        PutDown(bot, bot.Position + new Vector3(MathF.Cos(bot.Look), 0, -MathF.Sin(bot.Look)) * 2);
     }
 
     private void Drive(RoyaleBot bot, float dt)

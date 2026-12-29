@@ -45,6 +45,7 @@ internal sealed class GamePanel : Form
         Red = Color.FromArgb(214, 62, 46), Green = Color.FromArgb(150, 186, 108);
 
     private readonly string _folder, _lang;
+    private readonly string? _root;
     private readonly int _game;
     private readonly KeyboardHook _hook;
     private readonly Stack<Page> _pages = new();
@@ -59,8 +60,9 @@ internal sealed class GamePanel : Form
     private (bool Still, bool AllRound) _altWanted, _altSet;     // off at every start, and not kept
     private bool _altBusy;
 
-    public GamePanel(string folder, int gameProcess)
+    public GamePanel(string folder, int gameProcess, string? root)
     {
+        _root = root;
         _folder = folder; _game = gameProcess;
         _lang = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
         string face = _lang == "zh" ? "Microsoft YaHei UI" : "Segoe UI";
@@ -115,6 +117,7 @@ internal sealed class GamePanel : Form
     private IReadOnlyList<Row> Main() =>
     [
         Act(T("快速开局", "Quick start", "Partie rapide"), "play quick", T("直达城镇", "straight to a town", "direct en ville"), accent: true),
+        Sub(T("人机大逃杀", "Bot battle royale", "Battle royale de bots"), Royale),
         Sub(T("比赛", "Match", "Partie"), Match),
         Sub(T("武器与物品", "Weapons and items", "Armes et objets"), Items),
         Sub(T("皮肤测试", "Skin testing", "Test de skins"), Skins),
@@ -122,6 +125,18 @@ internal sealed class GamePanel : Form
         Sub(T("载具", "Vehicles", "Véhicules"), Cars),
         Sub(T("假人与机器人", "Dummies and bots", "Mannequins et bots"), Bots),
         Sub(T("时间与天气", "Time and weather", "Heure et météo"), Sky),
+    ];
+
+    private IReadOnlyList<Row> Royale() =>
+    [
+        Act(T("开始：普通", "Start: normal", "Lancer : normal"), "play royale normal", T("2017 年段位分布", "the ranks of 2017", "rangs de 2017"), accent: true),
+        Act(T("开始：新手", "Start: novice", "Lancer : débutant"), "play royale novice", T("2016 年，多为铜银", "2016, mostly bronze and silver", "2016, surtout bronze et argent"), accent: true),
+        Flip(T("之后每局都带机器人", "Bots in every match", "Bots à chaque partie"), "botson", "play bots normal", "play bots off", T("关闭 = 普通单人测试", "off = the plain solo match", "non = partie seul")),
+        Act(T("不等倒计时，立刻跳伞", "Do not wait, drop now", "Sauter tout de suite"), "match start"),
+        Sub(T("观战", "Spectate", "Regarder"), Watch),
+        Sub(T("降落地点", "Landing place", "Lieu d'arrivée"), () => Places("play place ", T("随机城镇", "Random town", "Ville au hasard"))),
+        Act(T("放机器人语音的文件夹", "Folder for bot voices", "Dossier des voix"), OpenVoices, T("自己的 WAV 录音", "your own WAV clips", "vos propres WAV")),
+        Act(T("比赛状态", "Match status", "État de la partie"), "match status"),
     ];
 
     private IReadOnlyList<Row> Match() =>
@@ -257,15 +272,17 @@ internal sealed class GamePanel : Form
         Act(T("加满油", "Refuel", "Faire le plein"), "fuel 100"), Act(T("附近的载具", "Nearby vehicles", "Véhicules proches"), "cars"),
     ];
 
+    private IReadOnlyList<Row> Watch() =>
+    [
+        Act(T("下一个", "Next", "Suivant"), "spectate next"),
+        Act(T("上一个", "Previous", "Précédent"), "spectate prev"),
+        Act(T("自由视角", "Free camera", "Caméra libre"), "spectate free"),
+        Act(T("退出旁观", "Stop watching", "Quitter"), "spectate stop"),
+    ];
+
     private IReadOnlyList<Row> Bots() =>
     [
-        Sub(T("阵亡后旁观", "Spectate after death", "Observer après élimination"), () =>
-        [
-            Act(T("下一个", "Next", "Suivant"), "spectate next"),
-            Act(T("上一个", "Previous", "Précédent"), "spectate prev"),
-            Act(T("自由视角", "Free camera", "Caméra libre"), "spectate free"),
-            Act(T("退出旁观", "Stop watching", "Quitter"), "spectate stop"),
-        ]),
+        Sub(T("阵亡后旁观", "Spectate after death", "Observer après élimination"), Watch),
         Sub(T("动作演示", "Action demo", "Démo des gestes"), () =>
         [
             Act(T("循环全部", "Loop all", "Tout en boucle"), "bots demo"),
@@ -390,10 +407,30 @@ internal sealed class GamePanel : Form
     private void Run(string command)
     {
         if (command.Length == 0) return;
+        if (command == OpenVoices) { ShowVoices(); return; }
         if (!File.Exists(Path.Combine(_folder, "ready"))) { Say(T("请先进入大厅或地图", "Enter a lobby or match first", "Rejoignez d'abord le salon")); return; }
         if (command is AltOn or AltOff or FreeOn or FreeOff) { WantAlt(command); return; }
         if (_outbox.Count < 8) _outbox.Enqueue(command);
         Say("…");
+    }
+
+    private const string OpenVoices = "client voices";
+
+    /// <summary>Opens the folder the server reads the bots' clips from; the server writes the instructions into it.</summary>
+    private void ShowVoices()
+    {
+        if (_root is null) { Say(T("只在本地版可用", "Local edition only", "Édition locale seulement")); return; }
+        try
+        {
+            string folder = Path.Combine(_root, "bot-voices");
+            Directory.CreateDirectory(folder);
+            using var opened = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true });
+            Say(T("已打开。说明在 README.txt 里，放好后重启。", "Opened. README.txt explains it; restart afterwards.", "Ouvert. Voir README.txt ; redémarrez ensuite."));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            Say(ex.Message);
+        }
     }
 
     private void Say(string text) { _reply = text; Invalidate(); }

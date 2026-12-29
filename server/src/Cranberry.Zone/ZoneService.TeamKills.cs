@@ -39,6 +39,12 @@ public sealed partial class ZoneService
         // A new client needs the whole snapshot, including zero counts for a new match.
         // The roster must precede this: the native stat handler requires group membership.
         foreach (var member in roster.Members)
-            SendTeamMemberKills(connection, member, states[member.CharacterGuid]);
+        {
+            if (states.TryGetValue(member.CharacterGuid, out var one)) { SendTeamMemberKills(connection, member, one); continue; }
+            if (BotMates(state).FirstOrDefault(b => b.Id == member.CharacterGuid) is not { } bot) continue;
+            SendTunnel(connection, new PlayerKillCountUpdate(bot.Id, (uint)bot.Kills).WriteTo);
+            SendTunnel(connection, new GroupMemberUpdate(member).WriteTo);
+            SendTunnel(connection, BotHudStatus(state, bot).WriteTo);
+        }
     }
 }

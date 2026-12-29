@@ -5,10 +5,18 @@ using Cranberry.Zone.DevConsole;
 namespace Cranberry.Zone;
 
 public sealed record ProximityVoicePresence(string AccountId, ulong CharacterId, ulong MatchId, Vector3 Position, float Heading);
+/// <param name="Person">Always the same number for the same bot, so he keeps his voice.</param>
+/// <param name="Occasion">lobby, spot, hurt, help, kill, death or laugh.</param>
+public sealed record BotVoiceLine(ulong CharacterId, ulong MatchId, Vector3 Position, float Heading, int Person, string Occasion);
 public sealed record ProximityVoiceHud(string AccountId, ulong CharacterId, ulong MatchId, ulong[] Speakers);
 
 public sealed partial class ZoneService
 {
+    /// <summary>A bot says something: the voice host picks one of the owner's clips for it. Called on the listener thread.</summary>
+    public Action<BotVoiceLine>? BotSpoke { get; set; }
+    /// <summary>bots.json, voiceVolume.</summary>
+    public float BotVoiceVolume { get; } = (float)Bots.BotRules.Load(Path.Combine(Bots.BotRules.Folder, "bots.json"), out _).VoiceVolume;
+
     public const string VoiceHudWindow = "CRANBERRY_VOICE_HUD_V1";
     public const string VoiceHudPrefix = "@cranberry/voice/1;";
 
@@ -42,6 +50,11 @@ public sealed partial class ZoneService
             {
                 foreach (ulong id in view.Speakers.Distinct().Take(10))
                 {
+                    if (_royales.GetValueOrDefault(listener.MatchId)?.Sim.Find(id) is { } bot)
+                    {
+                        rows.Add(id.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|" + Uri.EscapeDataString(bot.Body.Name));
+                        continue;
+                    }
                     if (!byCharacter.TryGetValue(id, out var speaker) || speaker.MatchId != listener.MatchId
                         || !byAccount.ContainsKey(speaker.AccountId) || !names.TryGetValue(id, out string? name)
                         || !float.IsFinite(Vector3.DistanceSquared(listener.Position, speaker.Position))

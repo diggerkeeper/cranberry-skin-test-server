@@ -75,7 +75,7 @@ internal sealed partial class MainForm
             _tools = null;
             return;
         }
-        _tools ??= new GamePanel(folder, game.Id);
+        _tools ??= new GamePanel(folder, game.Id, _localRoot);
         _tools.Tick();
         // The panel's keyboard hook takes F8 before the game sees it. If Windows has dropped the
         // hook, the key still reaches this poll.

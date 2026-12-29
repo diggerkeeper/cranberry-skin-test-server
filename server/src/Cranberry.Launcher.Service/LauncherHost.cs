@@ -27,6 +27,7 @@ public sealed partial class LauncherHost : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly ZoneService _zone;
     private readonly VoiceRouter _voice;
+    private readonly BotVoices? _botVoices;
     private Task? _worldPump;
     private IReadOnlyDictionary<string, string> _presence = new Dictionary<string, string>();
     public LauncherHostOptions Options { get; }
@@ -45,6 +46,8 @@ public sealed partial class LauncherHost : IAsyncDisposable
         Options = LauncherHostOptions.Load(root);
         _zone = zone;
         _voice = new(Options.VoiceRangeMetres, Options.VoiceMaxSpeakers);
+        if (Options.ProximityVoiceEnabled) _botVoices = new(Path.Combine(root, BotVoices.FolderName), _voice, zone.BotVoiceVolume);
+        zone.BotSpoke = line => { if (_voice.ConnectionCount > 0) _botVoices?.Say(line); };
         var certificate = Options.Certificate(root);
         CertificateSha256 = certificate.GetCertHashString(System.Security.Cryptography.HashAlgorithmName.SHA256);
         _social = social ?? new(Path.Combine(root, "state", "launcher", "social.json"), Options.JoinCode, Options.OwnerCode, accounts);
@@ -330,6 +333,7 @@ public sealed partial class LauncherHost : IAsyncDisposable
         _overlayRequests.Writer.TryComplete();
         if (_overlayPump is not null) await _overlayPump;
         if (_worldPump is not null) await _worldPump;
+        _zone.BotSpoke = null; _botVoices?.Dispose();
         _voice.Close();
         await _app.StopAsync(); await _app.DisposeAsync(); _gate.Dispose(); _stop.Dispose();
     }

@@ -5,11 +5,13 @@ namespace Cranberry.Launcher;
 internal sealed partial class MainForm
 {
     private bool _startingLocalHost;
+    private string? _localRoot;
     private readonly CancellationTokenSource _localHostStop = new();
 
     internal void EnableLocalEdition(LocalEdition edition, CommunityChildSession? updateSession = null)
     {
         _startingLocalHost = true;
+        _localRoot = edition.Root;
         Text = "Cranberry Local";
         _status.Text = "Starting your local server...";
         _server.ReadOnly = _pin.ReadOnly = true;
