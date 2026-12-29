@@ -1,0 +1,185 @@
+using System.Diagnostics;
+using System.Numerics;
+using Cranberry.Zone.Bots;
+using Cranberry.Zone.Combat;
+using Cranberry.Zone.Loot;
+using Cranberry.Zone.Match;
+using Xunit.Abstractions;
+
+namespace Cranberry.Tests.Zone.Bots;
+
+[Collection("bots")]
+public sealed class BotRoyaleTests(ITestOutputHelper output)
+{
+    /// <summary>A flat field with optional walls.</summary>
+    internal sealed class Field(params (float X, float Z0, float Z1)[] walls) : IBotMap
+    {
+        public float? Terrain(float x, float z) => 0;
+        public float? Floor(float x, float z, float y) => 0;
+        private bool Hit(Vector3 a, Vector3 b)
+        {
+            foreach (var (x, z0, z1) in walls)
+            {
+                if ((a.X - x) * (b.X - x) > 0 || a.X == b.X) continue;
+                float z = a.Z + (b.Z - a.Z) * (x - a.X) / (b.X - a.X);
+                if (z >= z0 && z <= z1) return true;
+            }
+            return false;
+        }
+        public bool CanSee(Vector3 from, Vector3 to) => !Hit(from, to);
+        public bool CanWalk(Vector3 from, Vector3 to, out Vector3 reached) { bool ok = !Hit(from, to); reached = ok ? to with { Y = 0 } : from; return ok; }
+        public List<Vector3>? Path(Vector3 from, Vector3 to, int budget = 6000) => [to];
+    }
+
+    internal sealed class Floor : IBotLoot
+    {
+        public readonly Dictionary<object, BotLoot> Items = [];
+        public void Put(uint item, uint count, Vector3 at) { object key = new(); Items[key] = new(key, item, count, at); }
+        public void Near(Vector3 at, float radius, List<BotLoot> into) => into.AddRange(Items.Values.Where(i => Vector3.Distance(i.At, at) < radius));
+        public IReadOnlyList<(uint, uint)> Take(in BotLoot loot) => Items.Remove(loot.Key) ? [(loot.Item, loot.Count)] : [];
+    }
+
+    internal static BotPerson Man(int id, float skill, BotStyle style = BotStyle.Steady, float bold = 0.7f, RankedTier tier = RankedTier.Gold) =>
+        new(id, "Bot" + id, tier, skill, style, bold, 0.5f, 0.5f, (int)(1150 - skill * 740), 0.3f + skill * 0.6f, skill, skill, id * 37, "runner");
+
+    internal static RoyaleBot Make(ulong id, Vector3 at, float skill, ulong team = 0, bool armed = true, BotStyle style = BotStyle.Steady, float bold = 0.7f)
+    {
+        var bot = new RoyaleBot(Man((int)id, skill, style, bold), new PracticeTarget(id, (uint)id, at, new(0, 0, 0, 1), 10_000), team == 0 ? id : team, id * 977) { Landing = at };
+        return bot;
+    }
+
+    private static void Arm(BotRoyale match, RoyaleBot bot, uint gun = 2425)
+    {
+        match.Stow(bot, gun, 1); match.Stow(bot, BotArm.Of(gun).Ammo, 120);
+    }
+
+    /// <summary>One bot against a player who stands, or steps from side to side.</summary>
+    private static (int Shots, int Hits, long First) Duel(float skill, float distance, bool dodge, uint seed, int seconds = 12)
+    {
+        var match = new BotRoyale(new Field(), new Floor(), new(), seed);
+        var bot = Make(seed, new(0, 0, 0), skill);
+        match.Add(bot); match.Land(bot, 1000); Arm(match, bot);
+        int shots = 0, hits = 0; long first = 0;
+        Vector3 at = new(0, 0, distance);
+        float side = 1;
+        for (long now = 1000; now < 1000 + seconds * 1000; now += 100)
+        {
+            Vector3 v = default;
+            if (dodge) { if (now % 700 == 0) side = -side; v = new(side * 4.3f, 0, 0); at += v * 0.1f; }
+            foreach (var e in match.Tick(now, [new(9, 99, at, v, false, false, true)], BotGas.None))
+            {
+                if (e.Kind == BotEventKind.Shot) { shots++; if (first == 0) first = now; }
+                if (e.Kind == BotEventKind.HitHuman) hits++;
+            }
+        }
+        return (shots, hits, first);
+    }
+
+    [Fact]
+    public void AimFollowsSkillAndASideStepHelps()
+    {
+        float Rate(float skill, float distance, bool dodge)
+        {
+            int shots = 0, hits = 0;
+            for (uint s = 1; s <= 40; s++) { var r = Duel(skill, distance, dodge, s * 7); shots += r.Shots; hits += r.Hits; }
+            Assert.True(shots > 60, $"{shots} shots at skill {skill}");
+            return hits / (float)shots;
+        }
+        float novice = Rate(0.12f, 35, false), gold = Rate(0.45f, 35, false), royal = Rate(0.95f, 35, false);
+        float noviceDodge = Rate(0.12f, 35, true), goldDodge = Rate(0.45f, 35, true), royalDodge = Rate(0.95f, 35, true);
+        output.WriteLine($"35 m still: {novice:P0} {gold:P0} {royal:P0}; side-stepping: {noviceDodge:P0} {goldDodge:P0} {royalDodge:P0}; far 90 m gold {Rate(0.45f, 90, false):P0}");
+        Assert.True(novice < gold && gold < royal);
+        Assert.True(noviceDodge < novice * 0.7f && goldDodge < gold * 0.75f && royalDodge < royal);
+        Assert.InRange(gold, 0.1f, 0.6f);
+        Assert.True(royalDodge < 0.75f);
+    }
+
+    [Fact]
+    public void FiveBotsNeverFireTogetherAndOnlyTwoAtOnce()
+    {
+        var match = new BotRoyale(new Field(), new Floor(), new(), 5);
+        for (ulong i = 1; i <= 5; i++)
+        { var bot = Make(i, new(i * 6 - 18f, 0, 0), 0.45f, team: 7); match.Add(bot); match.Land(bot, 1000); Arm(match, bot); }
+        var firsts = new Dictionary<ulong, long>();
+        var recent = new List<(long At, ulong Bot)>();
+        for (long now = 1000; now < 40_000; now += 100)
+        {
+            foreach (var e in match.Tick(now, [new(9, 99, new(0, 0, 40), default, false, false, true)], BotGas.None))
+                if (e.Kind == BotEventKind.Shot) { firsts.TryAdd(e.Bot.Id, now); recent.Add((now, e.Bot.Id)); }
+            recent.RemoveAll(r => r.At < now - 1000);
+            Assert.True(recent.Select(r => r.Bot).Distinct().Count() <= 3, "more than two (and one hand-over) within a second");
+        }
+        output.WriteLine("first shots: " + string.Join(" ", firsts.OrderBy(f => f.Value).Select(f => f.Value - 1000)));
+        Assert.True(firsts.Count >= 2);
+        Assert.True(firsts.Values.Min() >= 1000 + 500, "nobody shoots before he had time to see and react");
+        Assert.Equal(firsts.Count, firsts.Values.Distinct().Count());
+    }
+
+    [Fact]
+    public void WallsStopEyesBulletsAndFeet()
+    {
+        var match = new BotRoyale(new Field((20, -200, 200)), new Floor(), new(), 5);
+        var bot = Make(3, new(0, 0, 0), 0.9f, style: BotStyle.Rusher, bold: 1);
+        match.Add(bot); match.Land(bot, 1000); Arm(match, bot);
+        for (long now = 1000; now < 60_000; now += 100)
+        {
+            var events = match.Tick(now, [new(9, 99, new(30, 0, 0), new(5, 0, 0), false, false, true)], BotGas.None);
+            Assert.DoesNotContain(events, e => e.Kind is BotEventKind.Shot);
+            Assert.True(bot.Position.X < 20.01f, "walked through the wall");
+        }
+    }
+
+    [Fact]
+    public void AnUnarmedBotTakesTheGunFirstAndArmsUp()
+    {
+        var floor = new Floor();
+        foreach (var (item, n, at) in new (uint, uint, Vector3)[] { (10, 1, new(8, 0, 3)), (1429, 30, new(9, 0, 3)), (1429, 30, new(9, 0, 4)), (1374, 1, new(-5, 0, 6)),
+            (1511, 12, new(-5, 0, 7)), (2168, 1, new(3, 0, -7)), (2121, 1, new(0, 0, 9)), (2424, 1, new(4, 0, 9)), (134, 1, new(5, 0, 5)),
+            (2215, 1, new(-3, 0, -3)), (2206, 1, new(-6, 0, -3)), (2207, 1, new(-7, 0, -3)), (2169, 1, new(2, 0, -9)), (2170, 1, new(1, 0, -9)), (2171, 1, new(1, 0, -8)), (2172, 1, new(0, 0, -8)) })
+            floor.Put(item, n, at);
+        var match = new BotRoyale(new Field(), floor, new(), 5);
+        var bot = Make(6, default, 0.6f);
+        match.Add(bot); match.Land(bot, 1000);
+        uint first = 0;
+        for (long now = 1000; now < 120_000; now += 100)
+        {
+            match.Tick(now, [new(9, 99, new(0, 0, 390), default, false, false, false)], BotGas.None);
+            if (first == 0 && bot.Held != 0) first = bot.Held;
+        }
+        output.WriteLine($"guns {string.Join(",", bot.Guns.Select(g => $"{g.Item}:{g.Magazine}+{g.Reserve}"))}, helmet {bot.HasHelmet}+{bot.Helmets}, armour {bot.Body.BodyArmourItemId}, pack {bot.Backpack}, shoes {bot.Shoes}, tape {bot.Tape} cloth {bot.Composite} scrap {bot.Scrap}, left {floor.Items.Count}");
+        Assert.Equal(BotArm.Ar15, first);
+        Assert.True(bot.Guns[0].Any && bot.Guns[1].Any && bot.HasHelmet && bot.Backpack != 0 && bot.Shoes == 2215);
+        Assert.Equal(2204u, bot.Body.BodyArmourItemId);      // made from the spare shoes and helmets
+    }
+
+    [Fact]
+    public void TheSniperIsAnIndependentRoll()
+    {
+        int with = 0, streak = 0, longest = 0;
+        for (ulong seed = 1; seed <= 4000; seed++)
+        {
+            var match = new BotRoyale(new Field(), new Floor(), new(), seed);
+            for (ulong i = 1; i <= 3; i++) match.Add(Make(i, default, 0.5f));
+            match.RollSniper();
+            if (match.Sniper != 0) { with++; streak = 0; } else longest = Math.Max(longest, ++streak);
+        }
+        Assert.InRange(with / 4000f, 0.26f, 0.31f);
+        Assert.True(longest > 8, "long dry spells happen, nothing is guaranteed");
+    }
+
+    [Fact]
+    public void RosterHasSixHundredPeopleAndTheAskedRanks()
+    {
+        var roster = BotRoster.Read(File.ReadLines(Path.Combine(BotRules.Folder, BotRoster.FileName)), out int skipped);
+        Assert.Equal((600, 0), (roster.Count, skipped));
+        var rules = BotRules.Load(Path.Combine(BotRules.Folder, "bots.json"), out var problem);
+        Assert.Null(problem);
+        var field = BotRoster.Draw(roster, rules, "normal", 149, 7);
+        Assert.Equal(149, field.Select(f => f.Name).Distinct().Count());
+        Assert.Equal(new[] { 27, 36, 45, 25, 13, 3 }, new[] { RankedTier.Bronze, RankedTier.Silver, RankedTier.Gold, RankedTier.Platinum, RankedTier.Diamond, RankedTier.Royalty }
+            .Select(t => field.Count(f => f.Tier == t)));
+        Assert.Equal(149, BotRoster.Draw(roster, rules, "novice", 149, 8).Count);
+        Assert.Equal(1, BotRoster.Read(["head", "1,A,Gold,50,Steady,1,2,3,900,5,6,7,8,any", "2,B,Wood,50,Steady,1,2,3,900,5,6,7,8,any"], out int bad).Count);
+        Assert.Equal(1, bad);
+    }
+}

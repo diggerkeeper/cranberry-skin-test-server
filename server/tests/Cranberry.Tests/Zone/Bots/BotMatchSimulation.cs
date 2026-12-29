@@ -1,0 +1,95 @@
+using System.Diagnostics;
+using System.Numerics;
+using Cranberry.Zone;
+using Cranberry.Zone.Bots;
+using Cranberry.Zone.Combat;
+using Cranberry.Zone.Gas;
+using Cranberry.Zone.Loot;
+using Cranberry.Zone.Match;
+using Xunit.Abstractions;
+
+namespace Cranberry.Tests.Zone.Bots;
+
+/// <summary>Whole matches on the real map with the real loot, much faster than real time.</summary>
+[Collection("bots")]
+public sealed class BotMatchSimulation(ITestOutputHelper output)
+{
+    internal sealed record World(BotMap Map, Z2LootLayout Loot, Z2DropPois Places);
+    internal static readonly Lazy<World> Shared = new(() =>
+    {
+        var land = AirdropTerrain.LoadDefault();
+        var map = new BotMap((x, z) => land.TryGetHeight(x, z, out float y) ? y : null, BotStructures.Load(BotStructures.DefaultPath), BotLand.Build(land).Height, Cranberry.Zone.World.Doors.Z2Doors.LoadDefault());
+        var spawns = Z2LootSpawns.LoadDefault();
+        return new(map, Z2LootLayout.Build(spawns, LootTables.LoadDefault(), 77), Z2DropPois.Build(spawns, new DropOptions()));
+    });
+
+    internal static (BotRoyale Match, GasSchedule Gas, BotGroundLoot Loot) Begin(int count, ulong seed, string field = "normal", int squad = 1)
+    {
+        var world = Shared.Value;
+        var rules = new BotRules();
+        var loot = new BotGroundLoot(world.Loot, new());
+        var match = new BotRoyale(world.Map, loot, rules, seed) { Squads = squad > 1 };
+        var roster = BotRoster.Read(File.ReadLines(Path.Combine(BotRules.Folder, BotRoster.FileName)), out _);
+        var settings = new GasSettings();
+        var people = BotRoster.Draw(roster, rules, field, count, seed);
+        var who = Enumerable.Range(0, count).Select(i => new DropParticipant((ulong)i + 1, (ulong)(i / squad) + 1)).ToArray();
+        var plan = PopulationMatchPlan.Create(world.Places, new DropOptions(), settings, true, seed, who, squad);
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 at = plan.Spawns.Players[(ulong)i + 1].Position;
+            var bot = new RoyaleBot(people[i], new PracticeTarget((ulong)i + 1, (uint)i + 1, at, new(0, 0, 0, 1), 10_000), (ulong)(i / squad) + 1, seed * 1000 + (ulong)i) { Landing = at };
+            match.Add(bot);
+            match.Land(bot, 1000);
+        }
+        match.RollSniper();
+        return (match, plan.Schedule, loot);
+    }
+
+    internal static BotGas GasAt(GasSchedule gas, long clock)
+    {
+        var active = gas.ActiveCircleAt(clock);
+        int phase = gas.PhaseIndexAt(clock);
+        if (phase == 0) return new(active.Centre, active.Radius, active.Centre, active.Radius, 9999, 0, 0);
+        var p = gas.Phase(phase);
+        return new(active.Centre, active.Radius, p.Target.Centre, p.Target.Radius, Math.Max(0, (p.ShrinkStartAtMs - clock) / 1000f),
+            gas.IsLethalAt(clock) ? (int)(gas.Settings.DamageForPhase(phase) * 1000 / gas.Settings.TickPeriodMs) : 0, phase);
+    }
+
+    [Theory]
+    [InlineData(11ul, false)]
+    [InlineData(12ul, true)]
+    [InlineData(13ul, true)]
+    public void AWholeMatch(ulong seed, bool followed)
+    {
+        var (match, gas, loot) = Begin(149, seed);
+        var times = new List<double>();
+        var curve = new List<string>();
+        int awake = 0, awakeMax = 0, shots = 0, human = 0; long now = 1000;
+        long end = gas.FinishedAtMs + 60_000;
+        var follow = match.Bots[0];
+        var stuck = new List<string>();
+        match.Stuck = (b, to) => stuck.Add($"{b.Act} {b.Id} path {b.Path is not null} at {b.Position:0.0} to {to:0.0} floor {Shared.Value.Map.Floor(b.Position.X, b.Position.Z, b.Position.Y)}");
+        for (; now < end && match.Alive > 1; now += 100)
+        {
+            // A spectator who hops from one living bot to the next keeps a full-detail circle busy all match long.
+            if (followed && !follow.Body.IsAlive) follow = match.Bots.First(b => b.Body.IsAlive);
+            var events = match.Tick(now, [], GasAt(gas, now), followed ? [follow.Position] : null);
+            times.Add(match.LastTickMs);
+            shots += events.Count(e => e.Kind == BotEventKind.Shot);
+            awake = match.Bots.Count(b => b.Awake && b.Body.IsAlive); awakeMax = Math.Max(awakeMax, awake);
+            if (now % 60_000 == 1000)
+            {
+                var alive = match.Bots.Where(b => b.Body.IsAlive).ToArray();
+                curve.Add($"{now / 60000}':{alive.Length} rifle {alive.Average(b => b.Guns[0].Any ? 100 : 0):0}% pump {alive.Average(b => b.Guns[1].Any ? 100 : 0):0}% helmet {alive.Average(b => b.HasHelmet ? 100 : 0):0}% vest {alive.Average(b => b.HasArmour ? 100 : 0):0}% spare {alive.Average(b => b.Helmets):0.0} awake {awake} phase {gas.PhaseIndexAt(now)}");
+            }
+        }
+        times.Sort();
+        foreach (var g in stuck.GroupBy(x => x.Split(' ')[0])) output.WriteLine($"stuck {g.Key}: {g.Count()}");
+        foreach (var g in stuck.GroupBy(x => x[..Math.Min(x.Length, x.IndexOf(" to "))]).OrderByDescending(g => g.Count()).Take(9)) output.WriteLine($"{g.Count()} x {g.First()}");
+        output.WriteLine(string.Join("\n", curve));
+        output.WriteLine($"seed {seed}: over after {now / 60000.0:0.0} min of {gas.FinishedAtMs / 60000.0:0.0}, winner {string.Join(",", match.Bots.Where(b => b.Body.IsAlive).Select(b => $"{b.Person.Name} {b.Person.Tier} {b.Kills} kills"))}");
+        output.WriteLine($"tick ms: median {times[times.Count / 2]:0.00}, 95% {times[times.Count * 95 / 100]:0.0}, 99% {times[times.Count * 99 / 100]:0.0}, max {times[^1]:0.0}; awake at most {awakeMax}, shots {shots}, unstick {match.Unstick}, loot {loot.Taken}, tiles {Shared.Value.Map.TileCount}");
+        Assert.True(match.Alive <= 3, $"{match.Alive} still alive");
+        Assert.InRange(now, 6 * 60_000, end);
+    }
+}

@@ -1,0 +1,156 @@
+using System.Numerics;
+using Cranberry.Zone.Combat;
+using Cranberry.Zone.Movement;
+
+namespace Cranberry.Zone.Bots;
+
+public enum BotAct { Idle, Loot, Fight, Cover, Heal, Flee, Search, Gas, Roam, Camp, Throw, Craft, Follow }
+
+/// <summary>What one bot carries, knows and does. Only <see cref="BotRoyale"/> changes it.</summary>
+public sealed class RoyaleBot
+{
+    public RoyaleBot(BotPerson person, PracticeTarget body, ulong team, ulong seed)
+    {
+        Person = person; Body = body; Team = team;
+        Random = new(seed);
+        StyleShift = Random.Unit();
+    }
+
+    public BotPerson Person { get; }
+    public PracticeTarget Body { get; }
+    public ulong Id => Body.WorldGuid;
+    public ulong Team { get; internal set; }
+    public BotRandom Random;
+    public float StyleShift { get; }
+
+    // body
+    public Vector3 Position => Body.Position;
+    public Vector3 Velocity { get; internal set; }
+    /// <summary>The way the feet go; <see cref="Look"/> is the way the gun points.</summary>
+    public float Heading { get; internal set; }
+    public float Look { get; internal set; }
+    public float Pitch { get; internal set; }
+    public float Speed { get; internal set; }
+    public bool Crouched { get; internal set; }
+    public bool Airborne => JumpMs > 0 || Falling;
+    public bool Falling { get; internal set; }
+    internal float JumpMs;
+    internal float FloorY;
+    public bool Sprinting => Speed > 5.2f;
+    public float Eyes => Crouched ? 1.05f : 1.6f;
+    public float Height => Crouched ? 1.25f : 1.8f;
+    public Vector3 Eye => Position + new Vector3(0, Eyes, 0);
+
+    // gear: 0 long gun, 1 shotgun, 2 side arm, bow or blade
+    public readonly BotGun[] Guns = new BotGun[3];
+    public int Hand { get; internal set; } = 2;
+    public uint Held => Guns[Hand].Item;
+    public BotArm Arm => BotArm.Of(Held);
+    public uint Backpack { get; internal set; }
+    public bool MilitaryPack { get; internal set; }
+    public uint Shoes { get; internal set; }
+    public FootwearTier ShoeTier => Footwear.TierFor(Shoes);
+    public int Helmets { get; internal set; }        // spare ones, in the pack
+    public uint SpareHelmet { get; internal set; }
+    public int Kits { get; internal set; }
+    public int Bandages { get; internal set; }
+    public int Frags { get; internal set; }
+    public int Smokes { get; internal set; }
+    public int Tape { get; internal set; }
+    public int Composite { get; internal set; }
+    public int Scrap { get; internal set; }
+    public bool HasHelmet => Body.HelmetItemId != 0 && Body.Armour.HelmetIntact;
+    public bool HasArmour => Body.BodyArmourItemId != 0 && Body.Armour.BodyAbsorbsLeft > 0;
+    public int Kills { get; internal set; }
+
+    // mind
+    public BotAct Act { get; internal set; }
+    public Vector3? Goal { get; internal set; }
+    public ulong Target { get; internal set; }
+    public bool TargetVisible { get; internal set; }
+    public Vector3 LastSeen { get; internal set; }
+    public long LastSeenMs { get; internal set; }
+    public bool Awake { get; internal set; }          // full detail
+    internal long AwakeUntil, NextThink, NextLook, ReadyToShoot, NextShot, BusyUntil, UnderFireMs, NextGesture, StuckSince, SpottedMs, ActSince, NextGrenade, DownedAt, NextGlance;
+    internal float Glance, Rest;
+    internal int Busy;                                // 0 none, 1 reload, 2 heal, 3 pickup, 4 craft, 5 throw
+    internal readonly Dictionary<ulong, float> Awareness = [];
+    internal ulong HitBy;
+    internal Vector3 HitFrom;
+    internal float Kick, AimYaw, AimPitch, DriftYaw, DriftPitch;
+    internal int Burst;
+    internal float Side = 1;
+    internal long LegUntil;
+    internal List<Vector3>? Path;
+    internal int PathAt;
+    internal Vector3 PathGoal, StuckAt;
+    internal int StuckCount, Lost, Detours;
+    internal Vector3? Detour;
+    internal long DetourUntil;
+    internal BotLoot? Wanted;
+    internal readonly Dictionary<object, long> Ignored = [];
+    internal float HealLeft;
+    internal float Bleed;
+    internal long NextSecond;
+    internal double Debt;                              // abstract time not simulated yet
+    public Vector3 Landing { get; internal set; }
+
+    /// <summary>0..1; anger, fear and being shot at pull it down, calm people less.</summary>
+    internal float Calm(long now)
+    {
+        float hurt = 1 - Body.Health / (float)Body.MaxHealth;
+        float fire = now - UnderFireMs < 2500 && UnderFireMs != 0 ? 1 : 0;
+        return Math.Clamp(1 - (1 - Person.Nerves) * (0.35f + 0.55f * fire + 0.35f * hurt), 0.05f, 1);
+    }
+
+    public int BestGun(float distance)
+    {
+        int best = 2; float worth = -1;
+        for (int i = 0; i < 3; i++)
+        {
+            if (!Guns[i].Usable) continue;
+            var arm = BotArm.Of(Guns[i].Item);
+            float value = arm.Kind switch
+            {
+                ArmKind.Shotgun => distance < 9 ? 130 : distance < 14 ? 85 : 3,
+                ArmKind.Sniper => distance > 55 ? 125 : 40,
+                ArmKind.Melee => distance < 3 ? 40 : 2,
+                _ => arm.Worth * (distance > arm.Range ? 0.4f : 1),
+            };
+            if (Guns[i].Magazine == 0 && arm.Clip > 0) value *= 0.55f;
+            if (value > worth) { worth = value; best = i; }
+        }
+        return best;
+    }
+
+    public bool Armed => Guns.Any(g => g.Usable && BotArm.Of(g.Item).Kind > ArmKind.Melee);
+    public float GearScore => Guns.Max(g => g.Usable ? BotArm.Of(g.Item).Worth : 0) / 100f + (HasHelmet ? 0.5f : 0) + (HasArmour ? 0.4f : 0);
+}
+
+/// <summary>Something on the floor. <paramref name="Key"/> is the host's own handle.</summary>
+public readonly record struct BotLoot(object Key, uint Item, uint Count, Vector3 At, bool Bag = false);
+
+public interface IBotLoot
+{
+    void Near(Vector3 at, float radius, List<BotLoot> into);
+    /// <summary>Takes it for good, or returns nothing when somebody was faster. A bag gives its whole content.</summary>
+    IReadOnlyList<(uint Item, uint Count)> Take(in BotLoot loot);
+}
+
+/// <summary>A real player as the bots meet him.</summary>
+public readonly record struct BotHuman(ulong Id, ulong Team, Vector3 Position, Vector3 Velocity, bool Crouched, bool InVehicle,
+    bool Vulnerable, float ShoeNoise = 1);
+
+/// <summary>The ring now, the ring it is heading for, and when it starts to move.</summary>
+public readonly record struct BotGas(Vector3 Centre, float Radius, Vector3 NextCentre, float NextRadius, float SecondsLeft, int DamagePerSecond, int Phase)
+{
+    public static BotGas None { get; } = new(default, float.MaxValue, default, float.MaxValue, float.MaxValue, 0, 0);
+    public bool Outside(Vector3 at) => Flat(at, Centre) > Radius;
+    public static float Flat(Vector3 a, Vector3 b) => MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));
+}
+
+public enum BotEventKind { Shot, Swap, Dress, Reload, ReloadEnd, Heal, HealEnd, Emote, EmoteEnd, Throw, Explode, Smoke, Pickup, Died, HitHuman, Stance, Door, Say }
+
+/// <summary>Something others can see or feel. Shots: At is the aim point. HitHuman: Head and Body pellets landed on Other.</summary>
+public readonly record struct BotEvent(BotEventKind Kind, RoyaleBot Bot, Vector3 At = default, ulong Other = 0, uint Item = 0,
+    int Head = 0, int Body = 0, float Distance = 0, string Text = "");

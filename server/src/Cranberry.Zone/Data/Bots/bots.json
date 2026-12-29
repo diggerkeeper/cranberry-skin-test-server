@@ -1,0 +1,20 @@
+{
+  "_": "Numbers of the bot battle royale. Edit and restart; a broken file falls back to the built-in values.",
+  "ranks": {
+    "_": "Share of each rank in percent. Known: pre-season 3 (2017) royalty about 2 %, gold the largest group; pre-season 1 (2016) bronze+silver about 85 %, royalty 0.5 %. The other shares are estimates.",
+    "normal": { "Bronze": 18, "Silver": 24, "Gold": 30, "Platinum": 17, "Diamond": 9, "Royalty": 2 },
+    "novice": { "Bronze": 50, "Silver": 35, "Gold": 9, "Platinum": 3.5, "Diamond": 2, "Royalty": 0.5 }
+  },
+  "sniperPerMatch": 0.286,
+  "matchPlayers": 150,
+  "lobbySeats": 8,
+  "maxAttackersPerPlayer": 2,
+  "fullDetailMetres": 400,
+  "viewMetres": 420,
+  "maxVisibleBots": 60,
+  "sightMetres": 200,
+  "tickBudgetMs": 12,
+  "skins": { "5": 50, "6": 19, "7": 30, "8": 1 },
+  "drivers": 0.05,
+  "voiceVolume": 1.0
+}

@@ -7,13 +7,14 @@ using Xunit.Abstractions;
 
 namespace Cranberry.Tests.Zone.Bots;
 
+[Collection("bots")]
 public sealed class BotMapTests(ITestOutputHelper output)
 {
     private static readonly Lazy<(BotMap Map, BotStructures Built, AirdropTerrain Land)> World = new(() =>
     {
         var land = AirdropTerrain.LoadDefault();
         var built = BotStructures.Load(BotStructures.DefaultPath);
-        return (new BotMap((x, z) => land.TryGetHeight(x, z, out float y) ? y : null, built, BotLand.Build(land).Height), built, land);
+        return (new BotMap((x, z) => land.TryGetHeight(x, z, out float y) ? y : null, built, BotLand.Build(land).Height, Cranberry.Zone.World.Doors.Z2Doors.LoadDefault()), built, land);
     });
 
     [Fact]
