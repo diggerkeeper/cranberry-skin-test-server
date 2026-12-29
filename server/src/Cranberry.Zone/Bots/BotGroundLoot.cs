@@ -8,7 +8,7 @@ namespace Cranberry.Zone.Bots;
 /// use. What a bot takes is gone for everybody, and what a player took no bot can take.
 /// </summary>
 public sealed class BotGroundLoot(Z2LootLayout layout, SharedLootClaims claims, Action<LootStreamKey>? retire = null,
-    Action<Vector3, float, List<BotLoot>>? dropped = null, Func<BotLoot, IReadOnlyList<(uint, uint)>?>? takeDropped = null) : IBotLoot
+    Action<Vector3, float, List<BotLoot>>? dropped = null, Func<BotLoot, Func<uint, bool>?, IReadOnlyList<(uint, uint)>?>? takeDropped = null) : IBotLoot
 {
     private readonly int[] _near = new int[56];
     private readonly LootClusterItem[] _boxes = new LootClusterItem[8];
@@ -41,9 +41,9 @@ public sealed class BotGroundLoot(Z2LootLayout layout, SharedLootClaims claims, 
         dropped?.Invoke(at, radius, into);
     }
 
-    public IReadOnlyList<(uint Item, uint Count)> Take(in BotLoot loot)
+    public IReadOnlyList<(uint Item, uint Count)> Take(in BotLoot loot, Func<uint, bool>? wants = null)
     {
-        if (loot.Key is not LootStreamKey key || loot.Bag || key.Kind == LootStreamKeyKind.Dropped) return takeDropped?.Invoke(loot) ?? [];
+        if (loot.Key is not LootStreamKey key || loot.Bag || key.Kind == LootStreamKeyKind.Dropped) return takeDropped?.Invoke(loot, wants) ?? [];
         uint count = claims.RemainingCount(key, loot.Count);
         if (count == 0 || !claims.TryClaim(key)) return [];
         Taken++;

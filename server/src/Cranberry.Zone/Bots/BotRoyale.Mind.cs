@@ -27,7 +27,52 @@ public sealed partial class BotRoyale
         if (_now < bot.NextSecond) return;
         bot.NextSecond = _now + 1000;
         Suffer(bot, 1);
+        if (bot.Body.IsAlive) Outfit(bot);
     }
+
+    /// <summary>
+    /// A minute or two after landing nearly everybody has what a player has by then: a rifle, a shotgun, a helmet,
+    /// a spare one, tape and the small things. Whatever the houses round him did not hold he finds now, out of sight.
+    /// </summary>
+    private void Outfit(RoyaleBot bot)
+    {
+        if (bot.Outfitted || _now < bot.OutfitAt || bot.TargetVisible || bot.Busy != 0) return;
+        // Nobody's helmet or rifle appears out of nothing in front of a player.
+        foreach (var human in _humans) if (BotGas.Flat(human.Position, bot.Position) < 60) { bot.OutfitAt = _now + 5000; return; }
+        bot.Outfitted = true;
+        ref var r = ref bot.Random;
+        void Give(int slot, uint item, int spare)
+        {
+            var arm = BotArm.Of(item);
+            bot.Guns[slot] = new() { Item = item, Magazine = arm.Clip, Reserve = Math.Max(spare, _ammo.GetValueOrDefault((bot.Id, arm.Ammo))) };
+            _ammo.Remove((bot.Id, arm.Ammo));
+        }
+        uint liked = LikesAk(bot) ? BotArm.Ak47 : BotArm.Ar15;
+        if (!bot.Guns[0].Any || bot.Guns[0].Item == BotArm.Ak47 && liked == BotArm.Ar15) Give(0, liked, 60 + r.Range(61));
+        if (!bot.Guns[1].Any) Give(1, BotArm.Pump, 10 + r.Range(15));
+        if (bot.Guns[2].Item == 0 && r.Chance(0.55f))
+        {
+            uint[] some = [BotArm.Recurve, BotArm.Crossbow, BotArm.Magnum, BotArm.Magnum, BotArm.M1911, BotArm.M9, BotArm.Machete];
+            Give(2, some[r.Range(some.Length)], 8 + r.Range(20));
+        }
+        if (!bot.HasHelmet && !r.Chance(0.05f)) Wear(bot, SomeHelmet(bot));
+        if (bot.SpareHelmet == 0) bot.SpareHelmet = SomeHelmet(bot);
+        bot.Helmets = Math.Max(bot.Helmets, r.Chance(0.25f) ? 0 : 1 + r.Range(2));
+        if (bot.Backpack == 0) bot.Backpack = (uint)(2112 + r.Range(6));
+        bot.Tape = Math.Max(bot.Tape, 1 + r.Range(2));
+        bot.Composite += r.Range(4); bot.Scrap += r.Range(3);
+        bot.Bandages = Math.Max(bot.Bandages, 3 + r.Range(5));
+        if (r.Chance(0.6f)) bot.Kits = Math.Max(bot.Kits, 1 + r.Range(2));
+        if (r.Chance(0.45f)) bot.Frags = Math.Max(bot.Frags, 1 + r.Range(2));
+        if (r.Chance(0.2f)) bot.Smokes = Math.Max(bot.Smokes, 1);
+        int hand = bot.BestGun(30);
+        if (hand != bot.Hand) Draw(bot, hand); else _events.Add(new(BotEventKind.Swap, bot, Item: bot.Held));
+        _events.Add(new(BotEventKind.Dress, bot));
+    }
+
+    /// <summary>About one in six swears by the AK; everybody else carries the AR.</summary>
+    private static bool LikesAk(RoyaleBot bot) => bot.Person.Look % 100 < 16;
+    private static uint SomeHelmet(RoyaleBot bot) => bot.Person.Look % 7 == 0 ? 2170u : 2168u;
 
     private void Suffer(RoyaleBot bot, float seconds)
     {
@@ -132,19 +177,27 @@ public sealed partial class BotRoyale
 
     private void Listen(RoyaleBot bot)
     {
-        foreach (var (at, radius, source, team, shot) in _noises)
+        // The nearest noise counts, not the first one: a car that comes past, steps behind him.
+        float old = bot.Target != 0 ? Vector3.Distance(bot.LastSeen, bot.Position) : 9999, nearest = float.MaxValue; int pick = -1;
+        for (int i = 0; i < _noises.Count; i++)
         {
-            if (team == bot.Team || source == bot.Id) continue;
-            float far = Vector3.Distance(at, bot.Position);
-            if (far > radius) continue;
+            var noise = _noises[i];
+            if (noise.Team == bot.Team || noise.Source == bot.Id) continue;
+            float d = Vector3.Distance(noise.At, bot.Position);
+            if (d <= noise.Radius && d < nearest) { nearest = d; pick = i; }
+        }
+        if (pick < 0) return;
+        {
+            var (at, _, source, _, shot) = _noises[pick];
+            float far = nearest;
             // A direction, not a position. Distant fights interest only those who live off them.
-            if (shot && far > 90 && bot.Person.Style is not (BotStyle.Rusher or BotStyle.ThirdParty) && !bot.Random.Chance(0.08f)) continue;
-            if (bot.Target != 0 && _now - bot.LastSeenMs < 3000) continue;
+            if (shot && far > 90 && bot.Person.Style is not (BotStyle.Rusher or BotStyle.ThirdParty) && !bot.Random.Chance(0.08f)) return;
+            // He stays with the one he is after, unless somebody else is suddenly much closer.
+            if (bot.Target != 0 && bot.Target != source && _now - bot.LastSeenMs < 3000 && !(far < 50 && far < old * 0.6f)) return;
             float error = far * (shot ? 0.14f : 0.22f);
             bot.Target = source; bot.LastSeenMs = _now - 1500;
             bot.LastSeen = at + new Vector3(bot.Random.Bell() * error, 0, bot.Random.Bell() * error);
             if (far < 45) { bot.Awareness[source] = MathF.Max(bot.Awareness.GetValueOrDefault(source), 0.4f); bot.NextThink = Math.Min(bot.NextThink, _now + 350); }
-            return;
         }
     }
 
@@ -214,6 +267,22 @@ public sealed partial class BotRoyale
             else if (_humans.Any(h => h.Team == bot.Team && h.InVehicle && h.Velocity.Length() < 4 && BotGas.Flat(h.Position, bot.Position) < 22)) score[(int)BotAct.Follow] = 105;
         }
 
+        if (!fighting && !alarmed && safe && gas < 60 && health > 0.6f && Leader(bot) is null && Drawn(bot))
+        {
+            // On the way to the noise: closer and closer, then he looks for whoever is left.
+            if (bot.Target == 0) { bot.LastSeen = bot.Lure!.Value; bot.LastSeenMs = _now - 5000; }
+            score[(int)BotAct.Search] = MathF.Max(score[(int)BotAct.Search], 74);
+        }
+        else if (fighting || alarmed) bot.Lure = null;
+
+        if (_now < bot.ShockUntil)
+        {
+            foreach (var plan in (ReadOnlySpan<BotAct>)[BotAct.Loot, BotAct.Roam, BotAct.Drive, BotAct.Follow, BotAct.Craft, BotAct.Camp, BotAct.Heal]) score[(int)plan] = 0;
+            if (!outsideNow) score[(int)BotAct.Gas] *= 0.25f;
+            var then = bot.Shock switch { BotShock.Cover => BotAct.Cover, BotShock.Panic => BotAct.Flee, _ => fighting && armed ? BotAct.Fight : BotAct.Search };
+            score[(int)then] = MathF.Max(score[(int)then], 60) + 60;
+        }
+
         // Changing one's mind costs something, so nobody dithers between two equal ideas.
         if (bot.Act != BotAct.Idle) score[(int)bot.Act] += 9;
         var act = BotAct.Roam; float top = float.MinValue;
@@ -238,7 +307,7 @@ public sealed partial class BotRoyale
             case BotAct.Roam:
                 if (bot.Goal is not { } far || BotGas.Flat(far, bot.Position) < 6) bot.Goal = Somewhere(bot);
                 break;
-            case BotAct.Search: bot.Goal = bot.LastSeen; break;
+            case BotAct.Search: bot.Goal = bot.Target == 0 && bot.Lure is { } noise ? noise : bot.LastSeen; break;
             case BotAct.Cover or BotAct.Flee or BotAct.Heal:
                 if (bot.Goal is null || _now - bot.ActSince > 5000 && act != BotAct.Heal && bot.TargetVisible)
                 {
@@ -349,18 +418,19 @@ public sealed partial class BotRoyale
         if (loot.Bag) return 62;
         uint item = BotArm.Canonical(loot.Item);
         var arm = BotArm.Of(item);
-        bool ak = bot.Person.Look % 100 < 27;      // about a quarter of them swear by the AK
+        bool ak = LikesAk(bot);
         if (arm.Kind == ArmKind.Sniper) return bot.Id == Sniper && bot.Guns[0].Item != item ? 110 : 0;
         if (arm.Kind == ArmKind.Rifle)
         {
-            if (!bot.Guns[0].Any) return 100;
+            if (!bot.Guns[0].Any) return item == BotArm.Ar15 || ak ? 100 : 60;      // an AK only until he finds his AR
             if (BotArm.Of(bot.Guns[0].Item).Kind != ArmKind.Rifle) return 0;
             uint liked = ak ? BotArm.Ak47 : BotArm.Ar15;
-            return item == liked && bot.Guns[0].Item != liked ? 38 : 0;
+            return item == liked && bot.Guns[0].Item != liked ? 66 : 0;
         }
-        if (arm.Kind == ArmKind.Shotgun) return bot.Guns[1].Any || bot.StyleShift > 0.9f ? 0 : 82;
+        if (arm.Kind == ArmKind.Shotgun) return bot.Guns[1].Any ? 0 : 92;
         if (arm.Kind is ArmKind.Pistol or ArmKind.Bow or ArmKind.Melee)
-            return arm.Worth > BotArm.Of(bot.Guns[2].Item).Worth && !bot.Guns[0].Any ? arm.Worth + 22 : 0;
+            // With a rifle in hand the third place is for fun: a bow, a magnum.
+            return arm.Worth <= BotArm.Of(bot.Guns[2].Item).Worth ? 0 : !bot.Guns[0].Any ? arm.Worth + 22 : arm.Kind != ArmKind.Melee && !bot.Guns[2].Any ? 24 : 0;
         if (bot.Guns.Any(g => g.Any && BotArm.Of(g.Item).Ammo == item))
         {
             int reserve = bot.Guns.Where(g => BotArm.Of(g.Item).Ammo == item).Sum(g => g.Reserve);
@@ -376,8 +446,8 @@ public sealed partial class BotRoyale
         {
             2424 => bot.Kits < 3 ? 46 - bot.Kits * 8 : 0,
             2423 => bot.Bandages < 8 ? 24 : 0,
-            134 => bot.Tape < 1 + (bot.HasArmour ? 0 : 1) ? 26 : 0,
-            65 => bot.Frags < 2 ? 22 : 0,
+            134 => bot.Tape < 2 ? 26 : 0,
+            65 => bot.Frags < 3 ? 24 : 0,
             2236 => bot.Smokes < 1 ? 14 : 0,
             _ => 0,
         };
@@ -399,13 +469,17 @@ public sealed partial class BotRoyale
 
     private void PickUp(RoyaleBot bot, in BotLoot loot)
     {
-        var got = _loot.Take(loot);
+        var got = _loot.Take(loot, item => WantsFromBag(bot, item));
+        if (loot.Bag) bot.Ignored[loot.Key] = _now + 600_000;
         if (got.Count == 0) { bot.Ignored[loot.Key] = _now + 60_000; return; }
         bool dress = false;
         foreach (var (item, count) in got) dress |= Stow(bot, item, count);
         if (dress) _events.Add(new(BotEventKind.Dress, bot));
         if (bot.Ignored.Count > 60) bot.Ignored.Clear();
     }
+
+    private bool WantsFromBag(RoyaleBot bot, uint item) => Want(bot, new(item, item, 1, bot.Position)) > 0
+        || item is 3500 && bot.Composite < 4 || item is 3499 && bot.Scrap < 2;
 
     /// <summary>Puts a found thing where it belongs. True when it changes how he looks.</summary>
     public bool Stow(RoyaleBot bot, uint item, uint count)
@@ -484,6 +558,7 @@ public sealed partial class BotRoyale
     private void Draw(RoyaleBot bot, int hand)
     {
         if (bot.Hand == hand) return;
+        Release(bot);
         if (bot.Busy == 1) Interrupt(bot);
         bot.Hand = hand;
         bot.ReadyToShoot = Math.Max(bot.ReadyToShoot, _now + 550);
@@ -492,6 +567,7 @@ public sealed partial class BotRoyale
 
     private void Start(RoyaleBot bot, int what, int ms)
     {
+        Release(bot);
         bot.Busy = what; bot.BusyUntil = _now + ms;
     }
 

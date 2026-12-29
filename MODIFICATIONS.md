@@ -183,3 +183,13 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 - `ZoneService.BotDemo.cs`: `/bots demo` shows the actions one by one.
 - `Cranberry.Launcher.Service/BotVoices.cs`, `Voice/VoiceRouter.cs`: bots speak the owner's own WAV clips over proximity voice.
 - `ZoneService.VehicleExplosions.cs`, `Teams.cs`, `TeamKills.cs`, `LocalPlay.cs`, `Studio.cs`: bots in wrecks, in squads, on the kill list and in the panel.
+
+## Bot fixes (skin.33)
+- `tools/world/bot_structures.py`, `Data/Bots/z2-structures.bin`, `Bots/BotStructures.cs`: floors, pavements and raised roads are known, so bots no longer sink into them; bots keep a shoulder's width off walls.
+- `Bots/BotRoyale.Body.cs`, `ZoneService.BotRoyale.cs`, `ZoneService.Bots.cs`: trigger down and up are separate, which stops the AK stutter; shots only standing or at the aimed walk.
+- `ZoneService.BotRoyale.cs`: death bags match what the bot carried and always hold bandages; bots dive at a player's speed; the lobby crowd walks freely; no ghillie suits in it.
+- `Cranberry.Launcher/GamePanel.cs`: F8 in exclusive full screen takes the game to its window with its own Alt+Enter while the menu is open, and back afterwards.
+- `Bots/BotRoyale*.cs`: reactions to a hit, to long fights and to passing cars; side steps look for free ground and cover; nobody stands in anybody else; the field halves by the first gas; shotguns and ARs for nearly everybody; cars late in the match. See `server/docs/bot-royale.md`.
+- `ZoneService.Endgame.cs`: "Only N remain" at 100, 50, 25, 10, 5, 3 and 2 in matches with bots, the counter always.
+- `ZoneService.cs`, `ZoneService.WorldStreaming.cs`, `ZoneService.Doors.cs`: above 38 m/s no new doors and loot are built. A flight over a town created and destroyed thousands of doors a minute and slowed the game down.
+- `Loot/LootStreamOptions.cs`, `ZoneService.cs`: [F] works from 4.5 m (was 3), the server accepts 6 m (was 4), and several pick-ups in a row share one refresh of the client's list.

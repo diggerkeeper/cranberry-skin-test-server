@@ -168,7 +168,7 @@ produced it (S1 §2.3: "the env-var convention leaves no record of what a sessio
 | `maxEvictions` | `CRANBERRY_LOOT_MAX_EVICTIONS` | `64` | D73 | the owner's eviction ceiling |
 | `panelRadius` | `CRANBERRY_LOOT_PANEL_RADIUS` | `2` | D70 | the f8 01 proximity panel's disc |
 | `panelRows` | `CRANBERRY_LOOT_PANEL_ROWS` | `32` | D70 | the panel's row cap |
-| `pickupReach` | `CRANBERRY_LOOT_PICKUP_REACH` | `4` | D73 | how far a pickup may reach |
+| `pickupReach` | `CRANBERRY_LOOT_PICKUP_REACH` | `6` | D73 | how far a pickup may reach |
 | `spawnChance` | `CRANBERRY_LOOT_SPAWN_CHANCE` | `0` | D270 | one flat gate for every family, overriding the file's five; 0 = use the file |
 | `armourRules` | `CRANBERRY_LOOT_ARMOUR_RULES` | `true` | D275 | the 2017-06-29 laminated-armour rules: 5 % world chance, 250 m apart, 3 per map square |
 | `armourChance` | `CRANBERRY_LOOT_ARMOUR_CHANCE` | `0.05` | D275 | the vest's world spawn chance; retail cut it from 10 % to 5 % |

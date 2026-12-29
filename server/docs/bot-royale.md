@@ -28,7 +28,17 @@ Bots within 400 m of a player or a spectator's camera run in full detail; the ot
 - **Aim.** A bullet goes where the bot really points. Lag, sway, recoil and nerves decide that; no dice are thrown, so a side step makes it miss.
 - **Turning.** `MouseTurn` gives every turn a run-up, a top speed (150 to 280 degrees a second by skill in a fight) and a braking end.
 - **Fairness.** At most two shoot at one player at a time (`maxAttackersPerPlayer`), and they take turns.
-- **Cars.** `drivers` of the bots take a parked car when the way is long, keep to the roads and go round wrecks. A squad mate gets into the player's car.
+- **Shooting.** Only on the ground, standing, crouched or at the walk behind the sights (run speed times 0.35). A change of place is a run without shots.
+- **The trigger.** `Trigger` goes out at the first shot of a string and `Release` after the last one, as a player's client reports them. Start and stop in one instant cut an automatic rifle's loop and the AK stuttered.
+- **The drop.** Everybody starts when the first player is through the loading screen and dives at 36 to 48 m/s; a player looking down makes about 44.
+- **The lobby.** Bots stand and walk anywhere between the spawn points. They are `Falling` for the simulation only; `Airborne` is what the client is told.
+- **The bag.** Guns and helmet with their skins, what is left of the ammunition, always bandages, often a kit, some odds and ends. A bot that searches a bag takes what it needs and leaves the rest.
+- **Floors.** `z2-structures.bin` also holds floors, pavements and raised roads. Without them bots stood on the terrain below and looked sunk in. Their blocks carry flag 2: no obstacle to a car.
+- **What they carry.** One to two minutes after landing `Outfit` gives everybody what a player has by then: a shotgun, an AR (one in six swears by the AK), a helmet, one or two spare ones, tape, bandages, often a third weapon. Never within 60 m of a real player.
+- **How many are left.** `Crowded` compares the living with a curve that halves the field when the first gas starts to move, another number every match. While too many are left, distant bots go and look for each other. Fights a player can see are never decided this way.
+- **Hit.** `Startle`: turn and shoot back, zigzag, run for cover or lose his head, by character and luck, for two to four seconds. The old plan is dropped.
+- **Noise.** `Remember` keeps the places where shots keep falling. The longer a fight lasts, the farther away people come from; hunters nearly always, hiders hardly ever. A closer noise, such as a car that comes past, takes over from a target out of sight.
+- **Cars.** `drivers` is the share in the first minutes; it rises to nearly everybody with the rings. They keep to the roads and go round wrecks. Where there is no road, `Arrive` puts an idle car from far away beside somebody nobody can see. Matches with bots fill four in five parking places. A squad mate gets into the player's car.
 - **Squads.** Empty places in Duos and Fives are bots of the same squad: on the list, on the map, they follow, call out enemies and never hurt their own.
 - **Real players.** Bots = 150 − real players, with 8 lobby places kept free. The listeners stay on loopback; opening them needs its own review.
 

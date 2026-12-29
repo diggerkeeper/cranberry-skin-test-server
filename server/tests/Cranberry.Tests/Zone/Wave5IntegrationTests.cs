@@ -50,7 +50,7 @@ public sealed class Wave5IntegrationTests
         Assert.Equal(704, options.LootStream.MaxLive);
         Assert.Equal(500, options.LootStream.RestreamIntervalMs);
         Assert.Equal(2f, options.LootStream.PanelRadiusMetres);
-        Assert.Equal(4f, options.LootStream.PickupReachMetres);
+        Assert.Equal(6f, options.LootStream.PickupReachMetres);     // was 4: the owner asked for a longer reach (skin.33)
     }
 
     /// <summary>

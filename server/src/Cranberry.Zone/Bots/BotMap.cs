@@ -16,6 +16,8 @@ public interface IBotMap
     bool CanHop(Vector3 from, Vector3 to, out Vector3 reached) => CanWalk(from, to, out reached);
     /// <summary>Waypoints towards the goal, or null. The last one is the goal or the reachable point nearest to it.</summary>
     List<Vector3>? Path(Vector3 from, Vector3 to, int budget = 6000);
+    /// <summary>The way to step off a wall that is closer than a shoulder, or zero.</summary>
+    Vector3 Clearance(Vector3 at) => default;
     /// <summary>Out of a room whose exit lies the wrong way: to the farthest place that can be reached at all.</summary>
     List<Vector3>? Escape(Vector3 from, Vector3 to, int budget = 9000) => null;
 }
@@ -176,6 +178,17 @@ public sealed class BotMap(Func<float, float, float?> terrain, BotStructures str
 
     public bool CanWalk(Vector3 from, Vector3 to, out Vector3 reached) => Go(from, to, Climb, out reached);
     public bool CanHop(Vector3 from, Vector3 to, out Vector3 reached) => Go(from, to, Hop, out reached);
+
+    /// <summary>A body is wider than a point: where a wall is closer than its shoulder, how far to step aside.</summary>
+    public Vector3 Clearance(Vector3 at)
+    {
+        int cx = CellOf(at.X), cz = CellOf(at.Z);
+        if (!FloorIn(cx, cz, at.Y, 0.3f, 0.3f, out _, out bool tight) || !tight) return default;
+        bool Free(int dx, int dz) => FloorIn(cx + dx, cz + dz, at.Y, Climb, 1.4f, out _);
+        float x = (Free(1, 0) ? 1 : 0) - (Free(-1, 0) ? 1 : 0), z = (Free(0, 1) ? 1 : 0) - (Free(0, -1) ? 1 : 0);
+        // Walls on both sides: the middle of the gap is where he is.
+        return x == 0 && z == 0 ? default : Vector3.Normalize(new(x, 0, z));
+    }
 
     private bool Go(Vector3 from, Vector3 to, float climb, out Vector3 reached)
     {

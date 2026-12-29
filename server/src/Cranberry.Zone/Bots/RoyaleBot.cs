@@ -7,6 +7,9 @@ namespace Cranberry.Zone.Bots;
 public enum BotAct { Idle, Loot, Fight, Cover, Heal, Flee, Search, Gas, Roam, Camp, Throw, Craft, Follow, Drive }
 
 /// <summary>What one bot carries, knows and does. Only <see cref="BotRoyale"/> changes it.</summary>
+/// <summary>Turn and shoot back, zigzag, make for cover, or lose his head.</summary>
+internal enum BotShock { None, Back, Dodge, Cover, Panic }
+
 public sealed class RoyaleBot
 {
     public RoyaleBot(BotPerson person, PracticeTarget body, ulong team, ulong seed)
@@ -32,7 +35,8 @@ public sealed class RoyaleBot
     public float Pitch { get; internal set; }
     public float Speed { get; internal set; }
     public bool Crouched { get; internal set; }
-    public bool Airborne => JumpMs > 0 || Falling || Ledge is not null;
+    /// <summary>Off the ground for the eye. In the lobby he is Falling for the simulation only and stands on his feet.</summary>
+    public bool Airborne => JumpMs > 0 || Falling && Sink < 0 || Ledge is not null;
     /// <summary>Down from a roof: from, to and how much of it is done.</summary>
     internal (Vector3 From, Vector3 To, float Done)? Ledge;
     internal int Cornered;
@@ -40,13 +44,26 @@ public sealed class RoyaleBot
     /// <summary>A jump lasts 700 ms: up for the first half.</summary>
     public bool Rising => JumpMs > 350;
     /// <summary>Metres a second upwards, of a 0.9 m jump.</summary>
-    public float Rise => JumpMs > 0 ? 3.6f / 0.7f * (JumpMs / 350 - 1) : 0;
+    public float Rise => Falling ? Sink : JumpMs > 0 ? 3.6f / 0.7f * (JumpMs / 350 - 1) : 0;
+    /// <summary>Under the canopy: metres a second, downwards negative.</summary>
+    internal float Sink;
     internal MouseTurn Mouse;
+    internal ulong ShownGun;
     /// <summary>The car he drives, or null on foot.</summary>
     public BotRide? Ride { get; internal set; }
     /// <summary>The car of a real player he sits in as a passenger, or 0.</summary>
     public ulong Guest { get; internal set; }
     internal long NextWord;
+    internal long OutfitAt;
+    /// <summary>The noise of a fight he is on his way to.</summary>
+    internal Vector3? Lure;
+    internal long LureUntil, NextLure;
+    /// <summary>What a hit does to him for the next seconds, whatever he was about to do.</summary>
+    internal BotShock Shock;
+    internal long ShockUntil, ShockTurn;
+    internal float ShockYaw;
+    internal bool Outfitted;
+    internal int CarPhase;
     internal long NextDrive, CarUntil, HitByCar;
     internal Vector3 DriveTo;
     internal BotCar? Car;
@@ -96,8 +113,13 @@ public sealed class RoyaleBot
     internal ulong HitBy;
     internal Vector3 HitFrom;
     internal float Kick, AimYaw, AimPitch, DriftYaw, DriftPitch;
-    internal int Burst;
-    internal float Side = 1;
+    internal int Burst, String;
+    /// <summary>The finger is on the trigger: an automatic rifle keeps firing on every screen until it is let go.</summary>
+    internal bool Pulled;
+    internal long PulledUntil;
+    /// <summary>This leg is for getting away, not for shooting.</summary>
+    internal bool RunLeg;
+    internal float Side = 1, SlideSide = 1;
     internal long LegUntil;
     internal List<Vector3>? Path;
     internal int PathAt;
@@ -152,7 +174,8 @@ public interface IBotLoot
 {
     void Near(Vector3 at, float radius, List<BotLoot> into);
     /// <summary>Takes it for good, or returns nothing when somebody was faster. A bag gives its whole content.</summary>
-    IReadOnlyList<(uint Item, uint Count)> Take(in BotLoot loot);
+    /// <param name="wants">What to take out of a bag; the rest stays in it.</param>
+    IReadOnlyList<(uint Item, uint Count)> Take(in BotLoot loot, Func<uint, bool>? wants = null);
 }
 
 /// <summary>A real player as the bots meet him.</summary>
@@ -167,7 +190,7 @@ public readonly record struct BotGas(Vector3 Centre, float Radius, Vector3 NextC
     public static float Flat(Vector3 a, Vector3 b) => MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));
 }
 
-public enum BotEventKind { Shot, Swap, Dress, Reload, ReloadEnd, Heal, HealEnd, Emote, EmoteEnd, Throw, Explode, Smoke, Pickup, Died, HitHuman, Stance, Door, Say }
+public enum BotEventKind { Shot, Swap, Dress, Reload, ReloadEnd, Heal, HealEnd, Emote, EmoteEnd, Throw, Explode, Smoke, Pickup, Died, HitHuman, Stance, Door, Say, Trigger, Release }
 
 /// <summary>Something others can see or feel. Shots: At is the aim point. HitHuman: Head and Body pellets landed on Other.</summary>
 public readonly record struct BotEvent(BotEventKind Kind, RoyaleBot Bot, Vector3 At = default, ulong Other = 0, uint Item = 0,

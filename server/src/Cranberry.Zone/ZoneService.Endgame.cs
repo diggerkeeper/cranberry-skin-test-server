@@ -433,6 +433,9 @@ public sealed partial class ZoneService
             return;
         }
 
+        // With 150 in the match somebody falls every few seconds; the counter shows it, the sentence only now and then.
+        if (RoyaleOf(state) is not null && alive is not (100 or 50 or 25 or 10 or 5 or 3 or 2)) return;
+
         string alert = MatchAlerts.Remaining(alive);
         SendTunnel(connection, w => MatchAlerts.Write(w, alert));
         _log.Info($"{connection} match: ce 09 = {alive}{(dropped ? " (dropped)" : string.Empty)}, "

@@ -73,11 +73,17 @@ public sealed partial class BotRoyale
     /// <summary>The bot steps on the ground with empty hands.</summary>
     public void Land(RoyaleBot bot, long now)
     {
-        bot.Falling = false; bot.Goal = null; bot.Act = BotAct.Idle; bot.Path = null;
+        bot.Falling = false; bot.Sink = 0; bot.Speed = 0; bot.Pitch = 0; bot.Goal = null; bot.Act = BotAct.Idle; bot.Path = null;
         bot.NextThink = now + bot.Random.Range(400);
         Vector3 at = bot.Landing;
         PutDown(bot, at);
         bot.ActSince = now;
+        bot.OutfitAt = now + 50_000 + bot.Random.Range(60_000);
+        if (_landed == 0) { _landed = now; _halfway = _random.Between(0.38f, 0.56f);  }
+        _field = Math.Max(_field, Alive);
+        // Out of the first cupboards and lockers, like everybody.
+        bot.Bandages += 2 + bot.Random.Range(4);
+        if (bot.Random.Chance(0.35f + bot.Person.Greed * 0.3f)) bot.Kits++;
     }
 
     private void PutDown(RoyaleBot bot, Vector3 at)
@@ -139,6 +145,7 @@ public sealed partial class BotRoyale
                 if (bot.Debt >= 1 && (_turn + n) % 10 == 0 || bot.Debt > 2.5) { Distant(bot, (float)bot.Debt); bot.Debt = 0; }
             }
         }
+        Remember(dt);
         _noises.Clear();
         foreach (var bot in _bots) if (bot.Ride is { Speed: > 2 } && bot.Body.IsAlive) _noises.Add((bot.Position, 130, bot.Id, bot.Team, false));
         foreach (var bot in _shotThisTick) _noises.Add((bot.Position, bot.Arm.Kind == ArmKind.Bow ? 25 : 260, bot.Id, bot.Team, true));
@@ -146,6 +153,51 @@ public sealed partial class BotRoyale
         _shotThisTick.Clear(); _heardShots.Clear();
         LastTickMs = _clock.Elapsed.TotalMilliseconds;
         return _events;
+    }
+
+    private sealed class Firefight { public Vector3 At; public float Heat; public ulong Loud, Team; }
+    private readonly List<Firefight> _fights = [];
+
+    /// <summary>Where shots keep falling is where people go: a long fight is heard by everybody round it.</summary>
+    private void Remember(float dt)
+    {
+        foreach (var (at, _, source, team, shot) in _noises)
+        {
+            if (!shot) continue;
+            Firefight? here = null;
+            foreach (var fight in _fights) if (BotGas.Flat(fight.At, at) < 70) { here = fight; break; }
+            if (here is null) _fights.Add(here = new() { At = at });
+            here.At = Vector3.Lerp(here.At, at, 0.3f); here.Heat = MathF.Min(40, here.Heat + 1); here.Loud = source; here.Team = team;
+        }
+        for (int i = _fights.Count - 1; i >= 0; i--) if ((_fights[i].Heat -= 0.45f * dt) <= 0) _fights.RemoveAt(i);
+    }
+
+    /// <summary>Does he go and look? Hunters nearly always, hiders hardly ever, and the longer it lasts the more do.</summary>
+    private bool Drawn(RoyaleBot bot)
+    {
+        if (bot.Lure is { } there)
+        {
+            if (_now < bot.LureUntil && BotGas.Flat(there, bot.Position) > 16) return true;
+            bot.Lure = null; bot.NextLure = _now + 15_000;
+        }
+        if (_now < bot.NextLure || !bot.Outfitted || !bot.Armed || bot.Body.Health < 6000) return false;
+        bot.NextLure = _now + 3500 + bot.Random.Range(2500);
+        Firefight? best = null; float worth = 0;
+        foreach (var fight in _fights)
+        {
+            float far = BotGas.Flat(fight.At, bot.Position);
+            if (fight.Heat < 4 || fight.Team == bot.Team || fight.Loud == bot.Id || far < 25 || far > 180 + fight.Heat * 7) continue;
+            if (_gas.NextRadius < 1e6f && BotGas.Flat(fight.At, _gas.NextCentre) > _gas.NextRadius * 1.1f && _gas.SecondsLeft < 80) continue;
+            float want = fight.Heat / (60 + far);
+            if (want > worth) { worth = want; best = fight; }
+        }
+        if (best is null) return false;
+        float go = bot.Person.Style switch { BotStyle.Rusher or BotStyle.ThirdParty => 0.6f, BotStyle.Flanker => 0.45f, BotStyle.Hider => 0.05f, BotStyle.Ambusher or BotStyle.EdgeWalker => 0.1f, _ => 0.1f + 0.3f * bot.Person.Boldness };
+        if (!bot.Random.Chance(go * (0.5f + best.Heat / 25))) return false;
+        float error = MathF.Min(28, BotGas.Flat(best.At, bot.Position) * 0.12f);
+        bot.Lure = Ground(best.At + new Vector3(bot.Random.Bell() * error, 0, bot.Random.Bell() * error), best.At.Y);
+        bot.LureUntil = _now + 45_000;
+        return true;
     }
 
     private readonly List<RoyaleBot> _shotThisTick = [];
@@ -177,7 +229,9 @@ public sealed partial class BotRoyale
         {
             if (!bot.Body.IsAlive || bot.Falling || bot.Ride is not null || bot.Guest != 0) continue;
             float near = float.MaxValue;
-            foreach (var human in _humans) near = MathF.Min(near, BotGas.Flat(human.Position, bot.Position));
+            // Somebody who races or flies past wakes only who is close: a whole town would start to think for one second.
+            foreach (var human in _humans)
+                if (BotGas.Flat(human.Position, bot.Position) is var far && (far < 150 || human.Velocity.LengthSquared() < 35 * 35)) near = MathF.Min(near, far);
             if (cameras is not null) foreach (var eye in cameras) near = MathF.Min(near, BotGas.Flat(eye, bot.Position));
             bool awake = near < _rules.FullDetailMetres * (bot.Awake ? 1.15f : 1) || bot.AwakeUntil > _now;
             if (awake == bot.Awake) continue;
@@ -200,7 +254,8 @@ public sealed partial class BotRoyale
     {
         bot.UnderFireMs = now; bot.HitBy = by; bot.HitFrom = from; bot.AwakeUntil = now + 15_000;
         bot.Bleed = Math.Min(3, bot.Bleed + 1);
-        if (bot.Busy == 2) Interrupt(bot);
+        if (bot.Busy is 2 or 3 or 4) Interrupt(bot);
+        Startle(bot, from, now);
         if (bot.Body.Health < 3000) Say(bot, "help", 0.5f); else Say(bot, "hurt", 0.3f);
         // Being hit tells where it came from, roughly, but it does not give him eyes in the back.
         if (!bot.TargetVisible)
@@ -211,12 +266,27 @@ public sealed partial class BotRoyale
         }
     }
 
+    /// <summary>Nobody who is hit goes on running where he was running. What he does instead depends on the man and on luck.</summary>
+    private static void Startle(RoyaleBot bot, Vector3 from, long now)
+    {
+        if (bot.Ride is not null || bot.Guest != 0 || now < bot.ShockUntil - 600) return;
+        var p = bot.Person; float health = bot.Body.Health / 10_000f;
+        float back = bot.Armed ? 0.25f + 0.5f * p.Boldness + 0.45f * p.Skill : 0, dodge = 0.35f + 0.35f * p.Skill;
+        float cover = 0.3f + 0.45f * p.Skill + (1 - health) * 0.4f, panic = (1 - p.Nerves) * (1 - p.Skill) * 0.9f + (health < 0.35f ? 0.25f : 0);
+        float roll = bot.Random.Unit() * (back + dodge + cover + panic);
+        bot.Shock = roll < back ? BotShock.Back : roll < back + dodge ? BotShock.Dodge : roll < back + dodge + cover ? BotShock.Cover : BotShock.Panic;
+        bot.ShockUntil = now + 1700 + bot.Random.Range(2600); bot.ShockTurn = 0;
+        bot.Goal = null; bot.Path = null; bot.Detour = null; bot.Wanted = null; bot.Car = null;
+        // He needs his reaction time, not the rest of his plan.
+        bot.NextThink = Math.Min(bot.NextThink, now + (long)(p.Reaction * 0.45f));
+    }
+
     /// <summary>Removes a dead bot from play; call it once, whoever killed him.</summary>
     public void Buried(RoyaleBot bot)
     {
         if (bot.DownedAt != 0) return;
         bot.DownedAt = _now == 0 ? 1 : _now;
-        Alive--;
+        Alive--; bot.Pulled = false;
         if (bot.Ride is not null || bot.Guest != 0) { bot.Ride = null; bot.Guest = 0; Cars?.Leave(bot); }
         foreach (var list in _permits.Values) list.RemoveAll(p => p.Bot == bot.Id);
     }

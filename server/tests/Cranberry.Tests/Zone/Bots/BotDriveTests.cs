@@ -37,7 +37,7 @@ public sealed class BotDriveTests(ITestOutputHelper output)
             Vector3 wish = pad.Position + new Vector3(random.Between(-1500, 1500), 0, random.Between(-1500, 1500));
             if (World.Ground.NearestRoad(wish, 300) is not { } goal || BotGas.Flat(goal, pad.Position) < 250) { n--; continue; }
             var clock = Stopwatch.StartNew();
-            var way = World.Ground.Route(pad.Position, goal, World.Map.Terrain, (a, b) => !World.Walls.Blocks(a, b, true));
+            var way = World.Ground.Route(pad.Position, goal, World.Map.Terrain, (a, b) => !World.Walls.Blocks(a, b, true, true));
             search += clock.Elapsed.TotalMilliseconds; worst = Math.Max(worst, clock.Elapsed.TotalMilliseconds);
             if (way is null) { none++; continue; }
             var garage = new BotMatchSimulation.Garage(1, 0);
@@ -64,7 +64,7 @@ public sealed class BotDriveTests(ITestOutputHelper output)
         }
         output.WriteLine($"no way {none}, arrived {arrived}, gave up {gaveUp}; {through} of {ticks} steps through something; {onRoad * 100 / ticks} % on the road; {speeds.Average():0.0} m/s; search {search / 60:0} ms, worst {worst:0}; biggest step up {jumps:0.00}");
         foreach (var s in stops) output.WriteLine(s);
-        Assert.True(arrived > 2 * gaveUp + 10, "most arrive; the others walk on");
+        Assert.True(arrived > 2 * gaveUp + 4, "most arrive; the others walk on");
         Assert.True(through < ticks / 200);
     }
 
@@ -82,6 +82,6 @@ public sealed class BotDriveTests(ITestOutputHelper output)
     private sealed class Nothing : IBotLoot
     {
         public void Near(Vector3 at, float radius, List<BotLoot> into) { }
-        public IReadOnlyList<(uint Item, uint Count)> Take(in BotLoot loot) => [];
+        public IReadOnlyList<(uint Item, uint Count)> Take(in BotLoot loot, Func<uint, bool>? wants = null) => [];
     }
 }

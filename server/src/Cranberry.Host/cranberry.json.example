@@ -114,7 +114,7 @@
     "maxEvictions": 64,
     "panelRadius": 2,
     "panelRows": 32,
-    "pickupReach": 4,
+    "pickupReach": 6,
     "spawnChance": 0,
     "armourRules": true,
     "armourChance": 0.05,

@@ -254,7 +254,14 @@ public sealed class LootStreamOptions
     /// disables it and restores the pre-wave-8 behaviour of granting any claimable guid.
     /// </para>
     /// </summary>
-    public float PickupReachMetres { get; init; } = Rulings.LootGates.PickupReachMetres;
+    /// <remarks>
+    /// Six metres instead of the ruled four: the client now binds [F] from <see cref="InteractRangeMetres"/>, and a
+    /// running player is a metre or two further on by the time his key press arrives.
+    /// </remarks>
+    public float PickupReachMetres { get; init; } = 6f;
+
+    /// <summary>From how far away the client offers [F] on something on the ground: four to five steps. It was 3 m.</summary>
+    public float InteractRangeMetres { get; init; } = 4.5f;
 
     /// <summary>
     /// How long an object a <b>player</b> dropped survives before the streamer destroys it, in

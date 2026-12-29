@@ -4360,6 +4360,12 @@ public sealed partial class ZoneService : ISoeService
             state.NextVehiclePumpMs = vehicleDue;
         }
 
+        // In a fast car or an aircraft the doors and the loot of a whole town were built and thrown away again within
+        // seconds, thousands of objects a minute, and the game slowed down. Nothing new until he slows down; what is
+        // far behind still goes. The canopy is left alone: its landing place has to be ready.
+        bool racing = state.ChuteGuid == 0 && Racing(state, nowMs);
+        if (racing) lootStep = lootStep == WorldStreamStep.Restream ? WorldStreamStep.Wait : lootStep;
+
         var burst = new List<Action>();
         bool lootChanged = false;
 
@@ -4378,7 +4384,8 @@ public sealed partial class ZoneService : ISoeService
 
         if (doorStep == DoorPumpStep.Restream)
         {
-            SpawnNearbyDoors(connection, state, "world re-stream", burst);
+            if (!racing) SpawnNearbyDoors(connection, state, "world re-stream", burst);
+            else if (state.Doors is { } behind && WorldStreamPosition(state) is { } passing) DespawnDistantDoors(connection, state, behind, passing, burst);
         }
 
         if (burst.Count > 0)
@@ -5831,7 +5838,7 @@ public sealed partial class ZoneService : ISoeService
             // entry (0x50d51c9d, 11 bytes) is what makes that callback run. The owner transient id
             // must name an existing object ("… owner object (transientId=%u) doesn't exist!") and
             // repId must be unique per rep-data instance for the session — the transient id is both.
-            var component = CreateComponentWithRepData.ForGroundItem(item.TransientId, item.TransientId);
+            var component = CreateComponentWithRepData.ForGroundItem(item.TransientId, item.TransientId, _options.LootStream.InteractRangeMetres);
             SendTunnel(connection, writer => component.WriteTo(writer));
         }
 
@@ -7126,6 +7133,20 @@ public sealed partial class ZoneService : ISoeService
                 : " — unfiltered (no pose yet)"));
     }
 
+    private void SendProximateItemsSoon(SoeConnection connection, GatewaySessionState state)
+    {
+        // The client rebuilds its whole list and its recipes for every one of these, which is felt as a hitch when
+        // several things are picked up in one second. One list for all of them, a moment after the first.
+        if (state.ProximateItemsDue) return;
+        int generation = state.WorldGeneration;
+        state.ProximateItemsDue = Later(connection, 140, () =>
+        {
+            state.ProximateItemsDue = false;
+            if (generation == state.WorldGeneration) SendProximateItems(connection, state);
+        });
+        if (!state.ProximateItemsDue) SendProximateItems(connection, state);
+    }
+
     /// <summary>
     /// One reused buffer for the panel selection. The republish runs on the listener thread, one
     /// session at a time, and the rows are copied into the packet's own list before it is handed to
@@ -7695,7 +7716,7 @@ public sealed partial class ZoneService : ISoeService
 
         // Nearby loot can be a fragmented list. Finish the authoritative inventory/equipment
         // feedback first so that list cannot hold the pickup's bindings behind it on reliable UDP.
-        if (_options.SendProximateItems) SendProximateItems(connection, state);
+        if (_options.SendProximateItems) SendProximateItemsSoon(connection, state);
 
         (int used, int max) = inventory.Capacity;
         _log.Info($"{connection} loot: {trigger} → {plan.Kind} for item {item.ItemDefinitionId} "
@@ -9827,6 +9848,8 @@ public sealed partial class ZoneService : ISoeService
         /// null when it has never sent one. The counter goes out on change only (S4 row E7).
         /// </summary>
         public int? AliveSent { get; set; }
+        public (Vector3 At, long Ms, bool Fast) Pace { get; set; }
+        public bool ProximateItemsDue { get; set; }
 
         /// <summary>Lane 1D-lite: how many <c>8e 01</c> collision reports this session has sent.</summary>
         public long CollisionReports { get; set; }

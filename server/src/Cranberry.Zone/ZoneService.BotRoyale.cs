@@ -35,12 +35,14 @@ public sealed partial class ZoneService
         public long EmptySince { get; set; }
         public double WorstTickMs { get; set; }
         public Dictionary<ulong, ulong> Chutes { get; } = [];
+        public bool Jumped { get; set; }
+        public long DropAt { get; set; }
         /// <summary>Who sits in which car on whose screen.</summary>
         public Dictionary<GatewaySessionState, Dictionary<ulong, ulong>> Riders { get; } = [];
     }
 
     /// <summary>What one bot does while the lobby waits.</summary>
-    private sealed class Stroller { public float Face, Then; public long FaceAt, GestureAt; public uint Slot; public int Point; public long Next; public int To = -1; public uint Emote; public long EmoteEnd; public ulong Partner; }
+    private sealed class Stroller { public float Face, Then, Ground, Pace; public long FaceAt, GestureAt; public uint Slot; public int Point; public long Next; public readonly Queue<(int Point, Vector3 At)> Way = new(); public bool Walks => Way.Count > 0; public uint Emote; public long EmoteEnd; public ulong Partner; }
 
     /// <summary>Lets a test play a match faster than the wall clock.</summary>
     internal long BotClockSkewMs { get; set; }
@@ -104,7 +106,7 @@ public sealed partial class ZoneService
         ulong seed = MatchSeeds.Draw(_options.MatchSeed, id, 0) ^ 0xb07;
         var match = _sharedLootMatches[id];
         var loot = new BotGroundLoot(_lootLayout.Value, match.Claims, key => RetireSharedLootViews(match, key),
-            (at, radius, into) => FindDropped(match, at, radius, into), found => TakeDropped(match, found));
+            (at, radius, into) => FindDropped(match, at, radius, into), (found, wants) => TakeDropped(match, found, wants));
         var world = new Royale(id, field, new BotRoyale(new DoorMap(MapOf(data), data.Doors, () => _sharedDoorMatches.GetValueOrDefault(id)), loot, data.Rules, seed) { Squads = TeamSize(state) > 1, Cars = new RoyaleCars(this, match), Ground4 = data.Ground, Walls = data.Built });
         _royales.Add(id, world);
         int size = TeamSize(state);
@@ -126,10 +128,10 @@ public sealed partial class ZoneService
         {
             if (left == 0) { team = ++match.NextTeam; left = squad; }
             left--;
-            int point = random.Range(LobbySpawnPlanner.Points.Length);
-            Vector4 stand = LobbySpawnPlanner.Points[point];
+            // Anywhere on the square, not in rows on its spawn points.
+            var (point, stand) = LobbyPlace(world, ref random);
             ulong guid = _nextBotGuid++;
-            var body = new PracticeTarget(guid, _nextBotTransient++, new(stand.X, stand.Y, stand.Z), new(0, 0, 0, 1), RetailBalance.FullHealthUnits)
+            var body = new PracticeTarget(guid, _nextBotTransient++, stand, new(0, 0, 0, 1), RetailBalance.FullHealthUnits)
                 { IsCombatBot = true, FullKit = true, Name = person.Name, Badge = new(person.Tier, 1 + random.Range(5)) };
             var bot = new RoyaleBot(person, body, squad == 1 ? guid : team, seed ^ guid);
             if (squad > 1) body.Team = team;
@@ -138,7 +140,8 @@ public sealed partial class ZoneService
             world.Looks[guid] = look;
             world.Sim.Add(bot);
             bot.Falling = true;        // the ground game leaves him alone until he has landed
-            world.Lobby[guid] = new() { Point = point, Face = bot.Look, Next = BotNow + random.Range(9000) };
+            bot.Look = random.Between(-3.1f, 3.1f);
+            world.Lobby[guid] = new() { Point = point, Ground = stand.Y, Face = bot.Look, Next = BotNow + random.Range(5000) };
         }
     }
 
@@ -182,22 +185,49 @@ public sealed partial class ZoneService
         if (RoyaleOf(state) is not { Dropped: false } world || !_sharedLootMembership.TryGetValue(state, out ulong id)) return;
         world.Dropped = true;
         long now = BotNow;
+        world.DropAt = now;
         var plans = _sharedLootMatches[id].Spawns?.Players;
         var random = new BotRandom(state.MatchSeed + 3);
+        // People drop where people drop: some of them come down round the player's own place, too.
+        var hot = new HashSet<ulong>();
+        for (int n = 5 + random.Range(9); n > 0 && world.Sim.Bots.Count > 40; n--) hot.Add(world.Sim.Bots[random.Range(world.Sim.Bots.Count)].Id);
         foreach (var bot in world.Sim.Bots)
         {
             Vector3 at = plans is not null && plans.TryGetValue(bot.Id, out var plan) ? plan.Position : new(_options.MatchDropSpawn.X, _options.MatchDropSpawn.Y, _options.MatchDropSpawn.Z);
             // His own squad comes down with him, wherever he chose to.
             if (IsTeamMode(state) && bot.Team == HumanTeam(_sharedLootMatches[id], state) && BotGas.Flat(at, where) > 40)
                 at = where + new Vector3(random.Between(-14, 14), 0, random.Between(-14, 14));
+            else if (hot.Contains(bot.Id) && HotPlace(where, ref random) is { } near) at = near;
             bot.Landing = at;
-            // Loading takes a player some seconds; people also steer: some dive, some glide.
-            long start = now + 6000 + random.Range(3000);
-            world.Falls[bot.Id] = (at with { Y = at.Y + height }, start, start + (long)(height / random.Between(9.5f, 15f) * 1000));
+            // Nearly everybody looks down and dives, as players do: 850 m in about twenty seconds. Who has played
+            // less pulls up more often and comes down a few seconds later.
+            bool mate = IsTeamMode(state) && bot.Team == HumanTeam(_sharedLootMatches[id], state);
+            float dive = mate ? random.Between(42, 45) : 36 + 8 * bot.Person.Skill + random.Between(0, 4);
+            long start = now + random.Range(1200);
+            float turn = random.Between(0, MathF.Tau), away = mate ? random.Between(5, 25) : random.Between(0.1f, 0.38f) * height;
+            Vector3 from = at + new Vector3(MathF.Sin(turn) * away, height, MathF.Cos(turn) * away);
+            world.Falls[bot.Id] = (from, start, start + (long)(height / dive * 1000));
+            bot.Look = bot.Heading = MathF.IEEERemainder(turn + MathF.PI, MathF.Tau);
+            bot.Body.Move(from, bot.Look);
         }
         foreach (var (viewer, seen) in world.Seen)
             if (_sharedLootMatches[id].Members.TryGetValue(viewer, out var link)) foreach (ulong guid in seen.ToArray()) HideRoyaleBot(world, viewer, link, guid);
         world.Lobby.Clear();
+    }
+
+    /// <summary>Open ground 45 to 190 m from the player's landing place.</summary>
+    private static Vector3? HotPlace(Vector3 where, ref BotRandom random)
+    {
+        var data = RoyaleDataTask.Value.Result;
+        for (int n = 0; n < 10; n++)
+        {
+            float a = random.Between(0, MathF.Tau), r = random.Between(45, 190);
+            Vector3 at = where + new Vector3(MathF.Sin(a) * r, 0, MathF.Cos(a) * r);
+            if (BotGround(at.X, at.Z) is not float y || data.Ground.Water(at.X, at.Z) is not null) continue;
+            at.Y = y;
+            if (!data.Built.Blocks(at + new Vector3(0, 60, 0), at + new Vector3(0, 0.6f, 0), body: true)) return at;
+        }
+        return null;
     }
 
     private void CloseRoyale(Royale world)
@@ -278,15 +308,30 @@ public sealed partial class ZoneService
 
     private void RunRoyale(Royale world, SharedLootMatch match, long now)
     {
-        if (world.Falls.Count > 0)
+        // They jump when the first player is through his loading screen, not while he still looks at it.
+        if (!world.Jumped)
+        {
+            if (match.Members.Keys.Any(m => m.Match == MatchStep.InMatch || m.Match == MatchStep.Dropping && m.Released) || now - world.DropAt > 45_000)
+            {
+                world.Jumped = true;
+                foreach (var (id, fall) in world.Falls.ToArray()) world.Falls[id] = (fall.From, fall.Start + now - world.DropAt, fall.Land + now - world.DropAt);
+            }
+        }
+        else if (world.Falls.Count > 0)
             foreach (var (id, fall) in world.Falls.ToArray())
             {
                 var bot = world.Sim.Find(id)!;
                 float t = Math.Clamp((now - fall.Start) / (float)(fall.Land - fall.Start), 0, 1);
-                float sway = MathF.Sin(now / 3000f + bot.StyleShift * 9) * 14 * (1 - t);
-                float turn = bot.StyleShift * MathF.Tau;
-                Vector3 at = Vector3.Lerp(fall.From, bot.Landing, t) + new Vector3(MathF.Sin(turn) * ((1 - t) * 60 + sway), 0, MathF.Cos(turn) * ((1 - t) * 60 + sway));
-                bot.Look = bot.Heading = MathF.IEEERemainder(turn + MathF.PI, MathF.Tau);
+                // A slanting dive that ends steeply over the landing place, clear of the roofs around it.
+                Vector3 At(float t) => (Vector3.Lerp(bot.Landing, fall.From, MathF.Pow(1 - t, 1.6f)) with { Y = float.Lerp(fall.From.Y, bot.Landing.Y, t) });
+                Vector3 at = At(t);
+                if (t is > 0 and < 1)
+                {
+                    float span = (fall.Land - fall.Start) / 1000f, ahead = MathF.Min(0.1f / span, 1 - t);
+                    Vector3 v = (At(t + ahead) - at) / (ahead * span);
+                    bot.Speed = MathF.Sqrt(v.X * v.X + v.Z * v.Z); bot.Sink = v.Y;
+                    bot.Pitch = MathF.Max(-1.35f, MathF.Atan2(v.Y, bot.Speed));       // eyes on the ground he makes for
+                }
                 bot.Body.Move(at, bot.Look);
                 if (t < 1) continue;
                 world.Falls.Remove(id);
@@ -349,22 +394,29 @@ public sealed partial class ZoneService
     /// <summary>Most stand about, a few stroll or jump, and now and then one waves at a neighbour, who may answer.</summary>
     private void Mingle(Royale world, SharedLootMatch match, long now)
     {
-        var points = LobbySpawnPlanner.Points;
         foreach (var bot in world.Sim.Bots)
         {
             if (!world.Lobby.TryGetValue(bot.Id, out var life)) continue;
-            Vector3 at = bot.Position;
-            if (life.To >= 0)
+            Vector3 at = bot.Position with { Y = life.Ground };
+            if (life.Walks)
             {
-                Vector3 goal = new(points[life.To].X, points[life.To].Y, points[life.To].Z);
-                float far = BotGas.Flat(goal, at), step = 0.13f + bot.Person.Boldness * 0.3f;
+                var (point, goal) = life.Way.Peek();
+                float far = BotGas.Flat(goal, at);
                 life.Face = bot.Heading = MathF.Atan2(goal.X - at.X, goal.Z - at.Z);
-                bot.Look = bot.Mouse.Step(bot.Look, life.Face, 0.1f, 2.4f + bot.Person.Boldness, 9, 4);
-                // He turns first and then walks.
-                if (MathF.Abs(MathF.IEEERemainder(life.Face - bot.Look, MathF.Tau)) > 0.6f) { bot.Speed = 0; step = 0; }
-                else bot.Speed = step * 10;
-                if (far <= step) { life.Point = life.To; life.To = -1; bot.Speed = 0; at = goal; if (bot.Random.Chance(0.6f)) life.Next = now; }
+                bot.Look = bot.Mouse.Step(bot.Look, life.Face, 0.1f, 3 + bot.Person.Boldness * 1.5f, 12, 5);
+                // The feet go where he looks: he slows down while he turns and never marches on the spot.
+                float off = MathF.Abs(MathF.IEEERemainder(life.Face - bot.Look, MathF.Tau));
+                float wish = off > 1.1f ? 0 : life.Pace * (1 - off * 0.6f);
+                bot.Speed = bot.Speed < wish ? MathF.Min(wish, bot.Speed + 1.6f) : MathF.Max(wish, bot.Speed - 1.6f);
+                float step = bot.Speed * 0.1f;
+                if (far <= step + 0.05f)
+                {
+                    at = goal; life.Point = point; life.Way.Dequeue();
+                    if (!life.Walks) { bot.Speed = 0; if (bot.Random.Chance(0.35f)) life.Next = now; }
+                }
                 else at += (goal - at) * (step / far);
+                life.Ground = at.Y;
+                if (bot.JumpMs <= 0 && bot.Speed > 3.5f && bot.Random.Chance(0.004f + bot.Person.Boldness * 0.008f)) bot.JumpMs = 700;
                 bot.Body.Move(at, bot.Look);
             }
             else if (MathF.Abs(MathF.IEEERemainder(life.Face - bot.Look, MathF.Tau)) > 0.02f || bot.Mouse.Spin != 0)
@@ -373,12 +425,12 @@ public sealed partial class ZoneService
                 bot.Body.Move(at, bot.Look);
             }
             if (life.Emote != 0 && now >= life.EmoteEnd) { SendToWatchers(world, match, bot, EmotePackets.Stop(bot.Id, life.Emote)); life.Emote = 0; }
-            if (life.FaceAt != 0 && now >= life.FaceAt) { life.FaceAt = 0; if (life.To < 0) life.Face = life.Then; }
-            if (life.GestureAt != 0 && now >= life.GestureAt) { life.GestureAt = 0; if (life is { To: < 0, Emote: 0 }) Gesture(world, match, bot, life, life.Slot, now); }
-            if (now < life.Next || life.To >= 0 || life.Emote != 0 || life.GestureAt != 0) continue;
+            if (life.FaceAt != 0 && now >= life.FaceAt) { life.FaceAt = 0; if (!life.Walks) life.Face = life.Then; }
+            if (life.GestureAt != 0 && now >= life.GestureAt) { life.GestureAt = 0; if (life is { Walks: false, Emote: 0 }) Gesture(world, match, bot, life, life.Slot, now); }
+            if (now < life.Next || life.Walks || life.Emote != 0 || life.GestureAt != 0) continue;
             if (BotSpoke is not null && bot.Random.Chance(0.05f + bot.Person.Boldness * 0.08f)) Speak(world, bot, bot.Random.Chance(0.2f) ? "laugh" : "lobby");
             float mood = bot.Random.Unit(), show = bot.Person.Style == BotStyle.Showoff ? 0.35f : 0.06f + bot.Person.Boldness * 0.1f;
-            life.Next = now + 1500 + (long)(bot.Random.Unit() * bot.Random.Unit() * 26_000);
+            life.Next = now + 700 + (long)(bot.Random.Unit() * bot.Random.Unit() * 9_000);
             if (mood < show)
             {
                 // At somebody: turn to him first. People answer people, not the air.
@@ -392,7 +444,7 @@ public sealed partial class ZoneService
                 uint slot = some[bot.Random.Range(some.Length)];
                 // Once he faces the other one.
                 life.Next += 900; life.Slot = slot; life.GestureAt = now + (other is null ? 0 : 750);
-                if (other is { } asked && world.Lobby.TryGetValue(asked.id, out var answer) && answer is { To: < 0, Emote: 0 } && world.Sim.Find(asked.id) is { } him)
+                if (other is { } asked && world.Lobby.TryGetValue(asked.id, out var answer) && answer is { Walks: false, Emote: 0 } && world.Sim.Find(asked.id) is { } him)
                 {
                     if (him.Random.Chance(0.45f))
                     {
@@ -406,26 +458,93 @@ public sealed partial class ZoneService
                 }
             }
             else if (mood < show + 0.05f) { bot.JumpMs = 700; }
-            else if (mood < 0.45f)
-            {
-                int best = -1; float worth = float.MaxValue, wish = bot.Look + bot.Random.Bell() * 0.8f;
-                for (int i = 0; i < points.Length; i++)
-                {
-                    float dx = points[i].X - at.X, dz = points[i].Z - at.Z, d = MathF.Sqrt(dx * dx + dz * dz);
-                    if (d is < 1 or > 4.4f) continue;
-                    float cost = MathF.Abs(MathF.IEEERemainder(MathF.Atan2(dx, dz) - wish, MathF.Tau));
-                    if (cost < worth) { worth = cost; best = i; }
-                }
-                life.To = best;
-            }
-            else if (mood < 0.7f) life.Face = bot.Look + bot.Random.Bell() * 1.2f;
+            else if (mood < 0.74f) Stroll(bot, life);
+            else life.Face = bot.Look + bot.Random.Bell() * 1.2f;
         }
         foreach (var bot in world.Sim.Bots) if (bot.JumpMs > 0 && world.Lobby.TryGetValue(bot.Id, out var life))
         {
             bot.JumpMs = MathF.Max(0, bot.JumpMs - 100);
-            float t = 1 - bot.JumpMs / 700, ground = points[life.Point].Y;
+            float t = 1 - bot.JumpMs / 700, ground = life.Ground;
             bot.Body.Move(bot.Position with { Y = ground + 3.6f * t * (1 - t) }, bot.Look);
         }
+    }
+
+    /// <summary>A free place for one more, up to a metre and a half beside a spawn point, not on somebody's toes.</summary>
+    private static (int Point, Vector3 At) LobbyPlace(Royale world, ref BotRandom random)
+    {
+        var points = LobbySpawnPlanner.Points;
+        int point = 0; Vector3 at = default;
+        for (int n = 0; n < 12; n++)
+        {
+            point = random.Range(points.Length);
+            at = Beside(point, ref random);
+            bool free = true;
+            foreach (var other in world.Sim.Bots) if (BotGas.Flat(other.Position, at) < 1.1f) { free = false; break; }
+            if (free) break;
+        }
+        return (point, at);
+    }
+
+    private static Vector3 Beside(int point, ref BotRandom random)
+    {
+        var p = LobbySpawnPlanner.Points[point];
+        Vector3 on = new(p.X, p.Y, p.Z), at = on + new Vector3(random.Between(-1.4f, 1.4f), 0, random.Between(-1.4f, 1.4f));
+        return LobbyWay(on, at) ? at : on;
+    }
+
+    /// <summary>Which spawn points one can walk between: near, level and nothing in the way. Made once.</summary>
+    private static readonly Lazy<int[][]> LobbyLinks = new(() =>
+    {
+        var points = LobbySpawnPlanner.Points.ToArray();
+        return [.. points.Select(a => Enumerable.Range(0, points.Length).Where(i =>
+        {
+            var b = points[i];
+            float d = MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));
+            return d is > 0.5f and < 4.4f && MathF.Abs(a.Y - b.Y) < 0.6f && LobbyWay(new(a.X, a.Y, a.Z), new(b.X, b.Y, b.Z));
+        }).ToArray())];
+    });
+
+    /// <summary>Off across the square: a walk or a run of a few to some forty metres, a little beside the points on the way.</summary>
+    private static void Stroll(RoyaleBot bot, Stroller life)
+    {
+        var links = LobbyLinks.Value; var points = LobbySpawnPlanner.Points;
+        float wish = bot.Look + bot.Random.Bell() * 1.6f;
+        Vector3 from = bot.Position with { Y = life.Ground };
+        int here = life.Point, last = -1, legs = 2 + bot.Random.Range(12);
+        for (int leg = 0; leg < legs; leg++)
+        {
+            int best = -1; float worth = float.MaxValue;
+            foreach (int next in links[here])
+            {
+                if (next == last) continue;
+                float cost = MathF.Abs(MathF.IEEERemainder(MathF.Atan2(points[next].X - points[here].X, points[next].Z - points[here].Z) - wish, MathF.Tau)) + bot.Random.Unit() * 0.5f;
+                if (cost < worth) { worth = cost; best = next; }
+            }
+            if (best < 0) break;
+            var to = Beside(best, ref bot.Random);
+            if (!LobbyWay(from, to)) { to = new(points[best].X, points[best].Y, points[best].Z); if (!LobbyWay(from, to)) break; }
+            life.Way.Enqueue((best, to));
+            wish += bot.Random.Bell() * 0.5f;
+            if (worth > 1.6f) wish = MathF.Atan2(to.X - from.X, to.Z - from.Z);      // the edge of the square: he goes along it
+            last = here; here = best; from = to;
+        }
+        if (!life.Walks && links[here].Length > 0)
+        {
+            // Beside something: first back to the point he came from.
+            life.Way.Enqueue((here, new(points[here].X, points[here].Y, points[here].Z)));
+        }
+        life.Pace = bot.Random.Chance(0.35f) ? 1.6f + bot.Random.Unit() * 0.8f : 4.4f + bot.Random.Unit() * 1.4f;
+    }
+
+    private static bool LobbyWay(Vector3 from, Vector3 to)
+    {
+        var walls = RoyaleDataTask.Value.Result.Built;
+        if (Vector3.DistanceSquared(from, to) < 1e-4f) return true;
+        Vector3 along = Vector3.Normalize(to - from), side = new(along.Z * 0.28f, 0, -along.X * 0.28f);
+        foreach (float up in (ReadOnlySpan<float>)[0.35f, 1.1f])
+            foreach (int s in (ReadOnlySpan<int>)[-1, 1])
+                if (walls.Blocks(from + side * s + new Vector3(0, up, 0), to + side * s + new Vector3(0, up, 0), body: true)) return false;
+        return true;
     }
 
     private void Speak(Royale world, RoyaleBot bot, string occasion) =>
@@ -535,6 +654,7 @@ public sealed partial class ZoneService
 
     private void ArmRoyaleBot(SoeConnection link, RoyaleBot bot)
     {
+        bot.ShownGun = GunShown(bot);
         uint transient = bot.Body.TransientId;
         ulong weapon = RoyaleWeapon(bot);
         SendTunnel(link, w => w.WriteRaw(RemoteWeaponPackets.Reset(transient, [])));
@@ -544,6 +664,7 @@ public sealed partial class ZoneService
         if (blob.FireGroups.Count > 0) SendTunnel(link, w => w.WriteRaw(RemoteWeaponPackets.SwitchFireMode(transient, weapon, 0, 0)));
     }
 
+    private static ulong GunShown(RoyaleBot bot) => RoyaleWeapon(bot) * 31 + bot.Held;
     private static ulong RoyaleWeapon(RoyaleBot bot) => bot.Id + 0x1000_0000 + ((ulong)bot.Hand << 40);
 
     /// <summary>The same three packets a player's canopy is shown with.</summary>
@@ -583,17 +704,24 @@ public sealed partial class ZoneService
         {
             case BotEventKind.Shot when BotArm.Of(e.Item).Kind > ArmKind.Melee:
                 Vector4 aim = new(e.At, 1);
-                SendToWatchers(world, match, bot, RemoteWeaponPackets.FireState(transient, weapon, true, aim));
-                SendToWatchers(world, match, bot, RemoteWeaponPackets.ProjectileLaunch(transient, weapon, 0));
-                SendToWatchers(world, match, bot, RemoteWeaponPackets.FireState(transient, weapon, false, aim));
+                if (aim != default) SendToWatchers(world, match, bot, RemoteWeaponPackets.ProjectileLaunch(transient, weapon, 0));
+                break;
+            // As a player's own client reports them: down at the first shot of a string, up after the last one.
+            case BotEventKind.Trigger when BotArm.Of(e.Item).Kind > ArmKind.Melee:
+                SendToWatchers(world, match, bot, RemoteWeaponPackets.FireState(transient, weapon, true, new(e.At, 1)));
+                break;
+            case BotEventKind.Release:
+                SendToWatchers(world, match, bot, RemoteWeaponPackets.FireState(transient, weapon, false, new(e.At, 1)));
                 break;
             case BotEventKind.Swap or BotEventKind.Dress:
                 bot.Body.Dressed = world.Looks[bot.Id].Dress(bot);
+                bool rearm = e.Kind == BotEventKind.Swap || bot.ShownGun != GunShown(bot);
                 foreach (var (viewer, seen) in world.Seen)
                 {
                     if (!seen.Contains(bot.Id) || !match.Members.TryGetValue(viewer, out var link) || link.State != ConnectionState.Open) continue;
                     SendTunnel(link, new SetCharacterEquipment(bot.Id, Attachments: bot.Body.Dressed).WriteTo);
-                    ArmRoyaleBot(link, bot);
+                    // A lost helmet is no reason to take the gun out of his hands and put it back.
+                    if (rearm) ArmRoyaleBot(link, bot);
                 }
                 break;
             case BotEventKind.Reload: SendToWatchers(world, match, bot, RemoteWeaponPackets.Reload(transient, weapon)); break;
@@ -672,6 +800,8 @@ public sealed partial class ZoneService
     {
         if (dead.Body.DeathPublished) return;
         dead.Body.DeathPublished = true;
+        // A dead man's finger lets go, or his rifle would be heard for ever.
+        SendToWatchers(world, match, dead, RemoteWeaponPackets.FireState(dead.Body.TransientId, RoyaleWeapon(dead), false, new(dead.Position, 1)));
         world.Sim.Buried(dead);
         if (world.Sim.Find(killer) is null) Speak(world, dead, "death");
         DropBotBag(match, dead);
@@ -717,25 +847,55 @@ public sealed partial class ZoneService
             world.Sim.HearShot(at, shooter.Guid, _sharedLootMembership.TryGetValue(shooter, out ulong id) ? HumanTeam(_sharedLootMatches[id], shooter) : shooter.Guid);
     }
 
+    private Royale? RoyaleOf(SharedLootMatch match, RoyaleBot bot) => _royales.Values.FirstOrDefault(w => w.Sim.Find(bot.Id) == bot);
+
     /// <summary>What he carried, for whoever comes by. It streams in like any other bag.</summary>
     private void DropBotBag(SharedLootMatch match, RoyaleBot bot)
     {
         var bag = new BodyBag { Position = bot.Position with { Y = bot.FloorY } };
-        void Put(uint item, int count) { if (item != 0 && count > 0) bag.Add(_nextInventoryItemGuid++, item, (uint)count); }
+        var look = RoyaleOf(match, bot)?.Looks.GetValueOrDefault(bot.Id);
+        // The bag shows the same skins he wore and held.
+        void Put(uint item, int count, uint skin = 0) { if (item != 0 && count > 0) bag.Add(_nextInventoryItemGuid++, item, (uint)count, skin == item ? 0 : skin); }
         foreach (var gun in bot.Guns)
         {
-            Put(gun.Item, gun.Any ? 1 : 0);
+            Put(gun.Item, gun.Any ? 1 : 0, look?.FeedItem(gun.Item) ?? 0);
             Put(BotArm.Of(gun.Item).Ammo, gun.Reserve + gun.Magazine);
         }
-        if (bot.HasHelmet) Put(bot.Body.HelmetItemId, 1);
+        if (bot.HasHelmet) Put(bot.Body.HelmetItemId, 1, look?.HelmetSkin ?? 0);
+        // The clothes off his back, in their skins, and the plain ones for the rest.
+        bool shirt = false, trousers = false;
+        foreach (var (piece, skin) in look?.Clothes ?? [])
+        {
+            Put(piece, 1, skin);
+            if (AugustSkinCatalog.Apparel.FirstOrDefault(e => e.RewardItemId == skin).EquipmentSlotId == 3) shirt = true; else trousers = true;
+        }
+        if (!shirt) Put(Inventory.SurvivorStarterOutfit.Shirt, 1);
+        if (!trousers) Put(Inventory.SurvivorStarterOutfit.Pants, 1);
+        Put(Inventory.SurvivorStarterOutfit.Gloves, 1);
         for (int i = 0; i < bot.Helmets; i++) Put(bot.SpareHelmet, 1);
         if (bot.HasArmour) Put(bot.Body.BodyArmourItemId, 1);
-        Put(bot.Backpack, 1); Put(bot.Shoes, 1);
-        Put(2424, bot.Kits); Put(2423, bot.Bandages); Put(65, bot.Frags); Put(134, bot.Tape); Put(3500, bot.Composite); Put(3499, bot.Scrap);
-        if (bag.Items.Count == 0) return;
+        Put(bot.Backpack, 1); Put(bot.Shoes != 0 ? bot.Shoes : Inventory.SurvivorStarterOutfit.Boots, 1);
+        Put(2424, bot.Kits); Put(2423, bot.Bandages); Put(65, bot.Frags); Put(2236, bot.Smokes); Put(134, bot.Tape); Put(3500, bot.Composite); Put(3499, bot.Scrap);
+        // Everybody has a few bandages left, many a kit, and odds and ends he picked up on the way.
+        var random = new BotRandom(bot.Id * 31 + (ulong)bot.Kills);
+        if (bot.Bandages == 0) Put(2423, 1 + random.Range(4));
+        if (bot.Kits == 0 && random.Chance(0.5f)) Put(2424, 1);
+        uint[] odds = [65, 2236, 14, 2237, 2235, 134, 3500, 4, 1710, 84, 1998, 1428];
+        for (int n = 0; n < 3; n++)
+            if (random.Chance(0.4f)) { uint odd = odds[random.Range(odds.Length)]; Put(odd, odd is 1998 or 1428 ? 6 + random.Range(20) : odd is 3500 ? 2 : 1); }
+        if (random.Chance(0.6f) && bot.Tape == 0) Put(134, 1);
         var item = new GroundLootItem(bot.Id, 0, BodyBag.ItemDefinitionId, BodyBag.ModelId, 0, 1, bag.Position);
         var key = match.Drops.Add(item, _options.LootStream.DroppedItemLifetimeMs > 0 ? Environment.TickCount64 + _options.LootStream.DroppedItemLifetimeMs : 0);
         match.BodyBags.Add(key, bag);
+        // At once for whoever is near; the others get it when they come by.
+        foreach (var (viewer, link) in match.Members)
+        {
+            if (link.State != ConnectionState.Open || viewer.Match != MatchStep.InMatch || WorldStreamPosition(viewer) is not { } at
+                || Vector3.DistanceSquared(at, bag.Position) > MathF.Pow(_options.LootStream.StreamRadiusMetres, 2) || viewer.Loot.TransientIdHeadroom <= 0
+                || !viewer.StreamedLoot.TryReserveDrop(key, bag.Position, _options.LootStream.MaxLive)) continue;
+            SpawnSharedLoot(link, viewer, key, () => SpawnGroundLoot(link, viewer, BodyBag.ItemDefinitionId, BodyBag.ModelId, bag.Position));
+            if (_options.SendProximateItems) SendProximateItems(link, viewer);
+        }
     }
 
     private static void FindDropped(SharedLootMatch match, Vector3 at, float radius, List<BotLoot> into)
@@ -748,7 +908,7 @@ public sealed partial class ZoneService
         }
     }
 
-    private IReadOnlyList<(uint, uint)>? TakeDropped(SharedLootMatch match, BotLoot loot)
+    private IReadOnlyList<(uint, uint)>? TakeDropped(SharedLootMatch match, BotLoot loot, Func<uint, bool>? wants)
     {
         if (loot.Key is not LootStreamKey key || match.Claims.IsTaken(key)) return null;
         List<(uint, uint)> got;
@@ -757,7 +917,10 @@ public sealed partial class ZoneService
             // A player has it open: his it is.
             foreach (var member in match.Members.Keys)
                 if (member.AccessedBodyBag != 0 && member.BodyBags.GetValueOrDefault(member.AccessedBodyBag) == bag) return null;
-            got = [.. bag.Items.Values.Select(i => (bag.GameplayDefinitionFor(i.ItemGuid), i.Count))];
+            var take = bag.Items.Values.Where(i => wants is null || wants(bag.GameplayDefinitionFor(i.ItemGuid))).ToArray();
+            got = [.. take.Select(i => (bag.GameplayDefinitionFor(i.ItemGuid), i.Count))];
+            // He takes what he needs; the rest is still there for the next one.
+            if (take.Length < bag.Items.Count) { foreach (var item in take) bag.Remove(item.ItemGuid); return got; }
         }
         else got = [(loot.Item, match.Claims.RemainingCount(key, loot.Count))];
         if (!match.Claims.TryClaim(key)) return null;
@@ -776,6 +939,7 @@ public sealed partial class ZoneService
         public float? Terrain(float x, float z) => map.Terrain(x, z);
         public float? Floor(float x, float z, float y) => map.Floor(x, z, y);
         public bool CanWalk(Vector3 from, Vector3 to, out Vector3 reached) => map.CanWalk(from, to, out reached);
+        public Vector3 Clearance(Vector3 at) => map.Clearance(at);
         public bool CanHop(Vector3 from, Vector3 to, out Vector3 reached) => map.CanHop(from, to, out reached);
         public List<Vector3>? Path(Vector3 from, Vector3 to, int budget = 6000) => map.Path(from, to, budget);
         public List<Vector3>? Escape(Vector3 from, Vector3 to, int budget = 9000) => map.Escape(from, to, budget);

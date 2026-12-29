@@ -406,7 +406,7 @@ public sealed class RulingsTests
         Assert.Equal(32, Rulings.LootGates.PanelMaxRows);
         Assert.Equal(32, stream.PanelMaxRows);
         Assert.Equal(4f, Rulings.LootGates.PickupReachMetres);
-        Assert.Equal(4f, stream.PickupReachMetres);
+        Assert.Equal(6f, stream.PickupReachMetres);      // longer since skin.33, at the owner's wish
     }
 
     // ------------------------------------------------------------------------- loot roster (D20)

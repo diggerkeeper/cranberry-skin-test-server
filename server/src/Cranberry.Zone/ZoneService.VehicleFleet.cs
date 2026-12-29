@@ -23,15 +23,18 @@ public sealed partial class ZoneService
         {
             ulong vehicleSeed = state.MatchSeed == 0 ? _options.LootSeed
                 : MatchSeeds.For(state.MatchSeed, 0x56454849434C4553UL);
+            // 150 people need more cars than a handful of testers.
+            var occupancy = _options.VehiclePlan;
+            if (RoyaleOf(state) is not null && occupancy.SpawnChance is < 0.8 and > 0) occupancy = occupancy with { SpawnChance = 0.8 };
             IReadOnlyList<PlannedVehicle> plan = VehicleSpawnPlanner.Plan(
-                VehicleAnchorData.Value, fleet.Roster, vehicleSeed, _options.VehiclePlan);
+                VehicleAnchorData.Value, fleet.Roster, vehicleSeed, occupancy);
             fleet.Populate(plan,
                 index => VehicleWorldGuidBase + (ulong)index,
                 index => VehicleTransientIdBase + (uint)index,
                 vehicleSeed);
-            string policy = _options.VehiclePlan.SpawnChance is double chance
+            string policy = occupancy.SpawnChance is double chance
                 ? FormattableString.Invariant($"{chance:P0} independent chance per pad")
-                : $"legacy target {_options.VehiclePlan.Count}";
+                : $"legacy target {occupancy.Count}";
             _log.Info($"{connection} vehicles: planned {fleet.Count} over "
                 + $"{VehicleAnchorData.Value.Count:N0} eligible spawn anchors ({policy}, seed {vehicleSeed})");
         }

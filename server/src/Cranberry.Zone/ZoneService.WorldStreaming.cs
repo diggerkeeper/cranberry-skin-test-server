@@ -52,6 +52,22 @@ public sealed partial class ZoneService
         return state.Movement.Player?.Position;
     }
 
+    /// <summary>Above this nobody can use a door or pick anything up; the fastest ordinary car stays below it.</summary>
+    private const float RacingMetresPerSecond = 38;
+
+    /// <summary>How fast the streaming centre itself moves, measured over a quarter of a second or more.</summary>
+    private bool Racing(GatewaySessionState state, long nowMs)
+    {
+        if (WorldStreamPosition(state) is not { } at) return false;
+        var (was, ms, fast) = state.Pace;
+        long passed = nowMs - ms;
+        if (passed < 250) return fast;
+        // A pause or a teleport is no speed.
+        fast = passed < 3000 && Vector3.Distance(at, was) is var moved && moved < 1500 && moved * 1000 / passed > RacingMetresPerSecond;
+        state.Pace = (at, nowMs, fast);
+        return fast;
+    }
+
     private Vector3 WorldStreamCentre(GatewaySessionState state)
     {
         Vector4 drop = state.Drop != default ? state.Drop : _options.MatchDropSpawn;

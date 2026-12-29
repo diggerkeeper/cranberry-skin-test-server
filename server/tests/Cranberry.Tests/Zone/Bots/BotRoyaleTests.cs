@@ -36,7 +36,7 @@ public sealed class BotRoyaleTests(ITestOutputHelper output)
         public readonly Dictionary<object, BotLoot> Items = [];
         public void Put(uint item, uint count, Vector3 at) { object key = new(); Items[key] = new(key, item, count, at); }
         public void Near(Vector3 at, float radius, List<BotLoot> into) => into.AddRange(Items.Values.Where(i => Vector3.Distance(i.At, at) < radius));
-        public IReadOnlyList<(uint, uint)> Take(in BotLoot loot) => Items.Remove(loot.Key) ? [(loot.Item, loot.Count)] : [];
+        public IReadOnlyList<(uint, uint)> Take(in BotLoot loot, Func<uint, bool>? wants = null) => Items.Remove(loot.Key) ? [(loot.Item, loot.Count)] : [];
     }
 
     internal static BotPerson Man(int id, float skill, BotStyle style = BotStyle.Steady, float bold = 0.7f, RankedTier tier = RankedTier.Gold) =>
@@ -118,6 +118,70 @@ public sealed class BotRoyaleTests(ITestOutputHelper output)
         Assert.True(firsts.Count >= 2);
         Assert.True(firsts.Values.Min() >= 1000 + 500, "nobody shoots before he had time to see and react");
         Assert.Equal(firsts.Count, firsts.Values.Distinct().Count());
+    }
+
+    /// <summary>Shots come standing or at the walk behind the sights; the trigger goes down before them and up after them.</summary>
+    [Theory]
+    [InlineData(2425u)]
+    [InlineData(2229u)]
+    public void NobodyShootsOnTheRunAndEveryTriggerIsLetGo(uint gun)
+    {
+        int shots = 0, pulls = 0, moved = 0, most = 0;
+        for (uint seed = 1; seed <= 60; seed++)
+        {
+            var match = new BotRoyale(new Field(), new Floor(), new(), seed);
+            var bot = Make(seed, default, (seed % 10) / 10f, style: (BotStyle)(seed % 4));
+            match.Add(bot); match.Land(bot, 1000); Arm(match, bot, gun);
+            bool down = false; int inPull = 0;
+            for (long now = 1000; now < 21_000; now += 100)
+            {
+                foreach (var e in match.Tick(now, [new(9, 99, new(MathF.Sin(now / 900f) * 6, 0, 28), default, false, false, true)], BotGas.None))
+                {
+                    if (e.Kind == BotEventKind.Trigger) { Assert.False(down); down = true; pulls++; inPull = 0; }
+                    if (e.Kind == BotEventKind.Release) { Assert.True(down); down = false; }
+                    if (e.Kind != BotEventKind.Shot) continue;
+                    Assert.True(down, "a shot without the trigger");
+                    Assert.True(bot.Speed <= 2.6f && !bot.Airborne && !bot.Sprinting, $"a shot at {bot.Speed:0.0} m/s");
+                    shots++; most = Math.Max(most, ++inPull); if (bot.Speed > 0.3f) moved++;
+                }
+            }
+        }
+        output.WriteLine($"{gun}: {shots} shots, {pulls} pulls, up to {most} in one, {moved} at the aimed walk");
+        Assert.True(shots > 300 && moved > 10);
+        Assert.True(gun == BotArm.Ak47 ? most >= 3 : most == 1);
+    }
+
+    /// <summary>Hit in the back on his way somewhere, he does something about it, and not everybody the same.</summary>
+    [Fact]
+    public void AHitChangesWhatHeDoes()
+    {
+        int kept = 0; var did = new Dictionary<string, int>();
+        for (uint seed = 1; seed <= 200; seed++)
+        {
+            var match = new BotRoyale(new Field(), new Floor(), new(), seed);
+            var bot = Make(seed, default, (seed % 10) / 10f, bold: (seed % 7) / 7f);
+            match.Add(bot); match.Land(bot, 1000); Arm(match, bot);
+            BotHuman[] far = [new(9, 99, new(0, 0, -120), default, false, false, true)];
+            long now = 1000;
+            for (; now < 5000; now += 100) match.Tick(now, far, BotGas.None);
+            float way = bot.Heading; Vector3 behind = bot.Position - new Vector3(MathF.Sin(way), 0, MathF.Cos(way)) * 60;
+            Vector3 straight = bot.Position + new Vector3(MathF.Sin(way), 0, MathF.Cos(way)) * 100;
+            bot.Body.Damage(2500, now); match.Hurt(bot, 9, behind, now);
+            var acts = new HashSet<BotAct>(); float swerve = 0;
+            for (long end = now + 2500; now < end; now += 100)
+            {
+                match.Tick(now, [new(9, 99, behind, default, false, false, true)], BotGas.None);
+                acts.Add(bot.Act);
+                if (bot.Speed > 1) swerve = MathF.Max(swerve, MathF.Abs(MathF.IEEERemainder(bot.Heading - MathF.Atan2(straight.X - bot.Position.X, straight.Z - bot.Position.Z), MathF.Tau)));
+            }
+            bool turned = MathF.Abs(MathF.IEEERemainder(bot.Look - way, MathF.Tau)) > 1.6f;
+            if (swerve < 0.5f && !turned) kept++;
+            string what = acts.Contains(BotAct.Fight) ? "back" : acts.Contains(BotAct.Cover) ? "cover" : acts.Contains(BotAct.Flee) ? "flee" : "other";
+            did[what] = did.GetValueOrDefault(what) + 1;
+        }
+        output.WriteLine($"ran on regardless {kept} of 200; " + string.Join(" ", did.Select(d => $"{d.Key} {d.Value}")));
+        Assert.True(kept < 20);
+        Assert.True(did.GetValueOrDefault("back") > 40 && did.Count >= 3);
     }
 
     [Fact]

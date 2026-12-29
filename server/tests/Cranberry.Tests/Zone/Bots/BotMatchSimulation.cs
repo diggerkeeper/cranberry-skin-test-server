@@ -53,7 +53,7 @@ public sealed class BotMatchSimulation(ITestOutputHelper output)
     {
         internal readonly Dictionary<ulong, (Vector3 At, float Yaw)> Parked = [];
         internal readonly Dictionary<ulong, ulong> Taken = [];
-        public Garage(ulong seed, double chance = 0.5)
+        public Garage(ulong seed, double chance = 0.8)
         {
             var random = new BotRandom(seed);
             foreach (ref readonly var pad in Cranberry.Zone.Vehicles.VehicleAnchorSet.LoadDefault().Anchors)
@@ -63,6 +63,11 @@ public sealed class BotMatchSimulation(ITestOutputHelper output)
             .Select(p => (BotCar?)new BotCar(p.Key, p.Value.At, p.Value.Yaw)).FirstOrDefault();
         public bool Enter(in BotCar car, RoyaleBot bot) { if (!Parked.Remove(car.Id)) return false; Taken[bot.Id] = car.Id; return true; }
         public void Leave(RoyaleBot bot) { if (Taken.Remove(bot.Id, out ulong car)) Parked[car] = (bot.Position, bot.Look); }
+        public bool Bring(Vector3 at, float yaw)
+        {
+            if (Parked.Count == 0) return false;
+            var far = Parked.MaxBy(p => Vector3.Distance(p.Value.At, at)); Parked[far.Key] = (at, yaw); return true;
+        }
         public bool Drives(RoyaleBot bot) => Taken.ContainsKey(bot.Id);
     }
 
@@ -98,10 +103,18 @@ public sealed class BotMatchSimulation(ITestOutputHelper output)
             times.Add(match.LastTickMs);
             shots += events.Count(e => e.Kind == BotEventKind.Shot);
             awake = match.Bots.Count(b => b.Awake && b.Body.IsAlive); awakeMax = Math.Max(awakeMax, awake);
+            // The first gas starts to move about six minutes in: roughly half of them are left, and nearly all have the usual kit.
+            if (now == 371_000)
+            {
+                Assert.InRange(match.Alive, 50, 100);
+                var left = match.Bots.Where(b => b.Body.IsAlive).ToArray();
+                Assert.True(left.Count(b => b.Guns[1].Any && b.Guns[0].Any) > left.Length * 0.9 && left.Count(b => b.Guns[0].Item == BotArm.Ak47) < left.Length * 0.35);
+                Assert.True(left.Count(b => b.HasHelmet) > left.Length * 0.75 && left.Average(b => b.Helmets) > 0.6);
+            }
             if (now % 60_000 == 1000)
             {
                 var alive = match.Bots.Where(b => b.Body.IsAlive).ToArray();
-                curve.Add($"{now / 60000}':{alive.Length} rifle {alive.Average(b => b.Guns[0].Any ? 100 : 0):0}% pump {alive.Average(b => b.Guns[1].Any ? 100 : 0):0}% helmet {alive.Average(b => b.HasHelmet ? 100 : 0):0}% vest {alive.Average(b => b.HasArmour ? 100 : 0):0}% spare {alive.Average(b => b.Helmets):0.0} awake {awake} phase {gas.PhaseIndexAt(now)}");
+                curve.Add($"{now / 60000}':{alive.Length} rifle {alive.Average(b => b.Guns[0].Any ? 100 : 0):0}% pump {alive.Average(b => b.Guns[1].Any ? 100 : 0):0}% helmet {alive.Average(b => b.HasHelmet ? 100 : 0):0}% vest {alive.Average(b => b.HasArmour ? 100 : 0):0}% spare {alive.Average(b => b.Helmets):0.0} AK {alive.Average(b => b.Guns[0].Item == BotArm.Ak47 ? 100 : 0):0}% third {alive.Average(b => b.Guns[2].Any ? 100 : 0):0}% driving {match.Bots.Count(b => b.Ride is not null)} byCar {alive.Count(b => ((Garage)match.Cars!).Near(b.Position, 60) is not null || b.Ride is not null)} awake {awake} phase {gas.PhaseIndexAt(now)}");
             }
         }
         times.Sort();

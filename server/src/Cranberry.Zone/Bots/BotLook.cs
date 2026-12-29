@@ -33,8 +33,9 @@ public sealed class BotLook
         _visuals = CharacterVisuals.FromSelection(gender, head, head, head, 270);
         // Ranks above gold have had more crates to open.
         double lift = ((int)person.Tier - 3) * 0.12;
+        // The ghillie suit is found in a match; nobody wears one in the lobby.
         foreach (uint slot in (ReadOnlySpan<uint>)[3, 4])
-            if (random.Chance(0.93f) && Pick(AugustSkinCatalog.Apparel, e => e.EquipmentSlotId == slot, rules, lift, ref random) is { } worn) _clothes.Add(worn);
+            if (random.Chance(0.93f) && Pick(AugustSkinCatalog.Apparel, e => e.EquipmentSlotId == slot && !e.MaleModelName.Contains("Ghillie", StringComparison.OrdinalIgnoreCase), rules, lift, ref random) is { } worn) _clothes.Add(worn);
         if (random.Chance(0.55f)) _helmet = Pick(AugustSkinCatalog.Apparel, e => e.EquipmentSlotId == 1 && AugustWorldEquipmentPolicy.IsHelmetModel(e.MaleModelName), rules, lift, ref random);
         foreach (uint gun in (ReadOnlySpan<uint>)[BotArm.Ar15, BotArm.Ak47, BotArm.Pump, BotArm.Hunting, BotArm.Magnum, BotArm.M1911, BotArm.M9])
             if (random.Chance(0.6f) && AugustWornSkins.TryGetCategory(gun, out uint category)
@@ -97,6 +98,11 @@ public sealed class BotLook
         Put(held == 0 ? new("Weapon_Empty.adr", 7) : _guns.TryGetValue(held, out var skin) ? Skin(skin, 7) : Item(held, 7) ?? new("Weapon_Empty.adr", 7));
         return [.. result.OrderBy(a => a.SlotId)];
     }
+
+    /// <summary>What he wears on chest and legs: the plain piece and the skin over it.</summary>
+    public IEnumerable<(uint Item, uint Skin)> Clothes => _clothes.Select(c => (c.CategoryPrototypeId, c.RewardItemId));
+
+    public uint HelmetSkin => _helmet?.RewardItemId ?? 0;
 
     /// <summary>The item the kill feed draws: the gun with its skin.</summary>
     public uint FeedItem(uint item) => _guns.TryGetValue(item, out var skin) ? skin.RewardItemId : item;

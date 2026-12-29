@@ -18,6 +18,7 @@ LAYOUT (little endian, the whole body gzip-compressed)
               (z major) u8 spans and per span i16 low, i16 high in 1/16 m
     instance: u16 block, 3 f32 position, 3 f32 heading/pitch/roll, 3 f32 scale
     flags     1 glass or mesh: stops a body, neither sight nor bullets
+              2 a road, floor or pavement: no obstacle to a car
 """
 from __future__ import annotations
 
@@ -110,7 +111,7 @@ def blocks(shape, flags):
 
 
 def off_the_ground(shape, item, terrain):
-    """The one-off country roads follow the terrain for kilometres; only their bridges are worth keeping."""
+    """The one-off country roads follow the terrain for kilometres; only where they stand out of it are they worth keeping."""
     from vehicle_geometry import axes_for
     x0, z0, width, depth, col, lo, hi = shape
     ax, ay, az = axes_for(item.rotation)
@@ -120,7 +121,7 @@ def off_the_ground(shape, item, terrain):
     for i in range(len(col)):
         px, pz = int(wx[i]), int(wz[i])
         if terrain.minimum <= px < terrain.maximum and terrain.minimum <= pz < terrain.maximum:
-            keep[i] = wy[i] - terrain.sample(px, pz)[0] > 0.8
+            keep[i] = wy[i] - terrain.sample(px, pz)[0] > 0.08
     return x0, z0, width, depth, col[keep], lo[keep], hi[keep]
 
 
@@ -155,8 +156,10 @@ def main():
                 if actor.find("CollisionData") is not None:
                     tri = triangles(read(actor.find("Base").get("fileName")))
                     size = tri.reshape(-1, 3).max(0) - tri.reshape(-1, 3).min(0)
-                    if size[1] >= 0.35 and size.max() >= 0.6:
-                        flags = int(any(part in model for part in SEE_THROUGH))
+                    # Low things are clutter to step over, but a floor, a pavement or a road is what one stands on.
+                    if size[1] >= 0.35 and size.max() >= 0.6 or min(size[0], size[2]) >= 0.75:
+                        # 1: seen through; 2: a surface wheels roll over, never an obstacle to them.
+                        flags = int(any(part in model for part in SEE_THROUGH)) | (2 if size[1] < 0.35 or "RoadPieces" in model else 0)
                         first = len(out_blocks)
                         shape = spans(lib, tri)
                         if "RoadPieces" in model:

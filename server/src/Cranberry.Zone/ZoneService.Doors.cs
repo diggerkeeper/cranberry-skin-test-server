@@ -313,7 +313,6 @@ public sealed partial class ZoneService
     {
         state.FullNpcSent.Remove(door.WorldGuid);
         SendTunnel(connection, writer => new RemovePlayer(door.WorldGuid).WriteTo(writer));
-        _log.Info($"{connection} doors: streamed out {door} at {FormatPosition(door.Position)} — "
-            + $"RemovePlayer, effectFlag 0; {state.Doors?.Count ?? 0} door(s) still live");
+        // No line per door: a flight over a town wrote thousands of them. The re-stream line has the count.
     }
 }

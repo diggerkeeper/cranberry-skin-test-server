@@ -290,7 +290,8 @@ public sealed partial class ZoneService
             if (link.State != ConnectionState.Open || BotKey(viewer) != world.Key) continue;
             SendTunnel(link, w => w.WriteRaw(start));
             SendTunnel(link, w => w.WriteRaw(launch));
-            SendTunnel(link, w => w.WriteRaw(stop));
+            // Let go a moment later, as a finger does; at once cuts the shot's own sound off.
+            Later(link, 90, () => SendTunnel(link, w => w.WriteRaw(stop)));
         }
         if (!shot.Hit || !_options.Combat.EnableCombatDamage) return;
         var victim = world.Viewers.FirstOrDefault(p => p.Key.Guid == shot.VictimGuid);

@@ -37,7 +37,7 @@ public sealed partial class BotRoyale
                 face = bot.Look;
                 break;
             case BotAct.Fight or BotAct.Search:
-                to = bot.LastSeen; sprint = gap > 30;
+                to = bot.Target == 0 && bot.Lure is { } noise ? noise : bot.LastSeen; sprint = gap > 30;
                 if (bot.Act == BotAct.Search && arrived)
                 {
                     // Nothing here. Look round once, then let it go.
@@ -95,8 +95,11 @@ public sealed partial class BotRoyale
             default: sprint = gap > 25 && bot.Person.Patience < 0.75f; if (arrived) { bot.Goal = null; bot.NextThink = Math.Min(bot.NextThink, _now + 400); } break;
         }
 
+        if (_now < bot.ShockUntil && !bot.TargetVisible && !stay) (to, face, sprint, crouch) = Startled(bot, to, face, sprint, crouch);
         if (stay) to = null;
-        if (bot.TargetVisible && known) TakeAim(bot, enemy, distance, dt);
+        // Who runs for it looks where he runs, not over his shoulder.
+        bool faces = bot.TargetVisible && known && (bot.Act is BotAct.Fight or BotAct.Search or BotAct.Camp or BotAct.Follow or BotAct.Throw || bot.Act == BotAct.Cover && arrived);
+        if (faces) TakeAim(bot, enemy, distance, dt);
         else
         {
             // Without a target people keep turning their heads, some of them all the way round.
@@ -111,10 +114,58 @@ public sealed partial class BotRoyale
         Move(bot, to, crouch, sprint, dt, late);
         // Sights up while there is somebody to shoot at, and a little longer; down again for a sprint or a reload.
         bool gunned = bot.Held != 0 && bot.Arm.Kind > ArmKind.Melee;
-        if (gunned && bot.TargetVisible && distance > 5 && bot.Busy == 0 && !bot.Sprinting && _now > bot.ReadyToShoot - 450) bot.SightsUntil = _now + 500;
-        uint stance = bot.Sprinting ? 0u : gunned && bot.Busy == 0 && bot.JumpMs <= 0 && _now < bot.SightsUntil ? 2u : 1u;
+        if (gunned && faces && !bot.RunLeg && bot.Busy == 0 && _now > bot.ReadyToShoot - 450) bot.SightsUntil = _now + 400;
+        uint stance = bot.Sprinting ? 0u : gunned && bot.Busy == 0 && bot.JumpMs <= 0 && _now < bot.SightsUntil && bot.Speed <= AimSpeed + 0.7f ? 2u : 1u;
         if (stance != bot.Stance) { bot.Stance = stance; _events.Add(new(BotEventKind.Stance, bot)); }
-        if (bot.TargetVisible && known) Trigger(bot, enemy, distance);
+        if (faces) Trigger(bot, enemy, distance);
+        if (bot.Pulled && _now >= bot.PulledUntil) Release(bot);
+    }
+
+    /// <summary>Which way to step: not into a wall or off an edge, and when it hurts rather behind something.</summary>
+    private void PickSide(RoyaleBot bot, in Someone enemy, float distance)
+    {
+        Vector3 here = bot.Position with { Y = bot.FloorY };
+        float ahead = Bearing(here, enemy.Position);
+        bool Free(float side, out Vector3 end)
+        {
+            float way = ahead + 1.3f * side;
+            return _map.CanWalk(here, here + new Vector3(MathF.Sin(way), 0, MathF.Cos(way)) * 2.2f, out end);
+        }
+        bool same = Free(bot.Side, out var one), other = Free(-bot.Side, out var two);
+        if (!same && other) { bot.Side = -bot.Side; return; }
+        if (!same || !other) return;
+        // Both free. Somebody who knows the game uses the corner he has beside him.
+        float hurt = 1 - bot.Body.Health / 10_000f;
+        if (distance < 8 || !bot.Random.Chance(bot.Person.Skill * 0.5f + hurt * 0.5f)) return;
+        Vector3 eye = enemy.Position + new Vector3(0, enemy.Height * 0.9f, 0), chest = new(0, 1.2f, 0);
+        bool hidden = !_map.CanSee(eye, one + chest);
+        if (!hidden && !_map.CanSee(eye, two + chest)) { bot.Side = -bot.Side; hidden = true; }
+        if (hidden) { bot.RunLeg = true; bot.LegUntil = _now + 450 + bot.Random.Range(500); }
+    }
+
+    /// <summary>Hit, and the shooter not in sight yet.</summary>
+    private (Vector3? To, float? Face, bool Sprint, bool Crouch) Startled(RoyaleBot bot, Vector3? to, float? face, bool sprint, bool crouch)
+    {
+        float there = Bearing(bot.Position, bot.LastSeen);
+        if (bot.Shock is BotShock.Cover or BotShock.Panic)
+        {
+            // A beginner stands there for a moment before he runs.
+            if (bot.Shock == BotShock.Panic && bot.ShockUntil - _now > 3200 && bot.Person.Skill < 0.4f) return (null, face, false, false);
+            return (to, face, true, false);
+        }
+        if (_now > bot.ShockTurn)
+        {
+            bool dodge = bot.Shock == BotShock.Dodge;
+            bot.ShockTurn = _now + (dodge ? 420 + bot.Random.Range(520) : 500 + bot.Random.Range(700));
+            // Across the line of fire, now to one side and now to the other, not in even steps.
+            bot.Side = bot.Side > 0 ? -1 : 1;
+            if (bot.Random.Chance(0.25f)) bot.Side = -bot.Side;
+            bot.ShockYaw = there + bot.Side * bot.Random.Between(1.1f, dodge ? 2.3f : 1.8f);
+            if (dodge && bot.JumpMs <= 0 && bot.Random.Chance(0.12f + bot.Person.Skill * 0.25f)) bot.JumpMs = 700;
+        }
+        Vector3 step = Ground(bot.Position + new Vector3(MathF.Sin(bot.ShockYaw), 0, MathF.Cos(bot.ShockYaw)) * 5, bot.Position.Y);
+        // Turning on the shooter he keeps moving sideways and looks where it came from.
+        return bot.Shock == BotShock.Dodge ? (step, null, true, false) : (step, there, false, false);
     }
 
     /// <summary>Close in, keep off, circle, stop, crouch: a new leg every half to one and a half seconds.</summary>
@@ -131,7 +182,11 @@ public sealed partial class BotRoyale
             bool stand = bot.Random.Chance(0.62f - moves * 0.55f) && distance > 7;
             bot.LegUntil = _now + (long)(stand ? 700 + bot.Random.Range(900) : 350 + bot.Random.Range(700) + (1 - moves) * 500);
             if (stand) bot.Side = MathF.Sign(bot.Side) * 0.01f; else if (MathF.Abs(bot.Side) < 0.5f) bot.Side = bot.Random.Chance(0.5f) ? 1 : -1;
+            // Between two strings he changes place at a run; nobody shoots while he does.
+            bot.RunLeg = !stand && distance > 9 && bot.Random.Chance(0.22f + moves * 0.2f + (_now - bot.UnderFireMs < 1500 && bot.UnderFireMs != 0 ? 0.25f : 0));
+            if (bot.RunLeg) bot.LegUntil = _now + 600 + bot.Random.Range(800);
             bot.StuckCount = 0;
+            if (!stand) PickSide(bot, enemy, distance);
             if (moves > 0.7f && bot.Random.Chance(0.1f) && bot.JumpMs <= 0) bot.JumpMs = 700;
         }
         bool still = MathF.Abs(bot.Side) < 0.5f;
@@ -177,13 +232,24 @@ public sealed partial class BotRoyale
         bot.Look = bot.AimYaw; bot.Pitch = bot.AimPitch;
     }
 
+    /// <summary>The walk behind the sights: the run times 0.35, the rifles' own aimed movement modifier.</summary>
+    private const float AimSpeed = RunSpeed * 0.35f;
+
+    private void Release(RoyaleBot bot)
+    {
+        if (!bot.Pulled) return;
+        bot.Pulled = false;
+        _events.Add(new(BotEventKind.Release, bot, bot.LastSeen));
+    }
+
     private void Trigger(RoyaleBot bot, in Someone enemy, float distance)
     {
         if (bot.Busy == 1 && bot.Arm.ShellByShell && distance < 10 && bot.Guns[bot.Hand].Magazine > 0) Interrupt(bot);
         int hand = bot.BestGun(distance);
         if (hand != bot.Hand && bot.Busy == 0 && _now > bot.NextShot - 200) { Draw(bot, hand); return; }
         if (bot.Busy != 0 || _now < bot.ReadyToShoot || _now < bot.NextShot || _now - _landedAt < 0) return;
-        if (bot.JumpMs > 0 && bot.Person.Skill > 0.3f) return;
+        // Nobody fires on the run: standing, crouching or at the slow walk behind the sights, on the ground.
+        if (bot.JumpMs > 0 || bot.RunLeg || bot.Speed > AimSpeed + 0.15f) return;
         var arm = bot.Arm;
         ref BotGun gun = ref bot.Guns[bot.Hand];
         if (arm.Clip > 0 && gun.Magazine <= 0)
@@ -201,7 +267,29 @@ public sealed partial class BotRoyale
         if (bot.Kick > (0.5f + (1 - calm) * 3.5f + (distance < 15 ? 2 : 0)) * (1.3f - bot.Person.Recoil * 0.5f)) return;
         if (enemy.Real && !Permit(enemy.Id, bot.Id)) return;
         if (!Sees(bot.Eye, enemy.Position + new Vector3(0, enemy.Height * 0.75f, 0))) return;
+        bool auto = arm.Item == BotArm.Ak47;
+        if (!bot.Pulled || !auto)
+        {
+            Release(bot);
+            bot.Pulled = true;
+            _events.Add(new(BotEventKind.Trigger, bot, enemy.Position + new Vector3(0, enemy.Height * 0.7f, 0), enemy.Id, arm.Item));
+            if (bot.NextShot < _now - 100) bot.NextShot = _now;
+        }
+        if (auto)
+        {
+            // The trigger stays down for the string and the rifle keeps its own rhythm, also between two ticks:
+            // the screens play the automatic fire themselves from the pull to the release.
+            int most = 2 + bot.Random.Range(3) + (int)((1 - calm) * 6) + (distance < 15 ? 4 : 0);
+            if (bot.Burst == 0) bot.String = most;
+            while (bot.NextShot <= _now + 40 && gun.Magazine > 0 && bot.Burst < bot.String)
+            { Shoot(bot, enemy, distance, arm, ref gun); bot.Burst++; bot.NextShot += arm.RefireMs; }
+            bot.PulledUntil = bot.NextShot - arm.RefireMs / 3;
+            if (bot.Burst < bot.String && gun.Magazine > 0) { bot.PulledUntil = bot.NextShot + 120; return; }
+            bot.Burst = 0; bot.NextShot += 320 + bot.Random.Range(520) + (long)(distance * 4);
+            return;
+        }
         Shoot(bot, enemy, distance, arm, ref gun);
+        bot.PulledUntil = _now + 90;
         float pace = arm.Kind == ArmKind.Rifle ? 1.25f + (1 - bot.Person.Skill) * 0.9f + distance / 90 : 1.08f;
         bot.NextShot = _now + (long)(arm.RefireMs * pace) + bot.Random.Range(60);
         // Rifles are tapped in short strings with a breath in between.
@@ -221,8 +309,9 @@ public sealed partial class BotRoyale
         {
             list[mine] = list[mine] with { Until = _now + 1600 };
             // Nobody hogs him: after some seconds the next one may have a go.
-            if (_now - list[mine].Since > 5000 && list.Count >= _rules.MaxAttackersPerPlayer && _waiting.GetValueOrDefault(player) > _now - 700)
-            { list.RemoveAt(mine); _resting[bot] = _now + 2500; _waiting.Remove(player); return false; }
+            if (_now - list[mine].Since > 5000 && list.Count >= _rules.MaxAttackersPerPlayer && _waiting.GetValueOrDefault(player) > _now - 700
+                && _swapped.GetValueOrDefault(player) < _now - 1500)       // one hand-over at a time
+            { _swapped[player] = _now; list.RemoveAt(mine); _resting[bot] = _now + 2500; _waiting.Remove(player); return false; }
             return true;
         }
         if (_resting.TryGetValue(bot, out long rests) && rests > _now) return false;
@@ -231,7 +320,7 @@ public sealed partial class BotRoyale
         return true;
     }
 
-    private readonly Dictionary<ulong, long> _waiting = [], _resting = [];
+    private readonly Dictionary<ulong, long> _waiting = [], _resting = [], _swapped = [];
 
     private void Shoot(RoyaleBot bot, in Someone enemy, float distance, BotArm arm, ref BotGun gun)
     {
@@ -307,10 +396,10 @@ public sealed partial class BotRoyale
             bot.Body.Move(way with { Y = bot.FloorY }, bot.Look);
             return;
         }
-        bool aiming = bot.TargetVisible && bot.Act is BotAct.Fight or BotAct.Cover && _now > bot.ReadyToShoot - 600;
+        bool aiming = bot.TargetVisible && bot.Act is BotAct.Fight or BotAct.Cover && !bot.RunLeg && bot.Busy != 1 && bot.Arm.Kind > ArmKind.Melee && _now > bot.ReadyToShoot - 500;
         if (crouch != bot.Crouched && bot.JumpMs <= 0) bot.Crouched = crouch;
         float shoes = Footwear.SpeedMultiplier(bot.ShoeTier);
-        float top = to is null ? 0 : bot.Crouched ? CrouchSpeed : sprint ? SprintSpeed * shoes : aiming ? RunSpeed * 0.55f * shoes : RunSpeed * shoes;
+        float top = to is null ? 0 : bot.Crouched ? CrouchSpeed : sprint ? SprintSpeed * shoes : aiming ? AimSpeed : RunSpeed * shoes;
         if (bot.Busy == 1) top = MathF.Min(top, RunSpeed);
         float wish = bot.Heading;
         if (to is { } goal)
@@ -347,6 +436,18 @@ public sealed partial class BotRoyale
             CheckStuck(bot, at, to);
         }
         else { bot.StuckSince = 0; }
+        // Two people do not stand in one another.
+        if (!late)
+            foreach (var other in Around(at, 1))
+            {
+                if (other == bot || other.Ride is not null || MathF.Abs(other.FloorY - at.Y) > 1) continue;
+                float apart = BotGas.Flat(other.Position, at);
+                if (apart > 0.75f) continue;
+                Vector3 away = apart < 0.02f ? new(bot.Side, 0, 0) : (at - other.Position with { Y = at.Y }) / apart;
+                if (_map.CanWalk(at, at + away * MathF.Min(0.75f - apart, 1.6f * dt), out var beside)) at = beside;
+            }
+        // Keep a shoulder's width off the walls.
+        if (_map.Clearance(at) is var off2 && off2 != default && _map.CanWalk(at, at + off2 * MathF.Min(0.12f, 1.2f * dt), out var clear)) at = clear;
         bot.FloorY = at.Y;
         if (bot.JumpMs > 0)
         {
@@ -361,11 +462,12 @@ public sealed partial class BotRoyale
     /// <summary>Along the wall instead of into it.</summary>
     private bool Slide(Vector3 at, ref Vector3 step, RoyaleBot bot, float dt, out Vector3 reached)
     {
+        // The side he tried last first, or he would tremble in front of a corner.
         foreach (float turn in (ReadOnlySpan<float>)[0.5f, -0.5f, 1.05f, -1.05f, 1.5f, -1.5f])
         {
-            float way = bot.Heading + turn;
+            float way = bot.Heading + turn * bot.SlideSide;
             step = at + new Vector3(MathF.Sin(way), 0, MathF.Cos(way)) * (bot.Speed * dt * 0.8f);
-            if (_map.CanWalk(at, step, out reached)) return true;
+            if (_map.CanWalk(at, step, out reached)) { if (turn < 0) bot.SlideSide = -bot.SlideSide; return true; }
         }
         reached = at;
         return false;
@@ -374,7 +476,7 @@ public sealed partial class BotRoyale
     private void CheckStuck(RoyaleBot bot, Vector3 at, Vector3? to)
     {
         if (bot.StuckSince == 0 || Vector3.Distance(at, bot.StuckAt) > 1.6f) { bot.StuckSince = _now; bot.StuckAt = at; return; }
-        if (to is null || _now - bot.StuckSince < 2500 || bot.Act == BotAct.Fight) return;
+        if (to is null || _now - bot.StuckSince < 1500 || bot.Act == BotAct.Fight) return;
         bot.StuckSince = _now;
         bot.Path = null;
         Unstick++;
@@ -475,6 +577,8 @@ public sealed partial class BotRoyale
         if (bot.Busy != 0) { if (_now >= bot.BusyUntil) Finish(bot); }
         Suffer(bot, dt);
         if (!bot.Body.IsAlive) return;
+        Outfit(bot);
+        Arrive(bot);
         if (bot.HealLeft <= 0 && bot.Body.Health < 7000 && bot.Busy == 0)
         {
             if (bot.Kits > 0) { bot.Kits--; bot.HealLeft = 6000; bot.Bleed = 0; }
@@ -494,7 +598,17 @@ public sealed partial class BotRoyale
         float toRing = BotGas.Flat(bot.Position, _gas.NextCentre) - _gas.NextRadius * 0.92f;
         bool leave = _gas.Outside(bot.Position) || toRing > 0 && toRing / 5 + 25 + bot.StyleShift * 40 > _gas.SecondsLeft;
         if (Driver(bot) && bot.Armed && WantsCar(bot, out var car) && Board(bot, car)) return;
-        if (bot.Rest > 0) bot.Rest -= dt;
+        // Landing fights: while too many are left people look for each other.
+        if (!leave && bot.Outfitted && bot.Body.Health > 4500 && Crowded > 2 + bot.StyleShift * 14 && Nearest(bot, 900) is { } prey)
+        {
+            bot.Rest = 0; bot.Goal = prey.Position; bot.Act = BotAct.Search;
+            Walk(bot, prey.Position, MathF.Min(5.6f * left, MathF.Max(0, BotGas.Flat(prey.Position, bot.Position) - 8)));
+        }
+        else if (!leave && Drawn(bot)) { bot.Rest = 0; bot.Act = BotAct.Search; bot.Goal = bot.Lure; Walk(bot, bot.Lure!.Value, 5.2f * left); }
+        // From the second ring on people want wheels and go and get a car.
+        else if (_gas.Phase is >= 2 and < 7 && bot.Outfitted && Driver(bot) && _now >= bot.NextDrive - 4000 && Wheels(bot) is { } wheels)
+        { bot.Act = BotAct.Drive; bot.Goal = wheels.Position; Walk(bot, wheels.Position, 5.6f * left); }
+        else if (bot.Rest > 0) bot.Rest -= dt;
         else if (!leave && ChooseLoot(bot, 45) > 0 && bot.Wanted is { } loot)
         {
             float need = BotGas.Flat(loot.At, bot.Position) / 4.5f;
@@ -533,17 +647,19 @@ public sealed partial class BotRoyale
     /// <summary>Two distant bots who can see each other sort it out by gear, skill and a bit of luck.</summary>
     private void Quarrel(RoyaleBot bot, float dt)
     {
-        foreach (var other in Around(bot.Position, bot.Armed ? 95 : 12))
+        float crowded = Crowded, eager = crowded > 0 ? 1 + MathF.Min(crowded / 4, 9) : crowded < -2 ? 0.25f : 1;
+        foreach (var other in Around(bot.Position, bot.Armed ? crowded > 6 ? 130 : 95 : 12))
         {
             if (other == bot || other.Awake || other.Team == bot.Team) continue;
             float far = Vector3.Distance(other.Position, bot.Position);
-            float urge = (0.07f + 0.16f * bot.Person.Boldness + (_gas.Phase > 6 ? 0.3f : 0)) * dt * (far < 30 ? 2.2f : far < 60 ? 1 : 0.5f);
-            if (!bot.Random.Chance(urge) || !_map.CanSee(bot.Eye, other.Eye)) continue;
+            float urge = (0.07f + 0.16f * bot.Person.Boldness + (_gas.Phase > 6 ? 0.3f : 0)) * dt * (far < 30 ? 2.2f : far < 60 ? 1 : 0.5f) * eager;
+            // They come round the corner to each other when there is a crowd.
+            if (!bot.Random.Chance(urge) || !_map.CanSee(bot.Eye, other.Eye) && !(crowded > 6 && far < 45)) continue;
             float mine = Power(bot, far), theirs = Power(other, far) * (other.Armed ? 0.85f : 1);   // the first shot counts
             bool won = bot.Random.Chance(mine / (mine + theirs));
             var (winner, loser) = won ? (bot, other) : (other, bot);
             // Not every exchange ends in a death: people break off, hurt.
-            float decided = far < 25 ? 0.72f : 0.42f;
+            float decided = crowded > 3 ? 0.85f : far < 25 ? 0.72f : 0.42f;
             uint gun = winner.Guns[winner.BestGun(far)].Item;
             winner.Body.Damage(Math.Min(winner.Body.Health - 1, (int)(winner.Random.Unit() * 5200 * (1 - winner.Person.Skill * 0.4f))), _now);
             if (winner.Random.Chance(0.4f)) winner.Body.Armour.HelmetIntact = false;
@@ -560,6 +676,36 @@ public sealed partial class BotRoyale
             _noises.Add((bot.Position, 260, winner.Id, winner.Team, true));
             return;
         }
+    }
+
+    private long _landed;
+    private float _halfway;
+    private int _field;
+
+    /// <summary>
+    /// How many more are alive than there would be in a real match by now. Most people drop where others drop: when the
+    /// first gas starts to move, about six minutes in, some 55 to 85 of 150 are left, another number every match.
+    /// </summary>
+    private float Crowded
+    {
+        get
+        {
+            float seconds = (_now - _landed) / 1000f - 30;
+            if (_landed == 0 || seconds < 0 || _field < 40) return 0;
+            const float first = 310;
+            float want = seconds < first ? 1 - (1 - _halfway) * MathF.Pow(seconds / first, 0.8f)
+                : _halfway * MathF.Exp(-(seconds - first) / 560);
+            return Alive - _field * want;
+        }
+    }
+
+    private RoyaleBot? Nearest(RoyaleBot bot, float within)
+    {
+        RoyaleBot? best = null; float near = within * within;
+        foreach (var other in _bots)
+            if (other != bot && other.Team != bot.Team && other.Body.IsAlive && !other.Falling && !other.Awake && other.Ride is null
+                && Vector3.DistanceSquared(other.Position, bot.Position) is var d && d < near) { near = d; best = other; }
+        return best;
     }
 
     private static float Power(RoyaleBot bot, float far)

@@ -59,6 +59,7 @@ internal sealed class GamePanel : Form
     private long _toggled;
     private (bool Still, bool AllRound) _altWanted, _altSet;     // off at every start, and not kept
     private bool _altBusy;
+    private long _raised;
 
     public GamePanel(string folder, int gameProcess, string? root)
     {
@@ -472,8 +473,17 @@ internal sealed class GamePanel : Form
             Invalidate();
         }
         bool front = GameInFront();
-        if (front != Visible) { if (front) { Place(); Show(); } else Hide(); }
-        else if (front) Place();
+        if (_left && _leaving != 0)
+        {
+            if (OwnsScreen())
+            {
+                if (Environment.TickCount64 - _leaving < 3000) return;
+                _left = false;          // the game did not leave the full screen; then it need not be sent back either
+            }
+            _leaving = 0;
+        }
+        if (front) { Place(); if (!Visible || Environment.TickCount64 - _raised > 1000) { _raised = Environment.TickCount64; Raise(); } }
+        else if (Visible) Hide();
     }
 
     private string[]? Changed(string file, ref string stamp)
@@ -505,8 +515,50 @@ internal sealed class GamePanel : Form
         if (Environment.TickCount64 - _toggled < 250) return;
         _toggled = Environment.TickCount64;
         _open = !_open;
-        if (_open && GameInFront()) { Place(); Show(); Invalidate(); } else Hide();
         _armed = null;
+        if (_open && GameInFront())
+        {
+            // Nothing can be drawn over a game that owns the whole screen. The game's own Alt+Enter puts it into
+            // its window while the menu is open; Tick shows the menu once that has happened.
+            if (OwnsScreen()) { _left = true; _leaving = Environment.TickCount64; AltEnter(); return; }
+            Place(); Raise(); Invalidate();
+            return;
+        }
+        Hide();
+        if (!_left || !GameInFront()) return;
+        _left = false;
+        if (!OwnsScreen()) AltEnter();     // unless the player went back by hand
+    }
+
+    private bool _left;
+    private long _leaving;
+
+    /// <summary>Shown and on top: a full-screen game is a topmost window too, and the last one raised wins.</summary>
+    private void Raise()
+    {
+        if (!Visible) Show();
+        SetWindowPos(Handle, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040);
+    }
+
+    private static bool OwnsScreen() => SHQueryUserNotificationState(out int now) == 0 && now == 3;     // QUNS_RUNNING_D3D_FULL_SCREEN
+
+    private static void AltEnter()
+    {
+        const uint scan = 0x0008, up = 0x0002;
+        Key[] keys = [new() { Type = 1, Scan = 0x38, Flags = scan }, new() { Type = 1, Scan = 0x1C, Flags = scan },
+            new() { Type = 1, Scan = 0x1C, Flags = scan | up }, new() { Type = 1, Scan = 0x38, Flags = scan | up }];
+        SendInput((uint)keys.Length, keys, Marshal.SizeOf<Key>());
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    private struct Key
+    {
+        [FieldOffset(0)] public uint Type;
+        [FieldOffset(8)] public ushort Virtual;
+        [FieldOffset(10)] public ushort Scan;
+        [FieldOffset(12)] public uint Flags;
+        [FieldOffset(16)] public uint Time;
+        [FieldOffset(24)] public nint Extra;
     }
 
     /// <summary>True when the key was for the menu and the game must not see it.</summary>
@@ -755,6 +807,9 @@ internal sealed class GamePanel : Form
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint pid);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, Key[] keys, int size);
+    [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
     [DllImport("user32.dll")] private static extern bool GetClientRect(nint window, out Rect area);
     [DllImport("user32.dll")] private static extern bool ClientToScreen(nint window, ref Point point);
 }

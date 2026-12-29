@@ -17,6 +17,8 @@ public interface IBotCars
     ulong Join(ulong human, RoyaleBot bot) => 0;
     /// <summary>Where that car is, while the player still drives it.</summary>
     BotCar? Carried(RoyaleBot bot) => null;
+    /// <summary>Somebody nobody sees has come here by car: one of the idle cars far away now stands at this place.</summary>
+    bool Bring(Vector3 at, float yaw) => false;
     /// <summary>True while a real player sits in it too.</summary>
     bool Shared(RoyaleBot bot) => false;
 }
@@ -53,8 +55,8 @@ public sealed partial class BotRoyale
     public bool SearchInline { get; init; }
     public int Drives { get; private set; }
 
-    /// <summary>One in twenty likes to drive, and he does it when the way is long.</summary>
-    public bool Driver(RoyaleBot bot) => bot.StyleShift * 7919 % 1 < _rules.Drivers;
+    /// <summary>In the first minutes few people take a car. Later nearly everybody left has one.</summary>
+    public bool Driver(RoyaleBot bot) => bot.StyleShift * 7919 % 1 < (_rules.Drivers <= 0 ? 0 : Math.Max(_rules.Drivers, _gas.Phase switch { 0 => 0, 1 => _gas.SecondsLeft > 0 ? 0.1 : 0.3, 2 => 0.5, 3 => 0.75, _ => 0.92 }));
 
     /// <summary>A car near by, a road to it, and somewhere to go that is worth it.</summary>
     private bool WantsCar(RoyaleBot bot, out BotCar car)
@@ -63,11 +65,42 @@ public sealed partial class BotRoyale
         if (Cars is null || Ground4 is null || bot.Ride is not null || _now < bot.NextDrive || bot.Falling) return false;
         bot.NextDrive = _now + 4000;
         if (_gas.Phase >= 7 || Ground4.ToRoad(bot.Position.X, bot.Position.Z) > 120) return false;
-        if (Cars.Near(bot.Position, 70) is not { } found || Ground4.ToRoad(found.Position.X, found.Position.Z) > BotGround.Verge) return false;
-        if (Destination(bot) is not { } goal || BotGas.Flat(goal, bot.Position) < 220) return false;
+        if (Cars.Near(bot.Position, _gas.Phase >= 2 ? 170 : 70) is not { } found || Ground4.ToRoad(found.Position.X, found.Position.Z) > CarReach) return false;
+        if (Destination(bot) is not { } goal || BotGas.Flat(goal, bot.Position) < Far) return false;
         bot.DriveTo = goal; car = found;
         return true;
     }
+
+    /// <summary>How far from the road a car may stand. Later on people fetch it from a yard as well.</summary>
+    private float CarReach => _gas.Phase >= 2 ? 45 : BotGround.Verge;
+
+    /// <summary>A car to walk to, for somebody nobody sees.</summary>
+    private BotCar? Wheels(RoyaleBot bot) => Cars?.Near(bot.Position, 600) is { } car && BotGas.Flat(car.Position, bot.Position) > 50
+        && Ground4 is { } ground && ground.ToRoad(car.Position.X, car.Position.Z) <= CarReach ? car : null;
+
+    /// <summary>From the second ring on people arrive by car, also where there is no road for the simulation to follow.</summary>
+    private void Arrive(RoyaleBot bot)
+    {
+        if (_gas.Phase < 2 || bot.CarPhase >= _gas.Phase || !bot.Outfitted || Cars is null || !Driver(bot)) return;
+        if (Cars.Near(bot.Position, 60) is not null) return;
+        for (int n = 0; n < 5; n++)
+        {
+            float a = bot.Random.Unit() * MathF.Tau, r = bot.Random.Between(4, 35), yaw = bot.Random.Unit() * MathF.Tau;
+            float x = bot.Position.X + MathF.Sin(a) * r, z = bot.Position.Z + MathF.Cos(a) * r;
+            if (_map.Terrain(x, z) is not float y || Ground4?.Water(x, z) is not null) continue;
+            Vector3 at = new(x, y, z), ahead = new(MathF.Sin(yaw) * 2.4f, 0, MathF.Cos(yaw) * 2.4f), side = new(ahead.Z * 0.45f, 0, -ahead.X * 0.45f);
+            bool level = true;
+            foreach (var corner in (ReadOnlySpan<Vector3>)[ahead + side, ahead - side, side - ahead, -ahead - side])
+                if (_map.Terrain(x + corner.X, z + corner.Z) is not float edge || MathF.Abs(edge - y) > 0.9f
+                    || Walls is { } walls && walls.Blocks(at + new Vector3(0, 0.8f, 0), at + corner + new Vector3(0, 0.8f, 0), body: true)) { level = false; break; }
+            if (!level || Walls is { } roof && roof.Blocks(at + new Vector3(0, 30, 0), at + new Vector3(0, 0.6f, 0), body: true)) continue;
+            if (Cars.Bring(at + new Vector3(0, BotRide.Stand, 0), yaw)) bot.CarPhase = _gas.Phase;
+            return;
+        }
+    }
+
+    /// <summary>A way worth a car. The rings get small, and people still drive.</summary>
+    private float Far => _gas.Phase >= 4 ? 90 : 220;
 
     /// <summary>Into the ring when it is away, otherwise somewhere else in it; always at a road.</summary>
     private Vector3? Destination(RoyaleBot bot)
@@ -85,7 +118,7 @@ public sealed partial class BotRoyale
                 float angle = bot.Random.Unit() * MathF.Tau, r = bot.Random.Between(300, 900);
                 at = bot.Position + new Vector3(MathF.Sin(angle) * r, 0, MathF.Cos(angle) * r);
             }
-            if (Ground4!.NearestRoad(at, 200) is { } road && BotGas.Flat(road, bot.Position) is > 220 and < 2600
+            if (Ground4!.NearestRoad(at, 200) is { } road && BotGas.Flat(road, bot.Position) is var way && way > Far && way < 2600
                 && (_gas.NextRadius > 1e6f || BotGas.Flat(road, _gas.NextCentre) < _gas.NextRadius)) return road;
         }
         return null;
@@ -113,7 +146,7 @@ public sealed partial class BotRoyale
         HashSet<int> shut = [.. _shut];
         shut.Remove(BotGround.Cell(from.X, from.Z));
         var ground = Ground4!; var map = _map;
-        Func<Vector3, Vector3, bool>? clear = Walls is { } walls ? (a, b) => !walls.Blocks(a, b, body: true) : null;
+        Func<Vector3, Vector3, bool>? clear = Walls is { } walls ? (a, b) => !walls.Blocks(a, b, body: true, wheels: true) : null;
         ride.Search = SearchInline ? Task.FromResult(ground.Route(from, to, map.Terrain, clear, shut)) : Task.Run(() => ground.Route(from, to, map.Terrain, clear, shut));
         ride.Route = null; ride.Reached = 0; ride.GoneOn = 0;
     }
@@ -250,7 +283,7 @@ public sealed partial class BotRoyale
     private float Under(Vector3 at, float y) => Ground4!.Surface(at.X, at.Z) ?? _map.Terrain(at.X, at.Z) ?? y;
 
     /// <summary>Structures only: the ground under a road is not always where the road is.</summary>
-    private bool Open(Vector3 from, Vector3 to) => Walls is { } walls ? !walls.Blocks(from, to, body: true) : _map.CanSee(from, to);
+    private bool Open(Vector3 from, Vector3 to) => Walls is { } walls ? !walls.Blocks(from, to, body: true, wheels: true) : _map.CanSee(from, to);
 
     /// <summary>A wall, a wreck or a barrier within the braking distance, on either side of the bonnet.</summary>
     private bool Obstructed(BotRide ride, float turn, out float room)

@@ -18,6 +18,8 @@ public sealed class BotStructures
     private readonly record struct Block(byte Flags, short X, short Z, byte Width, byte Depth, int Columns, float Low, float High)
     {
         public bool SeeThrough => (Flags & 1) != 0;
+        /// <summary>A road, a floor or a pavement: feet stand on it and wheels roll over it.</summary>
+        public bool Surface => (Flags & 2) != 0;
     }
 
     private readonly struct Placed(int block, Vector3 at, Vector3 ax, Vector3 ay, Vector3 az, Vector3 scale, Vector3 low, Vector3 high)
@@ -131,7 +133,7 @@ public sealed class BotStructures
     }
 
     /// <summary>True when something solid stands between the two points. Glass and wire mesh count only for bodies.</summary>
-    public bool Blocks(Vector3 from, Vector3 to, bool body = false)
+    public bool Blocks(Vector3 from, Vector3 to, bool body = false, bool wheels = false)
     {
         Vector3 along = to - from;
         float length = along.Length();
@@ -156,7 +158,7 @@ public sealed class BotStructures
                 Vector3 near = Vector3.Min(a, b), far = Vector3.Max(a, b);
                 if (MathF.Max(0, MathF.Max(near.X, MathF.Max(near.Y, near.Z))) > MathF.Min(1, MathF.Min(far.X, MathF.Min(far.Y, far.Z)))) continue;
                 ref readonly Block block = ref _blocks[p.Block];
-                if (!body && block.SeeThrough) continue;
+                if (!body && block.SeeThrough || wheels && block.Surface) continue;
                 if (Clip(from, along, p.Low, p.High, out float t0, out float t1)
                     && Hits(p, block, from + along * t0, from + along * t1)) return true;
             }

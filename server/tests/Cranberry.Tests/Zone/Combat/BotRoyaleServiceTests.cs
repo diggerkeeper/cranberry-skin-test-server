@@ -56,6 +56,79 @@ public sealed partial class LivePlayerCombatTests
         return Get<BotRoyale>(world, "Sim");
     }
 
+    /// <summary>On the square people stand and walk on their feet, all over it, and nobody marches on the spot.</summary>
+    [Fact]
+    public void TheLobbyIsAliveAndNobodyMarchesOnTheSpot()
+    {
+        using var f = WithBots();
+        var a = f.Add(1, default);
+        var world = OpenLobby(f, a);
+        var sim = Get<BotRoyale>(world, "Sim");
+        var points = LobbySpawnPlanner.Points.ToArray();
+        var start = sim.Bots.ToDictionary(b => b.Id, b => b.Position);
+        var walked = sim.Bots.ToDictionary(b => b.Id, _ => 0f);
+        var last = new Dictionary<ulong, Vector3>(start);
+        int stuck = 0, moving = 0, beside = sim.Bots.Count(b => points.All(p => Vector2.Distance(new(p.X, p.Z), new(b.Position.X, b.Position.Z)) > 0.05f));
+        for (int i = 0; i < 600; i++)
+        {
+            Step(f, world, 1);
+            foreach (var b in sim.Bots)
+            {
+                Assert.True(!b.Airborne || b.JumpMs > 0, "in the air");
+                float step = Vector2.Distance(new(b.Position.X, b.Position.Z), new(last[b.Id].X, last[b.Id].Z));
+                Assert.True(step < 0.7f, $"a jump of {step:0.00} m");
+                walked[b.Id] += step; last[b.Id] = b.Position;
+                if (b.Speed > 0.5f) { moving++; if (step < 0.02f) stuck++; }
+                Assert.True(points.Min(p => Vector2.Distance(new(p.X, p.Z), new(b.Position.X, b.Position.Z))) < 3.6f, "off the square");
+            }
+        }
+        string seen = ($"{beside} of {sim.Bots.Count} start beside the points; on the move {moving / (sim.Bots.Count * 6)} % of the time, on the spot {stuck}; walked {walked.Values.Min():0} to {walked.Values.Max():0} m, median {walked.Values.Order().ElementAt(70):0}");
+        Assert.True(beside > 100 && stuck < moving / 100, seen);
+        Assert.InRange(moving / (sim.Bots.Count * 6), 25, 85);
+        Assert.True(walked.Values.Count(w => w > 10) > 125, seen);
+        Assert.All(sim.Bots, b => Assert.DoesNotContain(b.Body.Dressed ?? [], d => d.ModelName.Contains("Ghillie", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <summary>Doors and loot wait for whoever races or flies past, and for nobody else.</summary>
+    [Fact]
+    public void OnlySomebodyFastIsRacing()
+    {
+        using var f = new Fixture(new ZoneOptions());
+        var a = f.Add(1, default); Phase(a, "InMatch");
+        long now = 1_000_000; float x = 0;
+        bool Step(float metresPerSecond, int ms = 500) { now += ms; x += metresPerSecond * ms / 1000f; f.Move(a, new(x, 30, 0)); return (bool)Call(f.Service, "Racing", a.Tag, now)!; }
+        Step(0);
+        for (int i = 0; i < 4; i++) Assert.False(Step(6));
+        for (int i = 0; i < 4; i++) Assert.False(Step(30));      // an ordinary car
+        for (int i = 0; i < 4; i++) Assert.True(Step(90));
+        Assert.False(Step(10));                                   // slowed down: the world is filled again
+        Assert.False(Step(8000));                                 // a teleport
+        Assert.False(Step(100, 6000));                            // a pause
+    }
+
+    [Fact]
+    public void TheyDiveLikePlayersAndLandWithThem()
+    {
+        using var f = WithBots();
+        var a = f.Add(1, default);
+        var world = OpenLobby(f, a);
+        Call(f.Service, "PreparePopulationPlan", a.Tag);
+        Call(f.Service, "DropRoyale", a.Tag, 850f, new Vector3(0, 0, 0));
+        Phase(a, "Dropping");
+        var sim = Get<BotRoyale>(world, "Sim");
+        Step(f, world, 80);                         // a slow loading screen: nobody has jumped yet
+        Assert.All(sim.Bots, b => Assert.True(b.Position.Y > b.Landing.Y + 845));
+        Phase(a, "InMatch");
+        Step(f, world, 100);
+        Assert.All(sim.Bots, b => Assert.True(b.Falling && b.Rise < -30 && b.Pitch < -0.7f, $"{b.Rise} {b.Pitch} {b.Speed}"));
+        Step(f, world, 108);
+        int down = sim.Bots.Count(b => !b.Falling);
+        Step(f, world, 45);
+        Assert.InRange(down, 10, sim.Bots.Count - 10);
+        Assert.All(sim.Bots, b => Assert.False(b.Falling));
+        Assert.All(sim.Bots, b => Assert.Equal(0, b.Pitch, 1));
+    }
+
     [Fact]
     public void ALobbyFullOfBotsDropsLootsFightsAndIsWatched()
     {
@@ -100,6 +173,12 @@ public sealed partial class LivePlayerCombatTests
         Assert.False(prey.Body.IsAlive);
         Assert.Equal(alive - 1, sim.Alive);
         Assert.Equal(sim.Alive + 1, (int)Call(f.Service, "AliveCount", a.Tag)!);
+        // His bag holds the very guns he carried, and something to patch oneself up with.
+        var bags = (System.Collections.IEnumerable)Get<object>(Get<object>(SharedMatch(f), "BodyBags"), "Values");
+        var bag = bags.Cast<Cranberry.Zone.Loot.BodyBag>().MinBy(b => Vector3.Distance(b.Position, prey.Position))!;
+        var held = bag.Items.Values.Select(i => bag.GameplayDefinitionFor(i.ItemGuid)).ToArray();
+        Assert.All(prey.Guns.Where(g => g.Any), g => Assert.Contains(g.Item, held));
+        Assert.Contains(2423u, held);
         Assert.Contains(f.Recorder.Routed, p => IsRetailKillFeed(p.Packet));
         Assert.Equal(1, Get<MatchScore>(a.Tag!, "Score").Kills);
         // Now one of them shoots back.
