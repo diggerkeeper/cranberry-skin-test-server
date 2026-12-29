@@ -7,43 +7,65 @@ namespace Cranberry.Zone.Combat;
 public static class BotMovement
 {
     public static byte[] Record(CombatBot bot, long nowMs) =>
-        Record(bot.Body.Position, bot.Heading, bot.Speed, nowMs,
+        Record(bot.Body.Position, bot.Facing, bot.Speed, nowMs,
             // On ground, with movement input, and the sprint bit: the words real clients send (0x10401, 0x10405).
-            bot.Speed <= 0.01f ? 0x0441u : bot.Sprinting ? 0x10405u : 0x10401u);
+            Posture(bot.Speed > 0.01f, bot.Sprinting, false, WrapAngle(bot.Heading - bot.Facing)), travel: bot.Heading);
 
-    /// <summary>One ordinary movement record: where a body stands, which way it faces (radians,
-    /// atan2(x, z) like the player's own heading) and how fast it moves.</summary>
-    public static byte[] Record(System.Numerics.Vector3 position, float heading, float speed, long nowMs, uint? posture = null,
-        float? look = null, float pitch = 0)
+    /// <summary>
+    /// One movement record. The client's own names for the fields (its MotionRecord printer, 1423391e0) and
+    /// what it does with them (1423395e0, 142339720): 0x20 orientation is the way the body faces; 0x04, 0x08
+    /// and 0x10 are the velocity as yaw and pitch relative to that facing, and its length; 0x200 is lookInfo.
+    /// So a side step is facing plus 90 degrees in 0x04, never a turned body.
+    /// </summary>
+    public static byte[] Record(System.Numerics.Vector3 position, float facing, float speed, long nowMs, uint? posture = null,
+        float? look = null, float pitch = 0, float? travel = null, float rise = 0)
     {
         using var w = new PacketWriter();
-        w.WriteUInt16((ushort)(MovementFieldMask.Posture | MovementFieldMask.Position
-            | MovementFieldMask.Orientation | MovementFieldMask.HorizontalSpeed | MovementFieldMask.Rotation));
+        w.WriteUInt16((ushort)(MovementFieldMask.Posture | MovementFieldMask.Position | MovementFieldMask.Orientation
+            | MovementFieldMask.Scalar154 | MovementFieldMask.VerticalSpeed | MovementFieldMask.HorizontalSpeed | MovementFieldMask.Rotation));
         w.WriteUInt32(unchecked((uint)nowMs));
         w.WriteByte(0);
         ClientVarInt.Write(w, posture ?? (speed > 0.01f ? 0x0401u : 0x0441u));
         Signed(w, position.X * 100); Signed(w, position.Y * 100); Signed(w, position.Z * 100);
-        w.WriteSingle(heading);
-        Signed(w, speed * 10);
-        // 0x200 is the native lookInfo (yaw, pitch, 0, 0), read after the speeds. Without it the head
-        // keeps looking the way the spawn's initial pose said while the body turns to the heading.
-        Signed(w, (look ?? heading) * 100); Signed(w, pitch * 100); Signed(w, 0); Signed(w, 0);
+        w.WriteSingle(facing);
+        bool moves = speed > 0.01f || MathF.Abs(rise) > 0.01f;
+        Signed(w, moves ? WrapAngle((travel ?? facing) - facing) * 100 : 0);
+        Signed(w, moves ? MathF.Atan2(rise, speed) * 100 : 0);
+        Signed(w, MathF.Sqrt(speed * speed + rise * rise) * 10);
+        // Read after the speeds. Without it the head keeps looking the way the spawn's initial pose said
+        // while the body turns.
+        Signed(w, (look ?? facing) * 100); Signed(w, pitch * 100); Signed(w, 0); Signed(w, 0);
         return w.Written.ToArray();
     }
 
+    private static float WrapAngle(float angle) => MathF.IEEERemainder(angle, MathF.Tau);
+
+    private static uint Posture(bool moving, bool sprinting, bool crouched, float aside)
+    {
+        uint word = !moving ? 0x0441u : sprinting ? 0x10405u : 0x10401u;
+        if (crouched) word |= Movement.MovementPostureBits.Mask(Movement.MovementPostureBits.Crouching);
+        if (moving && MathF.Abs(aside) > 1.9f) word |= Movement.MovementPostureBits.Mask(Movement.MovementPostureBits.MovingBackwards);
+        return word;
+    }
+
     /// <summary>
-    /// A royale bot: the feet go along Heading, the look info names the way he aims. Both are fields every
-    /// client record carries; a side step therefore keeps the course the viewer's client extrapolates.
+    /// The jump as the client applies it to somebody else (140c553c5): bit 4 plays "Jump" and sets
+    /// State_Jumping, bit 5 is the fall, and bit 10 coming back plays "Land".
     /// </summary>
+    public static uint JumpPosture(bool rising) => rising
+        ? Movement.MovementPostureBits.Mask(Movement.MovementPostureBits.Present)
+            | Movement.MovementPostureBits.Mask(Movement.MovementPostureBits.Jumping) | Movement.MovementPostureBits.Mask(Movement.MovementPostureBits.OnGround)
+            | Movement.MovementPostureBits.Mask(Movement.MovementPostureBits.HasMovementInput)
+        : Movement.MovementPostureBits.Mask(Movement.MovementPostureBits.Present)
+            | Movement.MovementPostureBits.Mask(Movement.MovementPostureBits.Airborne) | Movement.MovementPostureBits.Mask(Movement.MovementPostureBits.HasMovementInput);
+
+    /// <summary>A royale bot: he faces where he aims, and his feet go their own way.</summary>
     public static byte[] Record(Bots.RoyaleBot bot, long nowMs, System.Numerics.Vector3 position)
     {
-        uint posture = bot.Speed <= 0.05f ? 0x0441u : bot.Sprinting ? 0x10405u : 0x10401u;
-        if (bot.Crouched) posture |= Movement.MovementPostureBits.Mask(Movement.MovementPostureBits.Crouching);
-        if (bot.Airborne) posture = posture & ~Movement.MovementPostureBits.Mask(Movement.MovementPostureBits.OnGround)
-            | Movement.MovementPostureBits.Mask(Movement.MovementPostureBits.Airborne);
-        // Standing still, the body faces the way he looks.
-        float heading = bot.Speed <= 0.05f ? bot.Look : bot.Heading;
-        return Record(position, heading, bot.Speed, nowMs, posture, bot.Look, bot.Pitch);
+        bool moving = bot.Speed > 0.05f;
+        uint posture = bot.Rising ? JumpPosture(true) : bot.Airborne ? JumpPosture(false)
+            : Posture(moving, bot.Sprinting, bot.Crouched, WrapAngle(bot.Heading - bot.Look));
+        return Record(position, bot.Look, moving ? bot.Speed : 0, nowMs, posture, bot.Look, bot.Pitch, bot.Heading, bot.Rise);
     }
 
     public static byte[] Packet(CombatBot bot, long nowMs) => PeerSpawnWriter.PlayerUpdatePosition(bot.Body.TransientId, Record(bot, nowMs));

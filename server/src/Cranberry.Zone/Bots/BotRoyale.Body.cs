@@ -97,10 +97,18 @@ public sealed partial class BotRoyale
             // Without a target people keep turning their heads, some of them all the way round.
             if (_now > bot.NextGlance) { bot.NextGlance = _now + 900 + bot.Random.Range(2600); bot.Glance = bot.Random.Bell() * (0.75f + bot.Person.Skill * 0.6f); }
             float look = face ?? bot.Heading + bot.Glance;
-            bot.Look = Toward(bot.Look, look, (bot.TargetVisible ? 6 : 3.6f) * dt);
+            // The glance of a sprinter stays near the way he runs.
+            if (face is null && bot.Sprinting) look = bot.Heading + Math.Clamp(bot.Glance, -0.4f, 0.4f);
+            bool startled = _now - bot.UnderFireMs < 1500 && bot.UnderFireMs != 0;
+            bot.Look = bot.Mouse.Step(bot.Look, look, dt, startled ? 3.4f + bot.Person.Skill : 2.1f + bot.Person.Skill * 0.9f, startled ? 16 : 8, 3.5f);
             bot.Pitch *= 0.8f;
         }
         Move(bot, to, crouch, sprint, dt, late);
+        // Sights up while there is somebody to shoot at, and a little longer; down again for a sprint or a reload.
+        bool gunned = bot.Held != 0 && bot.Arm.Kind > ArmKind.Melee;
+        if (gunned && bot.TargetVisible && distance > 5 && bot.Busy == 0 && !bot.Sprinting && _now > bot.ReadyToShoot - 450) bot.SightsUntil = _now + 500;
+        uint stance = bot.Sprinting ? 0u : gunned && bot.Busy == 0 && bot.JumpMs <= 0 && _now < bot.SightsUntil ? 2u : 1u;
+        if (stance != bot.Stance) { bot.Stance = stance; _events.Add(new(BotEventKind.Stance, bot)); }
         if (bot.TargetVisible && known) Trigger(bot, enemy, distance);
     }
 
@@ -158,8 +166,8 @@ public sealed partial class BotRoyale
         bot.DriftYaw += (-bot.DriftYaw * 1.9f + bot.Random.Bell() * sigma * 2.0f / MathF.Sqrt(dt)) * dt;
         bot.DriftPitch += (-bot.DriftPitch * 1.9f + bot.Random.Bell() * sigma * 1.3f / MathF.Sqrt(dt)) * dt;
         bot.Kick = MathF.Max(0, bot.Kick - (2.2f + 5.5f * bot.Person.Recoil) * dt);
-        float turn = (3.2f + 6 * skill) * dt;
-        bot.AimYaw = Toward(MathF.Abs(Wrap(bot.AimYaw - bot.Look)) > 1 ? bot.Look : bot.AimYaw, yaw, MathF.Max(turn, MathF.Abs(Wrap(yaw - bot.AimYaw)) * (0.32f + 0.45f * skill)));
+        // A hand on a mouse: 150 to 280 degrees a second at the most, and it has to get going first.
+        bot.AimYaw = bot.Mouse.Step(bot.Look, yaw, dt, 2.6f + 2.3f * skill, 12 + 20 * skill, 3.5f + 5 * skill);
         bot.AimPitch += (pitch - bot.AimPitch) * (0.4f + 0.4f * skill);
         bot.Look = bot.AimYaw; bot.Pitch = bot.AimPitch;
     }
@@ -204,11 +212,21 @@ public sealed partial class BotRoyale
         if (!_permits.TryGetValue(player, out var list)) _permits.Add(player, list = []);
         list.RemoveAll(p => p.Until < _now);
         int mine = list.FindIndex(p => p.Bot == bot);
-        if (mine >= 0) { list[mine] = (bot, _now + 1600); return true; }
-        if (list.Count >= _rules.MaxAttackersPerPlayer) return false;
-        list.Add((bot, _now + 1600));
+        if (mine >= 0)
+        {
+            list[mine] = list[mine] with { Until = _now + 1600 };
+            // Nobody hogs him: after some seconds the next one may have a go.
+            if (_now - list[mine].Since > 5000 && list.Count >= _rules.MaxAttackersPerPlayer && _waiting.GetValueOrDefault(player) > _now - 700)
+            { list.RemoveAt(mine); _resting[bot] = _now + 2500; _waiting.Remove(player); return false; }
+            return true;
+        }
+        if (_resting.TryGetValue(bot, out long rests) && rests > _now) return false;
+        if (list.Count >= _rules.MaxAttackersPerPlayer) { _waiting[player] = _now; return false; }
+        list.Add((bot, _now + 1600, _now));
         return true;
     }
+
+    private readonly Dictionary<ulong, long> _waiting = [], _resting = [];
 
     private void Shoot(RoyaleBot bot, in Someone enemy, float distance, BotArm arm, ref BotGun gun)
     {
@@ -291,6 +309,10 @@ public sealed partial class BotRoyale
         bot.Heading = bot.Speed < 0.8f ? wish : Toward(bot.Heading, wish, 9 * dt);
         float off = MathF.Abs(Wrap(wish - bot.Heading));
         if (off > 0.8f) top = MathF.Min(top, WalkSpeed);
+        // Sprinting goes forwards only, and running backwards is slow.
+        float aside = MathF.Abs(Wrap(bot.Heading - bot.Look));
+        if (aside > 0.8f) top = MathF.Min(top, RunSpeed * shoes);
+        if (aside > 1.9f) top *= 0.5f;
         bot.Speed = bot.Speed < top ? MathF.Min(top, bot.Speed + 16 * dt) : MathF.Max(top, bot.Speed - 24 * dt);
 
         Vector3 before = bot.Position, at = before with { Y = bot.FloorY };
@@ -317,7 +339,7 @@ public sealed partial class BotRoyale
             at.Y += 4 * 0.9f * t * (1 - t);
         }
         bot.Velocity = dt > 0 ? new((at.X - before.X) / dt, 0, (at.Z - before.Z) / dt) : default;
-        bot.Body.Move(at, bot.Heading);
+        bot.Body.Move(at, bot.Look);
     }
 
     /// <summary>Along the wall instead of into it.</summary>

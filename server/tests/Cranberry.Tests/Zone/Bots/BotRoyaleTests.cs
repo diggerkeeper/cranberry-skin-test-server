@@ -100,13 +100,18 @@ public sealed class BotRoyaleTests(ITestOutputHelper output)
         var match = new BotRoyale(new Field(), new Floor(), new(), 5);
         for (ulong i = 1; i <= 5; i++)
         { var bot = Make(i, new(i * 6 - 18f, 0, 0), 0.45f, team: 7); match.Add(bot); match.Land(bot, 1000); Arm(match, bot); }
-        var firsts = new Dictionary<ulong, long>();
+        var firsts = new Dictionary<ulong, long>(); var looks = new Dictionary<ulong, float>();
         var recent = new List<(long At, ulong Bot)>();
         for (long now = 1000; now < 40_000; now += 100)
         {
             foreach (var e in match.Tick(now, [new(9, 99, new(0, 0, 40), default, false, false, true)], BotGas.None))
                 if (e.Kind == BotEventKind.Shot) { firsts.TryAdd(e.Bot.Id, now); recent.Add((now, e.Bot.Id)); }
             recent.RemoveAll(r => r.At < now - 1000);
+            foreach (var bot in match.Bots)
+            {
+                if (looks.TryGetValue(bot.Id, out float was)) Assert.InRange(MathF.Abs(MathF.IEEERemainder(bot.Look - was, MathF.Tau)), 0, 0.5f);
+                looks[bot.Id] = bot.Look;
+            }
             Assert.True(recent.Select(r => r.Bot).Distinct().Count() <= 3, "more than two (and one hand-over) within a second");
         }
         output.WriteLine("first shots: " + string.Join(" ", firsts.OrderBy(f => f.Value).Select(f => f.Value - 1000)));

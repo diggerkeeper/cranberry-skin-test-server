@@ -49,11 +49,12 @@ public static class MovementPostureBits
     public const int Unidentified3 = 3;
 
     /// <summary>
-    /// Bit 4 — <b>no speed effect</b>: <c>0x0411</c> peaks at the same 5.5 as <c>0x0401</c> and
-    /// <c>0x0415</c> at the same 8.0 as <c>0x0405</c>, while 97 % of its samples are moving.
-    /// ADS / weapon-ready is the candidate. <b>[lead]</b> — do not branch on it.
+    /// Bit 4 — <b>jumping</b>. The client applies the word to another character in 140c553c5: this bit goes
+    /// to SetJumping (140c76640), whose rising edge posts the animation message "Jump" and which drives
+    /// State_Jumping; bit 5 goes to SetFalling, and a returning bit 10 posts "Land" (140c77000). It has
+    /// no speed effect, which is why the speed samples alone could not name it. [P]
     /// </summary>
-    public const int WeaponReadyCandidate = 4;
+    public const int Jumping = 4;
 
     /// <summary>
     /// Bit 5 — <b>airborne</b>. Strictly complementary to <see cref="OnGround"/> in 745/745 samples,
@@ -97,8 +98,7 @@ public static class MovementPostureBits
 /// One client-reported posture word, read through <see cref="MovementPostureBits"/>.
 /// <para>
 /// Only what §3 of docs/49 proved is exposed as a named property. Bits 3, 17, 18 and 22 vary with no
-/// speed correlation and are deliberately unreadable here; bit 4 is a <b>[lead]</b> and is exposed
-/// only under a name that says so.
+/// speed correlation and are deliberately unreadable here; bit 4 is jumping.
 /// </para>
 /// </summary>
 /// <param name="Value">The raw 32-bit word off the wire.</param>
@@ -130,8 +130,8 @@ public readonly record struct MovementPosture(uint Value)
     /// <summary>Bit 16 — <b>[lead]</b>, "has movement input".</summary>
     public bool HasMovementInput => Bit(MovementPostureBits.HasMovementInput);
 
-    /// <summary>Bit 4 — <b>[lead]</b>, candidate ADS / weapon-ready. Never branch on it.</summary>
-    public bool IsWeaponReadyCandidate => Bit(MovementPostureBits.WeaponReadyCandidate);
+    /// <summary>Bit 4. [P]</summary>
+    public bool IsJumping => Bit(MovementPostureBits.Jumping);
 
     /// <summary>
     /// The stance this word states. Crouch wins over sprint because the client's own scalar chain

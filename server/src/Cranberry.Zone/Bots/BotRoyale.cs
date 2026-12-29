@@ -22,7 +22,7 @@ public sealed partial class BotRoyale
     private readonly Dictionary<ulong, RoyaleBot> _byId = [];
     private readonly List<BotEvent> _events = [];
     private readonly List<(Vector3 At, float Radius, ulong Source, ulong Team, bool Shot)> _noises = [];
-    private readonly Dictionary<ulong, List<(ulong Bot, long Until)>> _permits = [];
+    private readonly Dictionary<ulong, List<(ulong Bot, long Until, long Since)>> _permits = [];
     private readonly Dictionary<(int X, int Z), List<RoyaleBot>> _cells = [];
     private readonly List<BotLoot> _found = [];
     private readonly List<(Vector3 At, long Due, RoyaleBot By, bool Smoke)> _thrown = [];
@@ -78,11 +78,11 @@ public sealed partial class BotRoyale
             {
                 float x = at.X + MathF.Sin(n * MathF.PI / 4) * r, z = at.Z + MathF.Cos(n * MathF.PI / 4) * r;
                 if (_map.Floor(x, z, at.Y) is not float y) continue;
-                bot.FloorY = y; bot.Body.Move(new(x, y, z), bot.Heading);
+                bot.FloorY = y; bot.Body.Move(new(x, y, z), bot.Look);
                 return;
             }
         bot.FloorY = _map.Terrain(at.X, at.Z) ?? at.Y;
-        bot.Body.Move(at with { Y = bot.FloorY }, bot.Heading);
+        bot.Body.Move(at with { Y = bot.FloorY }, bot.Look);
     }
 
     // ---- the tick ------------------------------------------------------------------------------

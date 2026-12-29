@@ -26,7 +26,7 @@ public sealed class RoyaleBot
     // body
     public Vector3 Position => Body.Position;
     public Vector3 Velocity { get; internal set; }
-    /// <summary>The way the feet go; <see cref="Look"/> is the way the gun points.</summary>
+    /// <summary>The way the feet go; <see cref="Look"/> is the way the body faces and the gun points.</summary>
     public float Heading { get; internal set; }
     public float Look { get; internal set; }
     public float Pitch { get; internal set; }
@@ -34,6 +34,13 @@ public sealed class RoyaleBot
     public bool Crouched { get; internal set; }
     public bool Airborne => JumpMs > 0 || Falling;
     public bool Falling { get; internal set; }
+    /// <summary>A jump lasts 700 ms: up for the first half.</summary>
+    public bool Rising => JumpMs > 350;
+    /// <summary>Metres a second upwards, of a 0.9 m jump.</summary>
+    public float Rise => JumpMs > 0 ? 3.6f / 0.7f * (JumpMs / 350 - 1) : 0;
+    internal MouseTurn Mouse;
+    /// <summary>Character.WeaponStance: 0 lowered (a sprint), 1 ready, 2 down the sights.</summary>
+    public uint Stance { get; internal set; } = 1;
     internal float JumpMs;
     internal float FloorY;
     public bool Sprinting => Speed > 5.2f;
@@ -71,7 +78,7 @@ public sealed class RoyaleBot
     public Vector3 LastSeen { get; internal set; }
     public long LastSeenMs { get; internal set; }
     public bool Awake { get; internal set; }          // full detail
-    internal long AwakeUntil, NextThink, NextLook, ReadyToShoot, NextShot, BusyUntil, UnderFireMs, NextGesture, StuckSince, SpottedMs, ActSince, NextGrenade, DownedAt, NextGlance;
+    internal long AwakeUntil, NextThink, NextLook, ReadyToShoot, NextShot, BusyUntil, UnderFireMs, NextGesture, StuckSince, SpottedMs, ActSince, NextGrenade, DownedAt, NextGlance, SightsUntil;
     internal float Glance, Rest;
     internal int Busy;                                // 0 none, 1 reload, 2 heal, 3 pickup, 4 craft, 5 throw
     internal readonly Dictionary<ulong, float> Awareness = [];

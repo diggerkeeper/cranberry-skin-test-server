@@ -104,9 +104,8 @@ public sealed partial class ZoneService
                     pose = 0x0441u | MovementPostureBits.Mask(MovementPostureBits.Crouching);
                 if (action == "jump" && frame < 10)
                 {
-                    at.Y += frame * (10 - frame) * 0.04f;
-                    pose = MovementPostureBits.Mask(MovementPostureBits.Present) |
-                        MovementPostureBits.Mask(MovementPostureBits.Airborne);
+                    at.Y += frame * (10 - frame) * 0.036f;
+                    pose = BotMovement.JumpPosture(frame < 5);
                 }
                 Raw(PeerSpawnWriter.PlayerUpdatePosition(body.TransientId,
                     BotMovement.Record(at, yaw, speed, Environment.TickCount64, pose)));

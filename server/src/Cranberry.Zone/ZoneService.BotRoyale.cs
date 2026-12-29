@@ -39,7 +39,7 @@ public sealed partial class ZoneService
     }
 
     /// <summary>What one bot does while the lobby waits.</summary>
-    private sealed class Stroller { public int Point; public long Next; public int To = -1; public uint Emote; public long EmoteEnd; public ulong Partner; }
+    private sealed class Stroller { public float Face, Then; public long FaceAt, GestureAt; public uint Slot; public int Point; public long Next; public int To = -1; public uint Emote; public long EmoteEnd; public ulong Partner; }
 
     /// <summary>Lets a test play a match faster than the wall clock.</summary>
     internal long BotClockSkewMs { get; set; }
@@ -135,7 +135,7 @@ public sealed partial class ZoneService
             world.Looks[guid] = look;
             world.Sim.Add(bot);
             bot.Falling = true;        // the ground game leaves him alone until he has landed
-            world.Lobby[guid] = new() { Point = point, Next = BotNow + random.Range(9000) };
+            world.Lobby[guid] = new() { Point = point, Face = bot.Look, Next = BotNow + random.Range(9000) };
         }
     }
 
@@ -304,13 +304,24 @@ public sealed partial class ZoneService
             {
                 Vector3 goal = new(points[life.To].X, points[life.To].Y, points[life.To].Z);
                 float far = BotGas.Flat(goal, at), step = 0.13f + bot.Person.Boldness * 0.3f;
-                bot.Heading = bot.Look = MathF.Atan2(goal.X - at.X, goal.Z - at.Z);
+                life.Face = bot.Heading = MathF.Atan2(goal.X - at.X, goal.Z - at.Z);
+                bot.Look = bot.Mouse.Step(bot.Look, life.Face, 0.1f, 2.4f + bot.Person.Boldness, 9, 4);
+                // He turns first and then walks.
+                if (MathF.Abs(MathF.IEEERemainder(life.Face - bot.Look, MathF.Tau)) > 0.6f) { bot.Speed = 0; step = 0; }
+                else bot.Speed = step * 10;
                 if (far <= step) { life.Point = life.To; life.To = -1; bot.Speed = 0; at = goal; if (bot.Random.Chance(0.6f)) life.Next = now; }
-                else { bot.Speed = step * 10; at += (goal - at) * (step / far); }
-                bot.Body.Move(at, bot.Heading);
+                else at += (goal - at) * (step / far);
+                bot.Body.Move(at, bot.Look);
+            }
+            else if (MathF.Abs(MathF.IEEERemainder(life.Face - bot.Look, MathF.Tau)) > 0.02f || bot.Mouse.Spin != 0)
+            {
+                bot.Look = bot.Mouse.Step(bot.Look, life.Face, 0.1f, 1.8f + bot.Person.Boldness * 1.4f, 7, 3.5f);
+                bot.Body.Move(at, bot.Look);
             }
             if (life.Emote != 0 && now >= life.EmoteEnd) { SendToWatchers(world, match, bot, EmotePackets.Stop(bot.Id, life.Emote)); life.Emote = 0; }
-            if (now < life.Next || life.To >= 0 || life.Emote != 0) continue;
+            if (life.FaceAt != 0 && now >= life.FaceAt) { life.FaceAt = 0; if (life.To < 0) life.Face = life.Then; }
+            if (life.GestureAt != 0 && now >= life.GestureAt) { life.GestureAt = 0; if (life is { To: < 0, Emote: 0 }) Gesture(world, match, bot, life, life.Slot, now); }
+            if (now < life.Next || life.To >= 0 || life.Emote != 0 || life.GestureAt != 0) continue;
             float mood = bot.Random.Unit(), show = bot.Person.Style == BotStyle.Showoff ? 0.35f : 0.06f + bot.Person.Boldness * 0.1f;
             life.Next = now + 1500 + (long)(bot.Random.Unit() * bot.Random.Unit() * 26_000);
             if (mood < show)
@@ -321,20 +332,20 @@ public sealed partial class ZoneService
                     if (peer != bot && BotGas.Flat(peer.Position, at) is var d && d < near && bot.Random.Chance(0.6f)) { near = d; other = (peer.Id, peer.Position); }
                 foreach (var (state, _) in match.Members)
                     if (state.Match == MatchStep.Lobby && state.Movement.Player?.Position is { } p && BotGas.Flat(p, at) < 6 && bot.Random.Chance(0.7f)) other = (state.Guid, p);
-                if (other is { } friend) { bot.Look = MathF.Atan2(friend.where.X - at.X, friend.where.Z - at.Z); bot.Body.Move(at, bot.Look); }
+                if (other is { } friend) life.Face = MathF.Atan2(friend.where.X - at.X, friend.where.Z - at.Z);
                 uint[] some = [1, 1, 2, 3, 3, 4, 7, 7, 8, 9, 10, 11, 12, 6];
-                Gesture(world, match, bot, life, some[bot.Random.Range(some.Length)], now);
+                uint slot = some[bot.Random.Range(some.Length)];
+                // Once he faces the other one.
+                life.Next += 900; life.Slot = slot; life.GestureAt = now + (other is null ? 0 : 750);
                 if (other is { } asked && world.Lobby.TryGetValue(asked.id, out var answer) && answer is { To: < 0, Emote: 0 } && world.Sim.Find(asked.id) is { } him)
                 {
                     if (him.Random.Chance(0.45f))
                     {
                         float back = MathF.Atan2(at.X - him.Position.X, at.Z - him.Position.Z);
-                        Later(null, 900 + him.Random.Range(1700), () =>
-                        {
-                            if (world.Dropped || answer.Emote != 0 || answer.To >= 0) return;
-                            him.Look = back; him.Body.Move(him.Position, back);
-                            Gesture(world, match, him, answer, him.Random.Chance(0.5f) ? 1u : 7u, BotNow);
-                        });
+                        // He notices, turns round and then answers.
+                        answer.Then = back; answer.FaceAt = now + 1000 + him.Random.Range(900);
+                        answer.Slot = him.Random.Chance(0.5f) ? 1u : 7u; answer.GestureAt = answer.FaceAt + 1200 + him.Random.Range(600);
+                        answer.Next = Math.Max(answer.Next, answer.GestureAt + 300);
                     }
                     else if (him.Random.Chance(0.3f)) answer.Next = now;      // he walks off
                 }
@@ -352,7 +363,7 @@ public sealed partial class ZoneService
                 }
                 life.To = best;
             }
-            else if (mood < 0.7f) { bot.Look += bot.Random.Bell() * 1.2f; bot.Body.Move(at, bot.Look); }
+            else if (mood < 0.7f) life.Face = bot.Look + bot.Random.Bell() * 1.2f;
         }
         foreach (var bot in world.Sim.Bots) if (bot.JumpMs > 0 && world.Lobby.TryGetValue(bot.Id, out var life))
         {
@@ -443,7 +454,7 @@ public sealed partial class ZoneService
         SendTunnel(link, new SetCharacterEquipment(body.WorldGuid, Attachments: body.Dressed).WriteTo);
         SendTunnel(link, w => w.WriteRaw(PracticeTargetKit.FullCharacter(body)));
         ArmRoyaleBot(link, bot);
-        SendTunnel(link, new Weapons.WeaponStance(body.WorldGuid, 1).WriteTo);
+        SendTunnel(link, new Weapons.WeaponStance(body.WorldGuid, bot.Stance).WriteTo);
         if (world.Falls.ContainsKey(bot.Id)) OpenChute(world, link, bot);
     }
 
@@ -526,6 +537,7 @@ public sealed partial class ZoneService
             case BotEventKind.ReloadEnd: SendToWatchers(world, match, bot, RemoteWeaponPackets.ReloadLoopEnd(transient, weapon, false)); break;
             case BotEventKind.Heal: Broadcast(new MedicalEffectTag(bot.Id, bot.Id, 120583, 8886).WriteTo); break;
             case BotEventKind.HealEnd: Broadcast(new RemoveMedicalEffect(bot.Id, bot.Id).WriteTo); break;
+            case BotEventKind.Stance: Broadcast(new Weapons.WeaponStance(bot.Id, bot.Stance).WriteTo); break;
             case BotEventKind.HitHuman: HurtByBot(world, match, e); break;
             case BotEventKind.Explode: BotFrag(match, e, now); break;
             case BotEventKind.Died: RoyaleBotFell(world, match, bot, e.Other, e.Item, e.Head > 0); break;

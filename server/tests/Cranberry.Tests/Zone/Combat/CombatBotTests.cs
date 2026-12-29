@@ -1,6 +1,7 @@
 using System.Numerics;
 using Cranberry.Zone;
 using Cranberry.Zone.Combat;
+using Cranberry.Zone.Movement;
 
 namespace Cranberry.Tests.Zone.Combat;
 
@@ -56,13 +57,47 @@ public sealed class CombatBotTests
         bot.Tick(100, [new(1, new(-1220, 30.25f, -123))], (_, _) => 30.25f, false);
         var record = ClientMovementUpdate.Parse(BotMovement.Record(bot, 100));
         Assert.InRange(Vector3.Distance(bot.Body.Position, record.Position!.Value), 0, 0.02f);
-        Assert.Equal(bot.Heading, record.Orientation);
+        Assert.Equal(bot.Facing, record.Orientation);
+        Assert.InRange(MathF.Abs(MathF.IEEERemainder(bot.Facing + record.Scalar154!.Value - bot.Heading, MathF.Tau)), 0, 0.006f);
         Assert.InRange(Math.Abs(bot.Speed - record.HorizontalSpeed!.Value), 0, 0.051f);
-        Assert.Equal(0x10401u, record.Posture);
+        Assert.Equal(0x10401u, record.Posture & ~0x8000u);
         // the head looks where the body faces: lookInfo (yaw, pitch, 0, 0)
         Assert.NotNull(record.Rotation);
-        Assert.InRange(Math.Abs(record.Rotation!.Value.X - bot.Heading), 0, 0.01f);
+        Assert.InRange(Math.Abs(record.Rotation!.Value.X - bot.Facing), 0, 0.01f);
         Assert.Equal(0f, record.Rotation!.Value.Y);
+    }
+
+    [Theory]
+    [InlineData("easy", 2.9f)]
+    [InlineData("hard", 4.5f)]
+    public void NobodyTurnsFasterThanAHandTurnsAMouse(string difficulty, float most)
+    {
+        var bot = new CombatBot(new(8, 8, Vector3.Zero, new(0, 0, 0, 1), 10_000), difficulty, 0);
+        float before = bot.Facing, spin = 0;
+        for (long time = 100; time < 60_000; time += 100)
+        {
+            // The opponent keeps appearing on the other side.
+            bot.Tick(time, [new(1, new(0, 0, time / 5000 % 2 == 0 ? 40 : -40))], (_, _) => 0, false);
+            float now = MathF.IEEERemainder(bot.Facing - before, MathF.Tau) * 10;
+            Assert.InRange(MathF.Abs(now), 0, most);
+            Assert.True(MathF.Abs(now) <= MathF.Abs(spin) + 1.9f, "it takes a moment to get going");
+            before = bot.Facing; spin = now;
+        }
+    }
+
+    [Fact]
+    public void ASideStepIsAVelocityBesideTheFacingAndAJumpSaysSo()
+    {
+        var step = ClientMovementUpdate.Parse(BotMovement.Record(new(1, 2, 3), 0.5f, 4, 100, travel: 0.5f + MathF.PI / 2));
+        Assert.Equal(0.5f, step.Orientation);
+        Assert.InRange(step.Scalar154!.Value, 1.56f, 1.58f);
+        Assert.Equal(4f, step.HorizontalSpeed);
+        var jump = ClientMovementUpdate.Parse(BotMovement.Record(default, 0, 3, 100, BotMovement.JumpPosture(true), rise: 4));
+        Assert.True(new MovementPosture(jump.Posture!.Value).IsJumping);
+        Assert.Equal(5f, jump.HorizontalSpeed);                       // the length of the whole velocity
+        Assert.InRange(jump.VerticalSpeed!.Value, 0.92f, 0.94f);      // and its pitch
+        var fall = new MovementPosture(BotMovement.JumpPosture(false));
+        Assert.True(fall.IsAirborne && !fall.IsJumping && !fall.IsOnGround);
     }
 
     [Fact]

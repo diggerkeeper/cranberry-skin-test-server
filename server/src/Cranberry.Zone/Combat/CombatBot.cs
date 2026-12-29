@@ -28,9 +28,9 @@ public sealed class CombatBot
     private const float WalkSpeed = 1.3f, RunSpeed = 4.3f, SprintSpeed = 6.03f;
     /// <summary>The run times 0.35, the captured weapon table's MOVEMENT_MODIFIER for a rifle's aimed fire mode.</summary>
     private const float AimSpeed = RunSpeed * 0.35f;
-    private const float Acceleration = 14f, TurnRate = 7f, FiringMetres = 65f;
+    private const float Acceleration = 14f, TurnRate = 9f, FiringMetres = 65f;
     /// <summary>How long before a shot the bot has stopped and raised its rifle.</summary>
-    private const int AimMs = 700;
+    private const int AimMs = 1000;
 
     public CombatBot(PracticeTarget body, string difficulty, long nowMs)
     {
@@ -47,7 +47,12 @@ public sealed class CombatBot
 
     public PracticeTarget Body { get; }
     public string Difficulty { get; }
+    /// <summary>The way the feet go.</summary>
     public float Heading { get; private set; }
+    /// <summary>The way the body faces: turned like a mouse turns it, never at once.</summary>
+    public float Facing { get; private set; }
+    private Bots.MouseTurn _mouse;
+    private float TurnSpeed => Difficulty == "hard" ? 4.4f : Difficulty == "easy" ? 2.8f : 3.5f;
     public float Speed { get; private set; }
     /// <summary>Character.WeaponStance as real clients report it: 0 lowered, 1 ready, 2 aiming down the sights.</summary>
     public uint Stance { get; private set; }
@@ -105,9 +110,10 @@ public sealed class CombatBot
         if (aiming)
         {
             _legUntilMs = 0;
-            Heading = Turn(Heading, toTarget, TurnRate * dt);
+            Facing = _mouse.Step(Facing, toTarget, dt, TurnSpeed, 18, 7);
+            Heading = Speed < 0.3f ? toTarget : Turn(Heading, toTarget, TurnRate * dt);
             // Press on slowly behind the sights, and stand once the range is comfortable.
-            bool facing = MathF.Abs(MathF.IEEERemainder(toTarget - Heading, MathF.Tau)) < 0.12f;
+            bool facing = MathF.Abs(MathF.IEEERemainder(toTarget - Facing, MathF.Tau)) < 0.12f;
             Speed = Approach(Speed, facing && distance > 16 ? AimSpeed : 0, Acceleration * 2 * dt);
         }
         else
@@ -121,10 +127,14 @@ public sealed class CombatBot
                 _legUntilMs = nowMs + 1200 + (_leg * 7 + (long)(Body.WorldGuid & 7)) % 5 * 220;
             }
             float wanted = toTarget + _legAngle;
-            Heading = Turn(Heading, wanted, TurnRate * dt);
+            Heading = Speed < 0.3f ? wanted : Turn(Heading, wanted, TurnRate * dt);
+            // In sight he keeps his face to the opponent and side-steps; a long run is run forwards.
+            bool runs = distance > 50 || !sight || MathF.Abs(MathF.IEEERemainder(wanted - toTarget, MathF.Tau)) > 1.8f && Reloading;
+            Facing = _mouse.Step(Facing, runs ? wanted : toTarget, dt, TurnSpeed, 14, 5);
+            float aside = MathF.Abs(MathF.IEEERemainder(Heading - Facing, MathF.Tau));
             // Slow through a sharp turn, sprint only in a straight line with ground to cover.
             float off = MathF.Abs(MathF.IEEERemainder(wanted - Heading, MathF.Tau));
-            float top = off > 0.9f ? WalkSpeed : distance > 50 || !sight ? SprintSpeed : RunSpeed;
+            float top = off > 0.9f ? WalkSpeed : aside > 1.9f ? RunSpeed * 0.5f : runs && aside < 0.8f ? SprintSpeed : RunSpeed;
             Speed = Approach(Speed, top, Acceleration * dt);
         }
         Stance = aiming ? 2u : Speed > RunSpeed + 0.2f ? 0u : 1u;
@@ -140,12 +150,12 @@ public sealed class CombatBot
                 Speed = 0;
                 _legUntilMs = 0;        // blocked: leave on the other side
             }
-            Body.Move(next, Heading);
+            Body.Move(next, Facing);
         }
-        else Body.Move(Body.Position, Heading);
+        else Body.Move(Body.Position, Facing);
 
         if (!aiming || nowMs < _nextShotMs || Speed > AimSpeed + 0.01f
-            || MathF.Abs(MathF.IEEERemainder(toTarget - Heading, MathF.Tau)) > 0.12f) return null;
+            || MathF.Abs(MathF.IEEERemainder(toTarget - Facing, MathF.Tau)) > 0.12f) return null;
         Vector3 forward = new(MathF.Sin(toTarget), 0, MathF.Cos(toTarget));
         if (Reloading) { Reloading = false; _rounds = 30; }
         _rounds--;
