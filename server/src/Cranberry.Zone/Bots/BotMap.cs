@@ -1,0 +1,219 @@
+using System.Numerics;
+
+namespace Cranberry.Zone.Bots;
+
+/// <summary>What a bot can see through and stand on. Implementations are read from one thread at a time.</summary>
+public interface IBotMap
+{
+    float? Terrain(float x, float z);
+    /// <summary>The standable floor nearest to <paramref name="y"/>, within a step and a half; null where a body does not fit.</summary>
+    float? Floor(float x, float z, float y);
+    bool CanSee(Vector3 from, Vector3 to);
+    /// <summary>True when a body can go straight from one point to the other on its feet.</summary>
+    bool CanWalk(Vector3 from, Vector3 to, out Vector3 reached);
+    /// <summary>Waypoints towards the goal, or null. The last one is the goal or the reachable point nearest to it.</summary>
+    List<Vector3>? Path(Vector3 from, Vector3 to, int budget = 6000);
+}
+
+/// <summary>Terrain and structures joined to a floor grid of 0.25 m cells, built in 16 m tiles as bots come by.</summary>
+public sealed class BotMap(Func<float, float, float?> terrain, BotStructures structures, Func<float, float, float?>? coarse = null) : IBotMap
+{
+    private readonly Func<float, float, float?> _land = coarse ?? terrain;
+
+    public const float Step = 0.25f, Climb = 0.55f, Headroom = 1.75f;
+    private const int Size = 64, MaxTiles = 1600;
+    private const float Tile = Size * Step;
+
+    private sealed class Tiles
+    {
+        public required int[] First;      // Size*Size + 1
+        public required float[] Y;
+        public required bool[] Tight;     // a wall within one cell: passable for a line of sight, not for a body
+        public long Used;
+    }
+
+    private readonly Dictionary<(int X, int Z), Tiles> _tiles = [];
+    private long _clock;
+    private readonly List<(int Column, float Low, float High)> _solids = [];
+
+    public int TileCount => _tiles.Count;
+    public float? Terrain(float x, float z) => _land(x, z);
+
+    private Tiles TileAt(int tx, int tz)
+    {
+        if (!_tiles.TryGetValue((tx, tz), out var tile))
+        {
+            if (_tiles.Count >= MaxTiles)
+                foreach (var old in _tiles.OrderBy(t => t.Value.Used).Take(MaxTiles / 4).Select(t => t.Key).ToArray()) _tiles.Remove(old);
+            _tiles.Add((tx, tz), tile = Build(tx, tz));
+        }
+        tile.Used = ++_clock;
+        return tile;
+    }
+
+    private Tiles Build(int tx, int tz)
+    {
+        const int wide = Size + 2;       // one cell of margin so walls at the border count
+        float x0 = tx * Tile - Step, z0 = tz * Tile - Step;
+        _solids.Clear();
+        structures.Fill(x0, z0, wide, Step, (c, low, high) => _solids.Add((c, low, high)));
+        _solids.Sort(static (a, b) => a.Column != b.Column ? a.Column.CompareTo(b.Column) : a.Low.CompareTo(b.Low));
+        var spans = new List<(float Low, float High)>(_solids.Count);
+        var from = new int[wide * wide + 1];
+        int next = 0;
+        for (int c = 0; c < wide * wide; c++)
+        {
+            from[c] = spans.Count;
+            float x = x0 + (c % wide + 0.5f) * Step, z = z0 + (c / wide + 0.5f) * Step;
+            if (terrain(x, z) is float ground) spans.Add((float.MinValue, ground));
+            for (; next < _solids.Count && _solids[next].Column == c; next++)
+            {
+                var (_, low, high) = _solids[next];
+                if (spans.Count > from[c] && low <= spans[^1].High + 0.05f)
+                    spans[^1] = (spans[^1].Low, MathF.Max(spans[^1].High, high));
+                else spans.Add((low, high));
+            }
+        }
+        from[^1] = spans.Count;
+
+        var first = new int[Size * Size + 1];
+        var ys = new List<float>(Size * Size + 64);
+        var tight = new List<bool>(Size * Size + 64);
+        for (int z = 0; z < Size; z++)
+            for (int x = 0; x < Size; x++)
+            {
+                first[z * Size + x] = ys.Count;
+                int c = (z + 1) * wide + x + 1;
+                for (int s = from[c]; s < from[c + 1]; s++)
+                {
+                    float y = spans[s].High;
+                    if (s + 1 < from[c + 1] && spans[s + 1].Low - y < Headroom) continue;
+                    bool wall = false;
+                    foreach (int around in (ReadOnlySpan<int>)[-1, 1, -wide, wide])
+                        for (int o = from[c + around]; o < from[c + around + 1] && !wall; o++)
+                            wall = spans[o].High > y + Climb + 0.15f && spans[o].Low < y + 1.6f;
+                    ys.Add(y); tight.Add(wall);
+                }
+            }
+        first[^1] = ys.Count;
+        return new() { First = first, Y = [.. ys], Tight = [.. tight] };
+    }
+
+    private static int CellOf(float v) => (int)MathF.Floor(v / Step);
+    private static int Div(int v) => v >= 0 ? v / Size : -((Size - 1 - v) / Size);
+
+    /// <summary>The floor in a cell nearest to y, at most <paramref name="reach"/> away.</summary>
+    private bool FloorIn(int cx, int cz, float y, float up, float down, bool wide, out float floor)
+    {
+        int tx = Div(cx), tz = Div(cz);
+        var tile = TileAt(tx, tz);
+        int c = (cz - tz * Size) * Size + cx - tx * Size;
+        floor = 0;
+        float best = float.MaxValue;
+        for (int i = tile.First[c]; i < tile.First[c + 1]; i++)
+        {
+            float d = tile.Y[i] - y;
+            if (d > up || d < -down || (wide && tile.Tight[i]) || MathF.Abs(d) >= best) continue;
+            best = MathF.Abs(d); floor = tile.Y[i];
+        }
+        return best < float.MaxValue;
+    }
+
+    public float? Floor(float x, float z, float y) =>
+        FloorIn(CellOf(x), CellOf(z), y, 1.2f, 2.5f, false, out float floor) ? floor : null;
+
+    public bool CanSee(Vector3 from, Vector3 to)
+    {
+        float length = Vector3.Distance(from, to);
+        int steps = Math.Max(1, (int)(length / 3));
+        for (int i = 1; i < steps; i++)
+        {
+            Vector3 at = Vector3.Lerp(from, to, i / (float)steps);
+            if (_land(at.X, at.Z) is not float height || height > at.Y) return false;
+        }
+        return !structures.Blocks(from, to);
+    }
+
+    public bool CanWalk(Vector3 from, Vector3 to, out Vector3 reached)
+    {
+        reached = from;
+        Vector2 delta = new(to.X - from.X, to.Z - from.Z);
+        int steps = Math.Max(1, (int)MathF.Ceiling(delta.Length() / Step));
+        for (int i = 1; i <= steps; i++)
+        {
+            float x = from.X + delta.X * i / steps, z = from.Z + delta.Y * i / steps;
+            // A body already standing close to a wall may still leave it.
+            if (!FloorIn(CellOf(x), CellOf(z), reached.Y, Climb, 1.4f, i > 3, out float y)) return false;
+            reached = new(x, y, z);
+        }
+        return true;
+    }
+
+    // ---- local A* ----------------------------------------------------------------------------
+
+    private readonly Dictionary<(int X, int Z, int Y), (float Cost, (int X, int Z, int Y) From, float Floor)> _known = [];
+    private readonly PriorityQueue<(int X, int Z, int Y), float> _open = new();
+    private readonly HashSet<(int X, int Z, int Y)> _closed = [];
+    private static readonly (int X, int Z)[] Around = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
+
+    public List<Vector3>? Path(Vector3 from, Vector3 to, int budget = 6000)
+    {
+        // Two cells per move keeps the search small and still fits a 1 m doorway.
+        const int stride = 2;
+        _known.Clear(); _open.Clear(); _closed.Clear();
+        int sx = CellOf(from.X), sz = CellOf(from.Z);
+        if (!FloorIn(sx, sz, from.Y, 1.2f, 2.5f, false, out float startY)) startY = from.Y;
+        static int Level(float y) => (int)MathF.Floor(y / 1.5f);
+        (int X, int Z, int Y) start = (sx, sz, Level(startY)), best = start;
+        float goalX = to.X / Step, goalZ = to.Z / Step;
+        float Far(int x, int z, float y)
+        {
+            float dx = MathF.Abs(goalX - x), dz = MathF.Abs(goalZ - z);
+            return MathF.Max(dx, dz) + 0.414f * MathF.Min(dx, dz) + MathF.Abs(to.Y - y) * 3;
+        }
+        float bestFar = Far(sx, sz, startY);
+        _known[start] = (0, start, startY);
+        _open.Enqueue(start, bestFar);
+        while (budget-- > 0 && _open.TryDequeue(out var at, out _))
+        {
+            if (!_closed.Add(at)) continue;
+            var (cost, _, y) = _known[at];
+            float far = Far(at.X, at.Z, y);
+            if (far < bestFar) { bestFar = far; best = at; }
+            if (MathF.Abs(goalX - at.X) <= stride && MathF.Abs(goalZ - at.Z) <= stride && MathF.Abs(to.Y - y) < 1.5f) { best = at; break; }
+            foreach (var (dx, dz) in Around)
+            {
+                float floor = y;
+                bool ok = true;
+                for (int n = 1; n <= stride && ok; n++)
+                {
+                    ok = FloorIn(at.X + dx * n, at.Z + dz * n, floor, Climb, 1.4f, cost > stride, out float step);
+                    if (ok) floor = step;
+                }
+                if (!ok) continue;
+                (int X, int Z, int Y) to2 = (at.X + dx * stride, at.Z + dz * stride, Level(floor));
+                float total = cost + (dx != 0 && dz != 0 ? 1.414f : 1) * stride + MathF.Abs(floor - y) * 2;
+                if (_closed.Contains(to2) || _known.TryGetValue(to2, out var old) && old.Cost <= total) continue;
+                _known[to2] = (total, at, floor);
+                _open.Enqueue(to2, total + Far(to2.X, to2.Z, floor) * 1.1f);
+            }
+        }
+        if (best == start) return null;
+        var path = new List<Vector3>();
+        for (var at = best; at != start; at = _known[at].From)
+            path.Add(new((at.X + 0.5f) * Step, _known[at].Floor, (at.Z + 0.5f) * Step));
+        path.Reverse();
+        // Pull the string: drop waypoints that a straight walk already covers.
+        var kept = new List<Vector3>();
+        Vector3 here = new(from.X, startY, from.Z);
+        for (int i = 0; i < path.Count;)
+        {
+            int far = i;
+            for (int j = Math.Min(path.Count - 1, i + 24); j > i; j = i + (j - i) / 2)
+                if (CanWalk(here, path[j], out var end) && MathF.Abs(end.Y - path[j].Y) < 0.6f) { far = j; break; }
+            kept.Add(here = path[far]);
+            i = far + 1;
+        }
+        return kept;
+    }
+}

@@ -41,6 +41,7 @@
 
   <ItemGroup>
     <Content Include="Data\Destructibles\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Data\Bots\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
