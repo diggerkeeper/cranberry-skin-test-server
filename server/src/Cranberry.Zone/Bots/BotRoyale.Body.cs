@@ -297,8 +297,10 @@ public sealed partial class BotRoyale
         if (bot.Speed > 0.05f)
         {
             Vector3 step = at + new Vector3(MathF.Sin(bot.Heading), 0, MathF.Cos(bot.Heading)) * (bot.Speed * dt);
-            if (_map.CanWalk(at, step, out var reached) || Slide(at, ref step, bot, dt, out reached)) at = reached;
-            else if (bot.JumpMs <= 0 && to is not null && Hop(bot, at, out reached)) { at = reached; bot.JumpMs = 700; bot.Crouched = false; }
+            if (_map.CanWalk(at, step, out var reached)) at = reached;
+            else if (to is not null && _map.CanHop(at, at + new Vector3(MathF.Sin(bot.Heading), 0, MathF.Cos(bot.Heading)) * MathF.Max(0.3f, bot.Speed * dt), out reached))
+            { at = reached; bot.JumpMs = 700; bot.Crouched = false; bot.Speed = MathF.Max(bot.Speed, 2.5f); }
+            else if (Slide(at, ref step, bot, dt, out reached)) at = reached;
             else
             {
                 bot.Speed = 0; bot.Path = null;
@@ -316,12 +318,6 @@ public sealed partial class BotRoyale
         }
         bot.Velocity = dt > 0 ? new((at.X - before.X) / dt, 0, (at.Z - before.Z) / dt) : default;
         bot.Body.Move(at, bot.Heading);
-    }
-
-    private bool Hop(RoyaleBot bot, Vector3 at, out Vector3 reached)
-    {
-        Vector3 on = at + new Vector3(MathF.Sin(bot.Heading), 0, MathF.Cos(bot.Heading)) * 0.6f;
-        return _map.CanHop(at, on, out reached) && reached.Y - at.Y > BotMap.Climb * 0.8f;
     }
 
     /// <summary>Along the wall instead of into it.</summary>
@@ -380,7 +376,7 @@ public sealed partial class BotRoyale
         float far = BotGas.Flat(goal, here);
         Vector3 ahead = far <= 12 ? goal : here + (goal - here) * (12 / far);
         bool level = far > 12 || MathF.Abs(goal.Y - here.Y) < 1.2f;
-        if (level && _map.CanWalk(here, ahead, out _)) return far <= 12 ? goal : ahead;
+        if (level && (_map.CanWalk(here, ahead, out _) || _map.CanHop(here, ahead, out _))) return far <= 12 ? goal : ahead;
         if (_pathsLeft <= 0 || late) return ahead;
         _pathsLeft--;
         Vector3 aim = far <= 40 ? goal : Ground(here + (goal - here) * (38 / far), here.Y);

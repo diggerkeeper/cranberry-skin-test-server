@@ -118,7 +118,7 @@ public sealed class BotRoyaleTests(ITestOutputHelper output)
     [Fact]
     public void WallsStopEyesBulletsAndFeet()
     {
-        var match = new BotRoyale(new Field((20, -200, 200)), new Floor(), new(), 5);
+        var match = new BotRoyale(new Field((20, -3000, 3000)), new Floor(), new(), 5);
         var bot = Make(3, new(0, 0, 0), 0.9f, style: BotStyle.Rusher, bold: 1);
         match.Add(bot); match.Land(bot, 1000); Arm(match, bot);
         for (long now = 1000; now < 60_000; now += 100)

@@ -92,4 +92,31 @@ public sealed class BotMatchSimulation(ITestOutputHelper output)
         Assert.True(match.Alive <= 3, $"{match.Alive} still alive");
         Assert.InRange(now, 6 * 60_000, end);
     }
+
+    /// <summary>The worst case: a town full of people round the player, all in full detail.</summary>
+    [Fact]
+    public void ACrowdedTownStaysCheap()
+    {
+        var world = Shared.Value;
+        var town = world.Places.Places.OrderByDescending(p => p.AnchorNeighbours).First().Anchor;
+        var match = new BotRoyale(world.Map, new BotGroundLoot(world.Loot, new()), new BotRules(), 3);
+        var roster = BotRoster.Draw(BotRoster.Read(File.ReadLines(Path.Combine(BotRules.Folder, BotRoster.FileName)), out _), new BotRules(), "normal", 149, 3);
+        var random = new BotRandom(9);
+        for (int i = 0; i < 149; i++)
+        {
+            float a = random.Unit() * MathF.Tau, r = i < 60 ? 40 + random.Unit() * 260 : 600 + random.Unit() * 2500;
+            Vector3 at = town + new Vector3(MathF.Sin(a) * r, 0, MathF.Cos(a) * r);
+            var bot = new RoyaleBot(roster[i], new PracticeTarget((ulong)i + 1, (uint)i + 1, at, new(0, 0, 0, 1), 10_000), (ulong)i + 1, (ulong)i * 31) { Landing = at };
+            match.Add(bot); match.Land(bot, 1000);
+        }
+        var times = new List<double>();
+        for (long now = 1000; now < 181_000; now += 100)
+        {
+            match.Tick(now, [new(9999, 9999, town, default, false, false, false)], BotGas.None);
+            if (now > 3000) times.Add(match.LastTickMs);
+        }
+        times.Sort();
+        output.WriteLine($"60 bots in town, 3 minutes: median {times[times.Count / 2]:0.0} ms, 95% {times[times.Count * 95 / 100]:0.0}, 99% {times[times.Count * 99 / 100]:0.0}, max {times[^1]:0.0}; alive {match.Alive}, unstick {match.Unstick}");
+        Assert.True(times[times.Count * 95 / 100] < 40, "the listener thread has 100 ms between ticks");
+    }
 }
