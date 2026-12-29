@@ -50,6 +50,15 @@ public sealed partial class BotRoyale
         bot.FloorY = bot.Position.Y;
     }
 
+    /// <summary>He gives up his place to a real player, before the drop.</summary>
+    public void Remove(RoyaleBot bot)
+    {
+        if (!_byId.Remove(bot.Id)) return;
+        _bots.Remove(bot);
+        if (bot.Body.IsAlive) Alive--;
+        if (Sniper == bot.Id) Sniper = _bots.Count > 0 ? _bots[_random.Range(_bots.Count)].Id : 0;
+    }
+
     /// <summary>One roll a match, independent of every other match: maybe one of them finds a hunting rifle.</summary>
     public void RollSniper()
     {

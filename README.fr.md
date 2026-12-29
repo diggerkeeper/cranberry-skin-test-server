@@ -33,6 +33,7 @@ C’est un outil de test, pas un service de jeu public.
 | **Peintures de véhicules** | Chaque véhicule a sa page dans la garde-robe, avec les peintures créées dans Asset Studio. Le parachute choisi est celui du saut. |
 | **Encadré d’élimination** | Affiche l’arme de chaque élimination avec son apparence, armes blanches comprises. |
 | **Mannequins de présentation** | `/model` affiche quatre copies de votre tenue, de face, de gauche, de droite et de dos, qui suivent chacun de vos changements. |
+| **Battle royale de bots** | Une partie entière contre 149 bots au plus, en Solo, Duos ou Fives : ils fouillent, se battent entre eux, se mettent à couvert, conduisent et portent des skins. F8, Battle royale de bots. |
 | **Cibles d’entraînement** | `/dummies` fait apparaître des cibles en tenue prédéfinie ou dans votre propre tenue, apparences personnalisées comprises. |
 | **Météo à la demande** | Changez le ciel, les nuages, la pluie et le brouillard en cours de session ; démarrez chaque session avec le ciel d’août 2017 si vous voulez. |
 | **Jeu local** | Comptes locaux, Solo, Duos et Fives, contrôle des parties par l’administrateur. Votre compte en ligne n’est jamais touché. |

@@ -149,6 +149,13 @@ public sealed partial class ZoneService
         var data = RoyaleDataTask.Value.Result;
         int humans = match.Members.Count(m => m.Value.State == ConnectionState.Open);
         int size = TeamSize(state);
+        // More real players than free places: bots leave, whole squads from the end of the field.
+        for (int over = humans + world.Sim.Bots.Count - data.Rules.MatchPlayers; over > 0 && world.Sim.Bots.Count > 0; over--)
+        {
+            var bot = world.Sim.Bots[^1];
+            foreach (var (viewer, seen) in world.Seen) if (seen.Contains(bot.Id) && match.Members.TryGetValue(viewer, out var link)) HideRoyaleBot(world, viewer, link, bot.Id);
+            world.Sim.Remove(bot); world.Looks.Remove(bot.Id); world.Lobby.Remove(bot.Id);
+        }
         FillRoyale(world, match, data, data.Rules.MatchPlayers - humans - world.Sim.Bots.Count, size, MatchSeeds.Draw(_options.MatchSeed, world.Match, 0) ^ 0xf111);
         if (size == 1) return;
         // Squads with empty places get bots as team mates, taken from the end of the field.
@@ -279,7 +286,8 @@ public sealed partial class ZoneService
                 float sway = MathF.Sin(now / 3000f + bot.StyleShift * 9) * 14 * (1 - t);
                 float turn = bot.StyleShift * MathF.Tau;
                 Vector3 at = Vector3.Lerp(fall.From, bot.Landing, t) + new Vector3(MathF.Sin(turn) * ((1 - t) * 60 + sway), 0, MathF.Cos(turn) * ((1 - t) * 60 + sway));
-                bot.Body.Move(at, turn + MathF.PI);
+                bot.Look = bot.Heading = MathF.IEEERemainder(turn + MathF.PI, MathF.Tau);
+                bot.Body.Move(at, bot.Look);
                 if (t < 1) continue;
                 world.Falls.Remove(id);
                 CutChute(world, match, bot);

@@ -173,3 +173,13 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 
 ## The F8 menu's hood and gear rows (skin.31)
 - `ZoneService.Studio.cs` (`PanelLine`): "Hood up / down" and "Hand over wardrobe gear" were in the menu but not in the list of what the menu may send, so they did nothing. `LocalPanelTests` now compares every row of the menu with that list.
+
+## Bot battle royale (skin.32)
+- `Bots/*` (new), `ZoneService.BotRoyale.cs`, `ZoneService.BotCars.cs`: a local match filled to 150 with bots, from the lobby to the last man, in Solo, Duos and Fives. See `server/docs/bot-royale.md`.
+- `Data/Bots/*`: numbers, invented people, and two coarse maps (what is solid; roads and water) made by `tools/world/bot_structures.py` and `tools/world/bot_ground.py`.
+- `Combat/BotMovement.cs`, `Movement/MovementPosture.cs`: the movement record's velocity fields and the jump bit are used the way the client reads them. The plain `/bots` profit as well: they turn at the speed of a hand on a mouse, side-step while facing the enemy, and no longer see, shoot or walk through walls.
+- `Combat/RetailBalance.cs`, `Combat/HitRule.cs`: a shotgun hit to the head counts more close up, 2.7 times to 8 m and nothing extra from 13 m.
+- `ZoneService.Spectate.cs`: after death `/watchround next|prev|free|stop`, also in the F8 menu.
+- `ZoneService.BotDemo.cs`: `/bots demo` shows the actions one by one.
+- `Cranberry.Launcher.Service/BotVoices.cs`, `Voice/VoiceRouter.cs`: bots speak the owner's own WAV clips over proximity voice.
+- `ZoneService.VehicleExplosions.cs`, `Teams.cs`, `TeamKills.cs`, `LocalPlay.cs`, `Studio.cs`: bots in wrecks, in squads, on the kill list and in the panel.

@@ -208,6 +208,28 @@ public sealed partial class LivePlayerCombatTests
         Assert.True(car.IsEmpty && car.OwnerGuid == 0 && car.CoastingOwnerGuid == 0);
     }
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(20)]
+    public void RealPlayersTakeThePlacesOfBots(int players)
+    {
+        using var f = WithBots();
+        var first = f.Add(1, default);
+        var world = OpenLobby(f, first);
+        var sim = Get<BotRoyale>(world, "Sim");
+        var all = new List<SoeConnection> { first };
+        for (int i = 2; i <= players; i++) { var c = f.Add((ulong)i, default); Phase(c, "Lobby"); f.Move(c, new(-233.83f + i, 506.36f, -4892.03f)); all.Add(c); }
+        Step(f, world, 60);
+        Drop(f, world, [.. all]);
+        Assert.Equal(150 - players, sim.Bots.Count);
+        Assert.Equal(150, (int)Call(f.Service, "AliveCount", first.Tag)!);
+        Step(f, world, 30);
+        Assert.Equal(sim.Bots.Count, sim.Bots.Select(b => b.Id).Distinct().Count());
+        // Everybody is shown bots of the one shared field.
+        foreach (var c in all) Assert.All(Get<SessionCombat>(c.Tag!, "Combat").Targets.All, t => Assert.NotNull(sim.Find(t.WorldGuid)));
+        Assert.Empty((IEnumerable<string>)typeof(ZoneService).GetField("_royaleWarned", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(f.Service)!);
+    }
+
     [Fact]
     public void WithoutTheSwitchNothingChangesAndAnEmptyMatchCloses()
     {

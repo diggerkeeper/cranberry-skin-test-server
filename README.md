@@ -34,6 +34,7 @@ It is a testing tool, not a public game service.
 | **Kill box** | Shows the weapon of every kill in the skin it wears, blades included. |
 | **Showcase mannequins** | `/model` shows four copies of your outfit, front, left, right and back, and they follow every change you make. |
 | **Practice dummies** | `/dummies` spawns targets in a preset kit or in your own outfit, custom skins included. |
+| **Bot battle royale** | A whole match against up to 149 bots, Solo, Duos or Fives: they loot, fight each other, take cover, drive, and wear skins. F8, Bot battle royale. |
 | **Weather on demand** | Switch sky, clouds, rain and fog during a session; start every session with the August 2017 sky if you like. |
 | **Local play** | Local accounts, Solo, Duos and Fives, and administrator match control. Nothing touches your online account. |
 
