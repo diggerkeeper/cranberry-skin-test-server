@@ -11,7 +11,10 @@ public sealed class BotLand
     private const int Metres = 2, Side = 4097, Half = 4096;
     private readonly short[] _heights = new short[Side * Side];
 
-    public static BotLand Build(AirdropTerrain terrain)
+    /// <summary>In deep water people swim: the ground there is what keeps the shoulders above it.</summary>
+    public const float Draught = 1.35f;
+
+    public static BotLand Build(AirdropTerrain terrain, BotGround? ground = null)
     {
         var land = new BotLand();
         // Chunk by chunk, so every one of them is inflated once only.
@@ -20,7 +23,10 @@ public sealed class BotLand
                 for (int z = bz * 128; z < bz * 128 + (bz == 31 ? 129 : 128); z++)
                     for (int x = bx * 128; x < bx * 128 + (bx == 31 ? 129 : 128); x++)
                         if (terrain.TryGetHeight(x * Metres - Half, z * Metres - Half, out float y))
+                        {
+                            if (ground?.Water(x * Metres - Half, z * Metres - Half) is float level) y = MathF.Max(y, level - Draught);
                             land._heights[z * Side + x] = (short)MathF.Round(y * 32);
+                        }
         return land;
     }
 

@@ -649,6 +649,32 @@ public sealed record VehiclePoseRelay(uint TransientId, ReadOnlyMemory<byte> Mov
         return new(vehicle.TransientId, writer.Written.ToArray());
     }
 
+    /// <summary>A car the server itself drives (a bot at the wheel): the same full record, in motion.</summary>
+    public static VehiclePoseRelay Driven(MatchVehicle vehicle, float speed, float steer)
+    {
+        using var writer = new PacketWriter();
+        writer.WriteUInt16((ushort)MovementFieldMask.All);
+        writer.WriteUInt32(vehicle.LastClientTime);
+        writer.WriteByte(vehicle.MovementVersion);
+        // Bit 0 valid, bit 6 stopped; bit 3 would snap instead of gliding.
+        ClientVarInt.Write(writer, speed < 0.05f ? 0x41u : 0x01u);
+        void Packed(float value) => ClientPackedInt.Write(writer, (int)MathF.Round(value * 100f));
+        Packed(vehicle.Position.X); Packed(vehicle.Position.Y); Packed(vehicle.Position.Z);
+        var q = vehicle.LastRotation ?? System.Numerics.Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.UnitY, vehicle.Yaw);
+        writer.WriteSingle(vehicle.Yaw);
+        Packed(MathF.Asin(Math.Clamp(2f * (q.W * q.X - q.Y * q.Z), -1f, 1f)));
+        Packed(MathF.Atan2(2f * (q.W * q.Z + q.X * q.Y), 1f - 2f * (q.X * q.X + q.Z * q.Z)));
+        ClientPackedInt.Write(writer, 0);                                  // velocity along the bonnet
+        ClientPackedInt.Write(writer, 0);
+        ClientPackedInt.Write(writer, (int)MathF.Round(speed * 10f));
+        for (int i = 0; i < 3; i++) ClientPackedInt.Write(writer, 0);      // angular velocity
+        for (int i = 0; i < 4; i++) Packed(1f);
+        ClientPackedInt.Write(writer, (int)MathF.Round(steer * 10f));      // inputHeading, inputSpeed
+        ClientPackedInt.Write(writer, (int)MathF.Round(speed * 10f));
+        for (int i = 0; i < 7; i++) ClientPackedInt.Write(writer, 0);
+        return new(vehicle.TransientId, writer.Written.ToArray());
+    }
+
     /// <summary>
     /// The relay form of a pose the owning client just sent us on channel 3. The movement record is
     /// carried through by reference, never re-encoded.

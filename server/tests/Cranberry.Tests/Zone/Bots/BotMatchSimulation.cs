@@ -14,13 +14,16 @@ namespace Cranberry.Tests.Zone.Bots;
 [Collection("bots")]
 public sealed class BotMatchSimulation(ITestOutputHelper output)
 {
-    internal sealed record World(BotMap Map, Z2LootLayout Loot, Z2DropPois Places);
+    internal sealed record World(BotMap Map, Z2LootLayout Loot, Z2DropPois Places, BotGround Ground, BotStructures Walls);
     internal static readonly Lazy<World> Shared = new(() =>
     {
         var land = AirdropTerrain.LoadDefault();
-        var map = new BotMap((x, z) => land.TryGetHeight(x, z, out float y) ? y : null, BotStructures.Load(BotStructures.DefaultPath), BotLand.Build(land).Height, Cranberry.Zone.World.Doors.Z2Doors.LoadDefault());
+        var walls = BotStructures.Load(BotStructures.DefaultPath);
+        var ground = BotGround.Load(BotGround.DefaultPath);
+        var map = new BotMap((x, z) => !land.TryGetHeight(x, z, out float y) ? null : ground.Water(x, z) is float level ? MathF.Max(y, level - BotLand.Draught) : y,
+            walls, BotLand.Build(land, ground).Height, Cranberry.Zone.World.Doors.Z2Doors.LoadDefault());
         var spawns = Z2LootSpawns.LoadDefault();
-        return new(map, Z2LootLayout.Build(spawns, LootTables.LoadDefault(), 77), Z2DropPois.Build(spawns, new DropOptions()));
+        return new(map, Z2LootLayout.Build(spawns, LootTables.LoadDefault(), 77), Z2DropPois.Build(spawns, new DropOptions()), ground, walls);
     });
 
     internal static (BotRoyale Match, GasSchedule Gas, BotGroundLoot Loot) Begin(int count, ulong seed, string field = "normal", int squad = 1)
@@ -28,7 +31,7 @@ public sealed class BotMatchSimulation(ITestOutputHelper output)
         var world = Shared.Value;
         var rules = new BotRules();
         var loot = new BotGroundLoot(world.Loot, new());
-        var match = new BotRoyale(world.Map, loot, rules, seed) { Squads = squad > 1 };
+        var match = new BotRoyale(world.Map, loot, rules, seed) { Squads = squad > 1, Cars = new Garage(seed), Ground4 = world.Ground, Walls = world.Walls, SearchInline = true };
         var roster = BotRoster.Read(File.ReadLines(Path.Combine(BotRules.Folder, BotRoster.FileName)), out _);
         var settings = new GasSettings();
         var people = BotRoster.Draw(roster, rules, field, count, seed);
@@ -43,6 +46,24 @@ public sealed class BotMatchSimulation(ITestOutputHelper output)
         }
         match.RollSniper();
         return (match, plan.Schedule, loot);
+    }
+
+    /// <summary>The match's parked cars, without packets.</summary>
+    internal sealed class Garage : IBotCars
+    {
+        internal readonly Dictionary<ulong, (Vector3 At, float Yaw)> Parked = [];
+        internal readonly Dictionary<ulong, ulong> Taken = [];
+        public Garage(ulong seed, double chance = 0.5)
+        {
+            var random = new BotRandom(seed);
+            foreach (ref readonly var pad in Cranberry.Zone.Vehicles.VehicleAnchorSet.LoadDefault().Anchors)
+                if (random.Chance((float)chance)) Parked.Add((ulong)Parked.Count + 900_000, (pad.Position, pad.Yaw));
+        }
+        public BotCar? Near(Vector3 at, float radius) => Parked.Where(p => Vector3.Distance(p.Value.At, at) < radius).OrderBy(p => Vector3.Distance(p.Value.At, at))
+            .Select(p => (BotCar?)new BotCar(p.Key, p.Value.At, p.Value.Yaw)).FirstOrDefault();
+        public bool Enter(in BotCar car, RoyaleBot bot) { if (!Parked.Remove(car.Id)) return false; Taken[bot.Id] = car.Id; return true; }
+        public void Leave(RoyaleBot bot) { if (Taken.Remove(bot.Id, out ulong car)) Parked[car] = (bot.Position, bot.Look); }
+        public bool Drives(RoyaleBot bot) => Taken.ContainsKey(bot.Id);
     }
 
     internal static BotGas GasAt(GasSchedule gas, long clock)
@@ -87,6 +108,7 @@ public sealed class BotMatchSimulation(ITestOutputHelper output)
         foreach (var g in stuck.GroupBy(x => x.Split(' ')[0])) output.WriteLine($"stuck {g.Key}: {g.Count()}");
         foreach (var g in stuck.GroupBy(x => x[..Math.Min(x.Length, x.IndexOf(" to "))]).OrderByDescending(g => g.Count()).Take(9)) output.WriteLine($"{g.Count()} x {g.First()}");
         output.WriteLine(string.Join("\n", curve));
+        output.WriteLine($"{match.Drives} drives by {match.Bots.Count(match.Driver)} drivers");
         output.WriteLine($"seed {seed}: over after {now / 60000.0:0.0} min of {gas.FinishedAtMs / 60000.0:0.0}, winner {string.Join(",", match.Bots.Where(b => b.Body.IsAlive).Select(b => $"{b.Person.Name} {b.Person.Tier} {b.Kills} kills"))}");
         output.WriteLine($"tick ms: median {times[times.Count / 2]:0.00}, 95% {times[times.Count * 95 / 100]:0.0}, 99% {times[times.Count * 99 / 100]:0.0}, max {times[^1]:0.0}; awake at most {awakeMax}, shots {shots}, unstick {match.Unstick}, loot {loot.Taken}, tiles {Shared.Value.Map.TileCount}");
         Assert.True(match.Alive <= 3, $"{match.Alive} still alive");

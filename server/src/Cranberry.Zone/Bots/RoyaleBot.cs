@@ -4,7 +4,7 @@ using Cranberry.Zone.Movement;
 
 namespace Cranberry.Zone.Bots;
 
-public enum BotAct { Idle, Loot, Fight, Cover, Heal, Flee, Search, Gas, Roam, Camp, Throw, Craft, Follow }
+public enum BotAct { Idle, Loot, Fight, Cover, Heal, Flee, Search, Gas, Roam, Camp, Throw, Craft, Follow, Drive }
 
 /// <summary>What one bot carries, knows and does. Only <see cref="BotRoyale"/> changes it.</summary>
 public sealed class RoyaleBot
@@ -32,13 +32,21 @@ public sealed class RoyaleBot
     public float Pitch { get; internal set; }
     public float Speed { get; internal set; }
     public bool Crouched { get; internal set; }
-    public bool Airborne => JumpMs > 0 || Falling;
+    public bool Airborne => JumpMs > 0 || Falling || Ledge is not null;
+    /// <summary>Down from a roof: from, to and how much of it is done.</summary>
+    internal (Vector3 From, Vector3 To, float Done)? Ledge;
+    internal int Cornered;
     public bool Falling { get; internal set; }
     /// <summary>A jump lasts 700 ms: up for the first half.</summary>
     public bool Rising => JumpMs > 350;
     /// <summary>Metres a second upwards, of a 0.9 m jump.</summary>
     public float Rise => JumpMs > 0 ? 3.6f / 0.7f * (JumpMs / 350 - 1) : 0;
     internal MouseTurn Mouse;
+    /// <summary>The car he drives, or null on foot.</summary>
+    public BotRide? Ride { get; internal set; }
+    internal long NextDrive, CarUntil, HitByCar;
+    internal Vector3 DriveTo;
+    internal BotCar? Car;
     /// <summary>Character.WeaponStance: 0 lowered (a sprint), 1 ready, 2 down the sights.</summary>
     public uint Stance { get; internal set; } = 1;
     internal float JumpMs;

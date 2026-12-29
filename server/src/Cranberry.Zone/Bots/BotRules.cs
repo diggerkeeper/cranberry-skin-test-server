@@ -24,7 +24,10 @@ public sealed record BotRules
     public double TickBudgetMs { get; init; } = 12;
     /// <summary>Weights of the client's own rarity ids: 5 green, 6 blue, 7 purple, 8 gold.</summary>
     public Dictionary<string, double> Skins { get; init; } = new() { ["5"] = 50, ["6"] = 19, ["7"] = 30, ["8"] = 1 };
+    /// <summary>Share of the bots that take a car when the way is long. 0: nobody drives.</summary>
     public double Drivers { get; init; } = 0.05;
+    /// <summary>Loudness of the bots' own voice clips, 0..2.</summary>
+    public double VoiceVolume { get; init; } = 1;
 
     private static readonly JsonSerializerOptions Options = new()
         { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
@@ -64,6 +67,7 @@ public sealed record BotRules
             ViewMetres = Math.Clamp(ViewMetres, 50, 1000),
             MaxVisibleBots = Math.Clamp(MaxVisibleBots, 1, 149),
             SightMetres = Math.Clamp(SightMetres, 30, 500),
+            Drivers = Math.Clamp(Drivers, 0, 1), VoiceVolume = Math.Clamp(VoiceVolume, 0, 2),
             TickBudgetMs = Math.Clamp(TickBudgetMs, 2, 60),
         };
     }

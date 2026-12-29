@@ -102,12 +102,18 @@ public sealed partial class BotRoyale
 
         if (_turn++ % 5 == 0) SortDetail(cameras);
         Explosions();
+        RunOver();
         int start = _bots.Count == 0 ? 0 : _turn * 7 % _bots.Count;
         for (int n = 0; n < _bots.Count; n++)
         {
             var bot = _bots[(start + n) % _bots.Count];
             if (!bot.Body.IsAlive || bot.Falling) continue;
-            if (bot.Awake)
+            if (bot.Ride is not null)
+            {
+                Upkeep(bot);
+                if (bot.Body.IsAlive) Drive(bot, dt);
+            }
+            else if (bot.Awake)
             {
                 // Over budget: he keeps moving and shooting, and thinks on the next tick instead.
                 bool late = _clock.Elapsed.TotalMilliseconds > _rules.TickBudgetMs;
@@ -120,6 +126,7 @@ public sealed partial class BotRoyale
             }
         }
         _noises.Clear();
+        foreach (var bot in _bots) if (bot.Ride is { Speed: > 2 } && bot.Body.IsAlive) _noises.Add((bot.Position, 130, bot.Id, bot.Team, false));
         foreach (var bot in _shotThisTick) _noises.Add((bot.Position, bot.Arm.Kind == ArmKind.Bow ? 25 : 260, bot.Id, bot.Team, true));
         foreach (var (at, id, team) in _heardShots) _noises.Add((at, 260, id, team, true));
         _shotThisTick.Clear(); _heardShots.Clear();
@@ -154,14 +161,14 @@ public sealed partial class BotRoyale
     {
         foreach (var bot in _bots)
         {
-            if (!bot.Body.IsAlive || bot.Falling) continue;
+            if (!bot.Body.IsAlive || bot.Falling || bot.Ride is not null) continue;
             float near = float.MaxValue;
             foreach (var human in _humans) near = MathF.Min(near, BotGas.Flat(human.Position, bot.Position));
             if (cameras is not null) foreach (var eye in cameras) near = MathF.Min(near, BotGas.Flat(eye, bot.Position));
             bool awake = near < _rules.FullDetailMetres * (bot.Awake ? 1.15f : 1) || bot.AwakeUntil > _now;
             if (awake == bot.Awake) continue;
             bot.Awake = awake;
-            bot.Path = null; bot.Debt = 0;
+            bot.Path = null; bot.Debt = 0; bot.Ledge = null; bot.Cornered = 0;
             if (awake)
             {
                 // He was carried along the open ground; give him a place to stand.
@@ -195,6 +202,7 @@ public sealed partial class BotRoyale
         if (bot.DownedAt != 0) return;
         bot.DownedAt = _now == 0 ? 1 : _now;
         Alive--;
+        if (bot.Ride is not null) { bot.Ride = null; Cars?.Leave(bot); }
         foreach (var list in _permits.Values) list.RemoveAll(p => p.Bot == bot.Id);
     }
 

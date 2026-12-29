@@ -75,6 +75,7 @@ public sealed partial class ZoneService
                 ApplyDamage(link, victim, damage, DamageCause.Vehicle,
                     credited ? attacker!.Guid : 0, credited ? attacker!.CharacterName : null, attackerHealth);
             }
+            WreckRoyaleRiders(state, vehicle.Position, outcome.EvictedOccupants, attacker?.Guid ?? 0);
         }
         finally
         {

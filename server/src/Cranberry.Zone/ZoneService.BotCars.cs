@@ -1,0 +1,118 @@
+using System.Numerics;
+using Cranberry.Protocol;
+using Cranberry.Transport;
+using Cranberry.Zone.Bots;
+using Cranberry.Zone.Vehicles;
+
+namespace Cranberry.Zone;
+
+/// <summary>Bots at the wheel of the match's own cars. The server moves such a car; everybody else is only shown it.</summary>
+public sealed partial class ZoneService
+{
+    private sealed class RoyaleCars(ZoneService service, SharedLootMatch match) : IBotCars
+    {
+        public BotCar? Near(Vector3 at, float radius)
+        {
+            if (match.Fleet is not { } fleet) return null;
+            MatchVehicle? best = null; float near = radius;
+            foreach (var car in fleet.Vehicles)
+            {
+                float far = Vector3.Distance(car.Position, at);
+                if (far >= near || !car.IsEmpty || car.OwnerGuid != 0 || car.CoastingOwnerGuid != 0 || car.UpsideDown || car.Definition.IsMod
+                    || car.Definition.BaseId is not (1 or 2 or 3 or 5) || car.Health < fleet.Options.MaxHealth / 4 || car.Fuel <= 0) continue;
+                near = far; best = car;
+            }
+            return best is null ? null : new(best.Guid, best.Position, best.Yaw);
+        }
+
+        public bool Enter(in BotCar car, RoyaleBot bot)
+        {
+            if (match.Fleet is not { } fleet || !fleet.TryGet(car.Id, out var known) || !known.IsEmpty || known.OwnerGuid != 0 || known.CoastingOwnerGuid != 0) return false;
+            if (fleet.TryEnter(car.Id, bot.Id, known.Definition.DriverSeat.Index, Environment.TickCount64, out _, out _) != VehicleActionResult.Ok) return false;
+            known.EngineOn = true;
+            Tell(known, VehicleEngine.ServerIssued(known.Guid, true).WriteTo);
+            return true;
+        }
+
+        public void Leave(RoyaleBot bot)
+        {
+            if (match.Fleet?.Evict(bot.Id) is not { } car) return;
+            car.LastSpeed = 0; car.EngineOn = false;
+            if (car.Health == 0) return;
+            Tell(car, VehicleEngine.ServerIssued(car.Guid, false).WriteTo);
+            Tell(car, VehiclePoseRelay.Parked(car).WriteTo);
+            car.LastClientTime++;
+        }
+
+        public bool Drives(RoyaleBot bot) => match.Fleet is { } fleet && fleet.TryGetForOccupant(bot.Id, out var car) && car.DriverGuid == bot.Id && car.Health > 0;
+
+        public bool Shared(RoyaleBot bot) => match.Fleet is { } fleet && fleet.TryGetForOccupant(bot.Id, out var car) && car.OccupantCount > 1;
+
+        private void Tell(MatchVehicle car, Action<PacketWriter> write)
+        {
+            foreach (var (viewer, link) in match.Members)
+                if (link.State == ConnectionState.Open && viewer.StreamedVehicles.IsSpawned(car.Guid)) service.SendTunnel(link, write);
+        }
+    }
+
+    /// <summary>The simulated drives reach the cars, their passengers and the screens.</summary>
+    private void DriveRoyaleCars(Royale world, SharedLootMatch match)
+    {
+        if (match.Fleet is not { } fleet) return;
+        long now = Environment.TickCount64;
+        foreach (var bot in world.Sim.Bots)
+        {
+            if (bot.Ride is not { } ride || !bot.Body.IsAlive || !fleet.TryGet(ride.Car, out var car)) continue;
+            car.SetPose(ride.Position, ride.Yaw);
+            car.LastRotation = Quaternion.CreateFromYawPitchRoll(ride.Yaw, ride.Pitch, ride.Roll);
+            car.LastPoseMs = now; car.LastSpeed = ride.Speed;
+            car.LastClientTime = unchecked((uint)now);
+            var pose = VehiclePoseRelay.Driven(car, ride.Speed, ride.Steer);
+            foreach (var (viewer, link) in match.Members)
+            {
+                if (link.State != ConnectionState.Open) continue;
+                viewer.StreamedVehicles.InvalidateCandidates();
+                if (viewer.StreamedVehicles.IsSpawned(car.Guid)) SendTunnel(link, pose.WriteTo);
+                if (car.SeatOf(viewer.Guid) < 0) continue;
+                // A team mate in the passenger seat goes along.
+                viewer.Movement.PinPlayer(car.Position);
+                if (viewer.Peer is { } peer) peer.Position = car.Position;
+            }
+        }
+    }
+
+    /// <summary>Seats and unseats the bots a viewer sees, once he has both the bot and the car.</summary>
+    private void SeatRiders(Royale world, GatewaySessionState viewer, SoeConnection link, HashSet<ulong> seen)
+    {
+        if (!world.Riders.TryGetValue(viewer, out var riders)) world.Riders.Add(viewer, riders = []);
+        foreach (var (guid, car) in riders.ToArray())
+        {
+            if (seen.Contains(guid) && world.Sim.Find(guid) is { Body.IsAlive: true, Ride: { } ride } && ride.Car == car && viewer.StreamedVehicles.IsSpawned(car)) continue;
+            riders.Remove(guid);
+            link.ForgetLatest(guid);
+            SendTunnel(link, w => new DismountResponse(guid, car).WriteTo(w));
+        }
+        foreach (ulong guid in seen)
+        {
+            if (riders.ContainsKey(guid) || world.Sim.Find(guid) is not { Body.IsAlive: true, Ride: { } ride } || !viewer.StreamedVehicles.IsSpawned(ride.Car)
+                || viewer.Fleet?.TryGet(ride.Car, out var car) != true || car!.SeatOf(guid) is not (>= 0 and var seat)) continue;
+            riders.Add(guid, ride.Car);
+            link.ForgetLatest(guid);
+            SendTunnel(link, new MountResponse(guid, ride.Car, (uint)seat, IsDriver: 1u).WriteTo);
+        }
+    }
+
+    /// <summary>A car blew up with bots in it. The players in it are handled where the car explodes.</summary>
+    private void WreckRoyaleRiders(GatewaySessionState state, Vector3 at, IReadOnlyCollection<ulong> evicted, ulong killer)
+    {
+        if (RoyaleOf(state) is not { } world || !_sharedLootMembership.TryGetValue(state, out ulong id)) return;
+        foreach (var bot in world.Sim.Bots)
+        {
+            if (!bot.Body.IsAlive || bot.Falling) continue;
+            uint damage = evicted.Contains(bot.Id) ? (uint)bot.Body.Health : _options.VehicleDamage.ExplosionDamageAt(Vector3.Distance(bot.Position, at));
+            if (damage == 0) continue;
+            if (bot.Body.Damage((int)damage, BotNow)) RoyaleBotFell(world, _sharedLootMatches[id], bot, killer, 0, false);
+            else world.Sim.Hurt(bot, killer, at, BotNow);
+        }
+    }
+}

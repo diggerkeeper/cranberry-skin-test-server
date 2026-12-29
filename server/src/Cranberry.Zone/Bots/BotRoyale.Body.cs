@@ -85,6 +85,10 @@ public sealed partial class BotRoyale
             case BotAct.Camp:
                 if (arrived) { to = null; crouch = bot.StyleShift < 0.8f; face = bot.Look + MathF.Sin(_now / 2600f + bot.StyleShift * 9) * dt * 0.7f; }
                 break;
+            case BotAct.Drive:
+                sprint = gap > 7;
+                if (gap < 3.4f) { if (bot.Car is { } car && Board(bot, car)) { bot.Car = null; return; } bot.Car = null; bot.NextThink = _now; }
+                break;
             case BotAct.Gas: sprint = true; if (arrived) { bot.Goal = null; bot.NextThink = _now; } break;
             case BotAct.Follow: sprint = gap > 9; if (gap < 3) to = null; break;
             default: sprint = gap > 25 && bot.Person.Patience < 0.75f; if (arrived) { bot.Goal = null; bot.NextThink = Math.Min(bot.NextThink, _now + 400); } break;
@@ -291,6 +295,17 @@ public sealed partial class BotRoyale
 
     private void Move(RoyaleBot bot, Vector3? to, bool crouch, bool sprint, float dt, bool late)
     {
+        if (bot.Ledge is { } ledge)
+        {
+            float done = MathF.Min(1, ledge.Done + dt / 0.75f), out1 = MathF.Min(1, done * 1.8f);
+            Vector3 way = Vector3.Lerp(ledge.From, ledge.To, out1);
+            way.Y = ledge.From.Y + (ledge.To.Y - ledge.From.Y) * done * done;
+            bot.Ledge = done < 1 ? (ledge.From, ledge.To, done) : null;
+            bot.FloorY = done < 1 ? way.Y : ledge.To.Y; bot.Speed = done < 1 ? 3 : 0;
+            bot.Heading = Bearing(ledge.From, ledge.To);
+            bot.Body.Move(way with { Y = bot.FloorY }, bot.Look);
+            return;
+        }
         bool aiming = bot.TargetVisible && bot.Act is BotAct.Fight or BotAct.Cover && _now > bot.ReadyToShoot - 600;
         if (crouch != bot.Crouched && bot.JumpMs <= 0) bot.Crouched = crouch;
         float shoes = Footwear.SpeedMultiplier(bot.ShoeTier);
@@ -357,18 +372,38 @@ public sealed partial class BotRoyale
 
     private void CheckStuck(RoyaleBot bot, Vector3 at, Vector3? to)
     {
-        if (bot.StuckSince == 0 || Vector3.Distance(at, bot.StuckAt) > 1.6f) { bot.StuckSince = _now; bot.StuckAt = at; if (Vector3.Distance(at, bot.StuckAt) > 6) bot.StuckCount = 0; return; }
+        if (bot.StuckSince == 0 || Vector3.Distance(at, bot.StuckAt) > 1.6f) { bot.StuckSince = _now; bot.StuckAt = at; return; }
         if (to is null || _now - bot.StuckSince < 2500 || bot.Act == BotAct.Fight) return;
         bot.StuckSince = _now;
         bot.Path = null;
         Unstick++;
         Stuck?.Invoke(bot, to.Value);
+        if (++bot.Cornered >= 3 && LeapDown(bot, at)) { bot.Cornered = 0; bot.StuckCount = 0; return; }
         if (++bot.StuckCount < 2) return;
         // Twice the same corner: this goal is not worth it.
         bot.StuckCount = 0;
         if (bot.Wanted is { } loot) bot.Ignored[loot.Key] = _now + 180_000;
         bot.Wanted = null; bot.Goal = null; bot.NextThink = _now;
         if (bot.Act is BotAct.Gas or BotAct.Roam) bot.Goal = Ground(at + new Vector3(bot.Random.Bell() * 14, 0, bot.Random.Bell() * 14), at.Y);
+    }
+
+    /// <summary>Up on a roof or a container with no way back: people simply jump down.</summary>
+    private bool LeapDown(RoyaleBot bot, Vector3 at)
+    {
+        float turn = bot.Random.Unit() * MathF.Tau;
+        for (float r = 1.5f; r <= 6; r += 0.75f)
+            for (int n = 0; n < 12; n++)
+            {
+                float a = turn + n * MathF.Tau / 12, x = at.X + MathF.Sin(a) * r, z = at.Z + MathF.Cos(a) * r;
+                if (_map.Terrain(x, z) is not float ground || ground > at.Y - 0.6f || at.Y - ground > 9) continue;
+                if (_map.Floor(x, z, ground) is not float y || MathF.Abs(y - ground) > 0.6f) continue;
+                // Over the edge, not through the roof or a wall.
+                Vector3 to = new(x, y, z), edge = new(x, at.Y, z);
+                if (!_map.CanSee(at + Vector3.UnitY, edge + Vector3.UnitY) || !_map.CanSee(edge + Vector3.UnitY, to + Vector3.UnitY * 0.3f)) continue;
+                bot.Ledge = (at, to, 0); bot.Path = null; bot.Crouched = false; bot.JumpMs = 0;
+                return true;
+            }
+        return false;
     }
 
     /// <summary>How often somebody had to be talked out of a corner; a health figure for the tests.</summary>
@@ -457,6 +492,7 @@ public sealed partial class BotRoyale
         float left = dt;
         float toRing = BotGas.Flat(bot.Position, _gas.NextCentre) - _gas.NextRadius * 0.92f;
         bool leave = _gas.Outside(bot.Position) || toRing > 0 && toRing / 5 + 25 + bot.StyleShift * 40 > _gas.SecondsLeft;
+        if (Driver(bot) && bot.Armed && WantsCar(bot, out var car) && Board(bot, car)) return;
         if (bot.Rest > 0) bot.Rest -= dt;
         else if (!leave && ChooseLoot(bot, 45) > 0 && bot.Wanted is { } loot)
         {

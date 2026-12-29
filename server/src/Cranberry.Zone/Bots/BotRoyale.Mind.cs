@@ -154,7 +154,7 @@ public sealed partial class BotRoyale
         float gas = outsideNow ? 170 : toRing <= 0 ? 0
             : need + 20 + 40 * (p.Style == BotStyle.EdgeWalker ? 1.6f : 1 - p.Greed * 0.7f) > _gas.SecondsLeft ? 120 : p.Style == BotStyle.EdgeWalker ? 38 : 6;
 
-        Span<float> score = stackalloc float[13];
+        Span<float> score = stackalloc float[14];
         score.Clear();
         score[(int)BotAct.Gas] = gas;
         score[(int)BotAct.Roam] = 12;
@@ -183,6 +183,11 @@ public sealed partial class BotRoyale
             score[(int)BotAct.Heal] = 48 + (1 - health) * 70 + (bot.Bleed > 0 ? 25 : 0) - (alarmed ? 25 : 0);
         if (safe && !bot.HasArmour && MayCraft(bot)) score[(int)BotAct.Craft] = 66;
 
+        if (safe && Driver(bot) && (armed || gas > 60) && !_smokes.Any(s => BotGas.Flat(s.At, bot.Position) < 5))
+        {
+            if (bot.Car is null && WantsCar(bot, out var car)) { bot.Car = car; bot.CarUntil = _now + 25_000; }
+            if (bot.Car is not null) { if (_now > bot.CarUntil) bot.Car = null; else score[(int)BotAct.Drive] = 96; }
+        }
         float wanted = 0;
         if (!fighting && (unseen > 5000 || !armed)) wanted = ChooseLoot(bot);
         score[(int)BotAct.Loot] = wanted;
@@ -231,6 +236,7 @@ public sealed partial class BotRoyale
                 float angle = bot.StyleShift * MathF.Tau;
                 bot.Goal = leader + new Vector3(MathF.Sin(angle) * 6, 0, MathF.Cos(angle) * 6);
                 break;
+            case BotAct.Drive when bot.Car is { } car: bot.Goal = car.Position; break;
             case BotAct.Fight or BotAct.Throw or BotAct.Craft: break;
         }
     }

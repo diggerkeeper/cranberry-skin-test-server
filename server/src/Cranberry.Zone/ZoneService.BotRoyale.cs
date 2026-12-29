@@ -35,7 +35,8 @@ public sealed partial class ZoneService
         public long EmptySince { get; set; }
         public double WorstTickMs { get; set; }
         public Dictionary<ulong, ulong> Chutes { get; } = [];
-        public Dictionary<ulong, uint> Emoting { get; } = [];
+        /// <summary>Who sits in which car on whose screen.</summary>
+        public Dictionary<GatewaySessionState, Dictionary<ulong, ulong>> Riders { get; } = [];
     }
 
     /// <summary>What one bot does while the lobby waits.</summary>
@@ -53,17 +54,19 @@ public sealed partial class ZoneService
 
     // ---- shared data -----------------------------------------------------------------------------
 
-    private sealed record RoyaleData(BotLand Land, BotStructures Built, Z2Doors Doors, BotRules Rules, List<BotPerson> Roster);
+    private sealed record RoyaleData(BotLand Land, BotStructures Built, Z2Doors Doors, BotRules Rules, BotGround Ground, List<BotPerson> Roster);
 
     private static readonly Lazy<Task<RoyaleData>> RoyaleDataTask = new(() => Task.Run(() =>
     {
         var rules = BotRules.Load(Path.Combine(BotRules.Folder, "bots.json"), out _);
         var roster = BotRoster.Read(File.ReadLines(Path.Combine(BotRules.Folder, BotRoster.FileName)), out _);
         // A terrain reader of its own: the shared one keeps what the airdrops need inflated.
-        return new RoyaleData(BotLand.Build(AirdropTerrain.LoadDefault()), BotStructures.Load(BotStructures.DefaultPath), Z2Doors.LoadDefault(), rules, roster);
+        var ground = Bots.BotGround.Load(Bots.BotGround.DefaultPath);
+        return new RoyaleData(BotLand.Build(AirdropTerrain.LoadDefault(), ground), BotStructures.Load(BotStructures.DefaultPath), Z2Doors.LoadDefault(), rules, ground, roster);
     }));
 
-    private static BotMap MapOf(RoyaleData data) => new(BotGround, data.Built, data.Land.Height, data.Doors);
+    private static BotMap MapOf(RoyaleData data) => new((x, z) => BotGround(x, z) is not float y ? null
+        : data.Ground.Water(x, z) is float level ? MathF.Max(y, level - BotLand.Draught) : y, data.Built, data.Land.Height, data.Doors);
 
     /// <summary>The map for the plain /bots, once it is loaded; they walked and shot through walls without it.</summary>
     private static readonly Lazy<BotMap?> SparringMap = new(() => RoyaleDataTask.Value.IsCompletedSuccessfully ? MapOf(RoyaleDataTask.Value.Result) : null);
@@ -102,7 +105,7 @@ public sealed partial class ZoneService
         var match = _sharedLootMatches[id];
         var loot = new BotGroundLoot(_lootLayout.Value, match.Claims, key => RetireSharedLootViews(match, key),
             (at, radius, into) => FindDropped(match, at, radius, into), found => TakeDropped(match, found));
-        var world = new Royale(id, field, new BotRoyale(new DoorMap(MapOf(data), data.Doors, () => _sharedDoorMatches.GetValueOrDefault(id)), loot, data.Rules, seed) { Squads = TeamSize(state) > 1 });
+        var world = new Royale(id, field, new BotRoyale(new DoorMap(MapOf(data), data.Doors, () => _sharedDoorMatches.GetValueOrDefault(id)), loot, data.Rules, seed) { Squads = TeamSize(state) > 1, Cars = new RoyaleCars(this, match), Ground4 = data.Ground, Walls = data.Built });
         _royales.Add(id, world);
         int size = TeamSize(state);
         FillRoyale(world, match, data, data.Rules.MatchPlayers - data.Rules.LobbySeats - match.Members.Count, size, seed);
@@ -270,6 +273,7 @@ public sealed partial class ZoneService
             match.DamageBatchDepth--;
             if (match.AliveCountPending) PublishSharedAlive(match);
         }
+        DriveRoyaleCars(world, match);
         OpenDoorsForBots(world, match);
     }
 
@@ -392,7 +396,7 @@ public sealed partial class ZoneService
     private void ShowRoyale(Royale world, SharedLootMatch match, long now)
     {
         var rules = RoyaleDataTask.Value.Result.Rules;
-        foreach (var gone in world.Seen.Keys.Where(v => !match.Members.ContainsKey(v)).ToArray()) world.Seen.Remove(gone);
+        foreach (var gone in world.Seen.Keys.Where(v => !match.Members.ContainsKey(v)).ToArray()) { world.Seen.Remove(gone); world.Riders.Remove(gone); }
         foreach (var (viewer, link) in match.Members)
         {
             if (link.State != ConnectionState.Open) continue;
@@ -428,9 +432,11 @@ public sealed partial class ZoneService
                         .OrderBy(b => b.Far).Take(Math.Min(RoyaleSpawnsPerTick, rules.MaxVisibleBots - seen.Count)))
                         ShowRoyaleBot(world, viewer, link, bot.Bot, now);
             }
+            SeatRiders(world, viewer, link, seen);
             foreach (ulong guid in seen)
             {
                 if (world.Sim.Find(guid) is not { } bot || !bot.Body.IsAlive) continue;
+                if (world.Riders[viewer].ContainsKey(guid)) continue;       // the car carries him
                 // Far figures are a few pixels high: half the updates carry them just as well.
                 if (world.Turn % 2 != 0 && Vector3.Distance(bot.Position, eye) > 180) continue;
                 byte[] record = BotMovement.Record(bot, now, bot.Position);
@@ -462,6 +468,8 @@ public sealed partial class ZoneService
     {
         if (!world.Seen.TryGetValue(viewer, out var seen) || !seen.Remove(guid)) return;
         if (world.Sim.Find(guid) is not { } bot) return;
+        if (world.Riders.TryGetValue(viewer, out var riders) && riders.Remove(guid, out ulong seat) && link.State == ConnectionState.Open)
+            SendTunnel(link, w => new DismountResponse(guid, seat).WriteTo(w));
         viewer.Combat.Targets.Remove(bot.Body);
         viewer.FullNpcSent.Remove(guid);
         link.ForgetLatest(guid);
@@ -617,7 +625,7 @@ public sealed partial class ZoneService
         KillFeedPlayer? hunter = by is not null ? new(by.Id, by.Body.Name, by.Body.Badge) : human is not null ? FeedPlayer(human) : null;
         uint shown = by is not null ? world.Looks[by.Id].FeedItem(weapon) : weapon;
         var feed = new RetailKillFeed(new(dead.Id, dead.Body.Name, dead.Body.Badge), hunter, shown,
-            hunter is null ? (uint)DeathCauseCodes.For(DamageCause.ToxicGas) : (uint)DeathCauseCodes.For(DamageCause.Bullet), head && hunter is not null,
+            (uint)DeathCauseCodes.For(hunter is null ? DamageCause.ToxicGas : weapon == 0 && human is not null && world.Sim.Find(dead.Id)!.HitByCar != 0 ? DamageCause.Vehicle : DamageCause.Bullet), head && hunter is not null,
             hunter is null ? FeedDeathKey(DamageCause.ToxicGas) : "BR.PlayerKilledPlayerWith", hunter is null ? FeedSelfDeathKey(DamageCause.ToxicGas) : "");
         bool credited = human is not null && human.Score.Credit(dead.Id, true);
         foreach (var (viewer, link) in match.Members)
