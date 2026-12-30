@@ -18,6 +18,20 @@ public sealed class BotMapTests(ITestOutputHelper output)
     });
 
     [Fact]
+    public void TilesAreForgottenWhileTheWorkerBuildsMore()
+    {
+        var map = new BotMap((_, _) => 0f, World.Value.Built);
+        int most = 0;
+        for (int n = 0; n < 1500; n++)
+        {
+            map.Warm(new(-3500 + n * 4.6f, 0, 100 + n % 7 * 300), 48);
+            map.Floor(3500 - n * 4.6f, -900 + n % 5 * 210, 1);       // built in haste, on this thread
+            most = Math.Max(most, map.TileCount);
+        }
+        Assert.InRange(most, 1000, 1700);
+    }
+
+    [Fact]
     public void EveryDoorwayCanBeWalkedThroughAndItsWallCannot()
     {
         var (map, built, _) = World.Value;

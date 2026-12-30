@@ -60,6 +60,7 @@ public sealed class BotMap(Func<float, float, float?> terrain, BotStructures str
         for (int z = z0; z <= z1; z++)
             for (int x = x0; x <= x1; x++)
                 if (!_tiles.ContainsKey((x, z)) && _wanted.TryAdd((x, z), 0)) _queue.Enqueue((x, z));
+        Forget();
         if (!_queue.IsEmpty && Interlocked.CompareExchange(ref _building, 1, 0) == 0) Task.Run(BuildAhead);
     }
 
@@ -71,7 +72,7 @@ public sealed class BotMap(Func<float, float, float?> terrain, BotStructures str
             {
                 while (_queue.TryDequeue(out var key))
                 {
-                    try { if (!_tiles.ContainsKey(key)) _tiles.TryAdd(key, Build(key.X, key.Z)); }
+                    try { if (!_tiles.ContainsKey(key)) { var tile = Build(key.X, key.Z); tile.Used = _clock; _tiles.TryAdd(key, tile); } }
                     finally { _wanted.TryRemove(key, out _); }
                 }
             }
@@ -83,12 +84,19 @@ public sealed class BotMap(Func<float, float, float?> terrain, BotStructures str
     public int TileCount => _tiles.Count;
     public float? Terrain(float x, float z) => _land(x, z);
 
+    /// <summary>Lets go of the tiles longest unused. The worker may add some meanwhile, so the copy is the dictionary's own:
+    /// LINQ asks for the size first and copies later, and throws when it has grown in between.</summary>
+    private void Forget()
+    {
+        if (_tiles.Count < MaxTiles) return;
+        foreach (var old in _tiles.ToArray().OrderBy(t => t.Value.Used).Take(MaxTiles / 4)) _tiles.TryRemove(old.Key, out _);
+    }
+
     private Tiles TileAt(int tx, int tz)
     {
         if (!_tiles.TryGetValue((tx, tz), out var tile))
         {
-            if (_tiles.Count >= MaxTiles)
-                foreach (var old in _tiles.OrderBy(t => t.Value.Used).Take(MaxTiles / 4).Select(t => t.Key).ToArray()) _tiles.TryRemove(old, out _);
+            Forget();
             tile = _tiles.GetOrAdd((tx, tz), Build(tx, tz));
             BuiltInHaste++;
         }
