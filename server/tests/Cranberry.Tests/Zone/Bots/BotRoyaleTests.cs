@@ -119,6 +119,31 @@ public sealed class BotRoyaleTests(ITestOutputHelper output)
         Assert.True(royalDodge < 0.75f);
     }
 
+    /// <summary>The share of hits in the head grows with skill step by step, without a rank from which on it is all heads.</summary>
+    [Fact]
+    public void BetterPeopleGoForTheHeadMoreOften()
+    {
+        float Share(float skill)
+        {
+            int hits = 0, heads = 0;
+            for (uint seed = 1; seed <= 250; seed++)
+            {
+                var match = new BotRoyale(new Field(), new Floor(), new(), seed * 13);
+                var bot = Make(seed, default, skill, style: (BotStyle)(seed % 12));
+                match.Add(bot); match.Land(bot, 1000); Arm(match, bot);
+                for (long now = 1000; now < 13_000; now += 100)
+                    foreach (var e in match.Tick(now, [new(9999, 9999, new(MathF.Sin(now / 500f) * 2, 0, 15), default, false, false, true)], BotGas.None))
+                        if (e.Kind == BotEventKind.HitHuman) { hits++; if (e.Head > 0) heads++; }
+            }
+            return heads / (float)hits;
+        }
+        float[] share = [Share(0.1f), Share(0.35f), Share(0.6f), Share(0.95f)];
+        output.WriteLine(string.Join(" ", share.Select(s => $"{s:P0}")));
+        Assert.True(share[0] < share[2] && share[1] < share[3] && share[2] < share[3] + 0.03f);
+        Assert.InRange(share[1], 0.03f, 0.18f);
+        Assert.True(share[2] < share[1] * 4);
+    }
+
     [Fact]
     public void FiveBotsNeverFireTogetherAndOnlyTwoAtOnce()
     {

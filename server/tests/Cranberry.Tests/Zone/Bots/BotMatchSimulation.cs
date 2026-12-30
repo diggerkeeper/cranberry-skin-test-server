@@ -132,6 +132,30 @@ public sealed class BotMatchSimulation(ITestOutputHelper output)
         Assert.InRange(now, 6 * 60_000, end);
     }
 
+    /// <summary>Rank is worth something: over a few matches the good ones last longer and kill more, and still not always.</summary>
+    [Fact]
+    public void TheBetterRanksUsuallyLastLonger()
+    {
+        var places = new Dictionary<bool, List<int>> { [true] = [], [false] = [] };
+        var kills = new Dictionary<bool, List<int>> { [true] = [], [false] = [] };
+        for (ulong seed = 101; seed <= 103; seed++)
+        {
+            var (match, gas, _) = Begin(149, seed);
+            var died = new Dictionary<ulong, int>(); int left = 149;
+            for (long now = 1000; now < gas.FinishedAtMs + 60_000 && match.Alive > 1; now += 100)
+            {
+                match.Tick(now, [], GasAt(gas, now));
+                foreach (var bot in match.Bots) if (!bot.Body.IsAlive && died.TryAdd(bot.Id, left)) left--;
+            }
+            foreach (var bot in match.Bots)
+                if (bot.Person.Tier is RankedTier.Bronze or >= RankedTier.Platinum)
+                { bool good = bot.Person.Tier != RankedTier.Bronze; places[good].Add(died.GetValueOrDefault(bot.Id, 1)); kills[good].Add(bot.Kills); }
+        }
+        output.WriteLine($"platinum and up: place {places[true].Average():0}, {kills[true].Average():0.0} kills; bronze: place {places[false].Average():0}, {kills[false].Average():0.0} kills");
+        Assert.True(places[true].Average() + 8 < places[false].Average() && kills[true].Average() > kills[false].Average() * 1.6);
+        Assert.Contains(places[true], p => p > 120);
+    }
+
     /// <summary>The worst case: a town full of people round the player, all in full detail.</summary>
     [Fact]
     public void ACrowdedTownStaysCheap()

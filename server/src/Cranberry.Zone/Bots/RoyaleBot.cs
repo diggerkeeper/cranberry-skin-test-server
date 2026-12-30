@@ -116,6 +116,8 @@ public sealed class RoyaleBot
     internal readonly Dictionary<ulong, float> Awareness = [];
     internal ulong HitBy;
     internal Vector3 HitFrom;
+    internal long HeadUntil;
+    internal bool HeadNow;
     internal float Kick, AimYaw, AimPitch, DriftYaw, DriftPitch;
     internal int Burst, String;
     /// <summary>He holds the AK down for this string instead of tapping it.</summary>

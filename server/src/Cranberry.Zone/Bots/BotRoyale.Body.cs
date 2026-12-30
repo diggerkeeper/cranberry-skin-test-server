@@ -216,7 +216,7 @@ public sealed partial class BotRoyale
         float lag = 0.24f - 0.16f * skill;
         Vector3 seen = enemy.Position - enemy.Velocity * lag * (1 - skill * 0.55f);
         float up = bot.Arm.Kind == ArmKind.Shotgun && distance < 9 ? enemy.Height - 0.2f
-            : skill > 0.55f && distance < 60 ? enemy.Height - 0.28f : enemy.Height * 0.68f;
+            : AimsAtTheHead(bot) && distance < 60 ? enemy.Height - 0.28f : enemy.Height * 0.68f;
         Vector3 aim = seen + new Vector3(0, up, 0);
         float yaw = Bearing(bot.Position, aim), pitch = MathF.Atan2(aim.Y - bot.Eye.Y, MathF.Max(0.5f, BotGas.Flat(aim, bot.Position)));
         // A slow wander around the point of aim; it settles while the target stays in view.
@@ -230,6 +230,17 @@ public sealed partial class BotRoyale
         bot.AimYaw = bot.Mouse.Step(bot.Look, yaw, dt, 2.6f + 2.3f * skill, 12 + 20 * skill, 3.5f + 5 * skill);
         bot.AimPitch += (pitch - bot.AimPitch) * (0.4f + 0.4f * skill);
         bot.Look = bot.AimYaw; bot.Pitch = bot.AimPitch;
+    }
+
+    /// <summary>Everybody goes for the head now and then, the better he is the more often; decided anew every second or two.</summary>
+    private bool AimsAtTheHead(RoyaleBot bot)
+    {
+        if (_now >= bot.HeadUntil)
+        {
+            bot.HeadUntil = _now + 900 + bot.Random.Range(1100);
+            bot.HeadNow = bot.Random.Chance(Math.Clamp(bot.Person.Skill * 1.25f - 0.12f, 0.03f, 0.95f));
+        }
+        return bot.HeadNow;
     }
 
     /// <summary>The walk behind the sights: the run times 0.35, the rifles' own aimed movement modifier.</summary>
@@ -695,6 +706,8 @@ public sealed partial class BotRoyale
             // They come round the corner to each other when there is a crowd.
             if (!bot.Random.Chance(urge) || !_map.CanSee(bot.Eye, other.Eye) && !(crowded > 6 && far < 45)) continue;
             float mine = Power(bot, far), theirs = Power(other, far) * (other.Armed ? 0.85f : 1);   // the first shot counts
+            // Between two of a kind it is open; somebody twice as good wins four times out of five.
+            mine = MathF.Pow(mine, 1.9f); theirs = MathF.Pow(theirs, 1.9f);
             bool won = bot.Random.Chance(mine / (mine + theirs));
             var (winner, loser) = won ? (bot, other) : (other, bot);
             // Not every exchange ends in a death: people break off, hurt.
