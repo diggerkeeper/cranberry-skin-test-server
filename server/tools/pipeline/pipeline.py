@@ -378,13 +378,11 @@ GENERATORS: list[dict] = [
         "inputs": _sheets(
             "EquipmentSlotDefinitions.txt", "EquipSlotItemClasses.txt", "Loadouts.txt",
             "LoadoutSlots.txt", "LoadoutSlotItemClasses.txt", "ContainerDefinitions.txt",
-            "ClientItemDefinitions.txt") + [REPO / "tools/data/survivor_loadout.py"],
-        "grade": "CLIENT+RULING",
+            "ClientItemDefinitions.txt"),
+        "grade": "CLIENT",
         "rulings": ["D33", "D72", "D141"],
         "note": "the slot/loadout/container model and the nine item columns the resolver reads; "
-                "the client's own FUN_140d35510 predicate is driven by these sheets; "
-                "the owner's 2026-09-20 grenade-slot request applies survivor_loadout.py "
-                "to both the client package and server table",
+                "the client's own FUN_140d35510 predicate is driven by these sheets",
     },
     {
         "id": "footwear",

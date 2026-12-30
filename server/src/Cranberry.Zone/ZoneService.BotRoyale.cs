@@ -699,14 +699,14 @@ public sealed partial class ZoneService
         uint transient = bot.Body.TransientId;
         ulong weapon = RoyaleWeapon(bot);
         SendTunnel(link, w => w.WriteRaw(RemoteWeaponPackets.Reset(transient, [])));
-        if (bot.Falling || bot.Held == 0) return;
-        var blob = PeerBurst.WeaponFor(bot.Held);
+        if (bot.Falling || bot.Shown == 0) return;
+        var blob = PeerBurst.WeaponFor(bot.Shown);
         SendTunnel(link, w => w.WriteRaw(RemoteWeaponPackets.AddWeapon(transient, weapon, blob)));
         if (blob.FireGroups.Count > 0) SendTunnel(link, w => w.WriteRaw(RemoteWeaponPackets.SwitchFireMode(transient, weapon, 0, 0)));
     }
 
-    private static ulong GunShown(RoyaleBot bot) => RoyaleWeapon(bot) * 31 + bot.Held;
-    private static ulong RoyaleWeapon(RoyaleBot bot) => bot.Id + 0x1000_0000 + ((ulong)bot.Hand << 40);
+    private static ulong GunShown(RoyaleBot bot) => RoyaleWeapon(bot) * 31 + bot.Shown;
+    private static ulong RoyaleWeapon(RoyaleBot bot) => bot.Id + 0x1000_0000 + ((ulong)(bot.Throwing ? 3 : bot.Hand) << 40);
 
     /// <summary>The same three packets a player's canopy is shown with.</summary>
     private void OpenChute(Royale world, SoeConnection link, RoyaleBot bot)
@@ -753,6 +753,15 @@ public sealed partial class ZoneService
                 break;
             case BotEventKind.Release:
                 SendToWatchers(world, match, bot, RemoteWeaponPackets.FireState(transient, weapon, false, new(e.At, 1)));
+                break;
+            // The trigger, and at the launch what a throwing player's viewers get.
+            case BotEventKind.Throw when bot.Throwing:
+                if (e.Head == 0) SendToWatchers(world, match, bot, RemoteWeaponPackets.FireState(transient, weapon, true, new(e.At, 1)));
+                else
+                {
+                    SendToWatchers(world, match, bot, RemoteWeaponPackets.ProjectileLaunch(transient, weapon, 0));
+                    SendToWatchers(world, match, bot, RemoteWeaponPackets.FireState(transient, weapon, false, new(e.At, 1)));
+                }
                 break;
             case BotEventKind.Swap or BotEventKind.Dress:
                 bot.Body.Dressed = world.Looks[bot.Id].Dress(bot);

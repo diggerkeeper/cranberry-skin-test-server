@@ -373,10 +373,20 @@ public sealed partial class BotRoyale
 
     private void Throw(RoyaleBot bot)
     {
-        bot.NextGrenade = _now + 9000 + bot.Random.Range(9000);
-        bot.NextThink = _now + 700;
+        if (bot.Busy != 0) { if (bot.Busy < 5) bot.NextThink = _now; return; }
         float distance = Vector3.Distance(bot.LastSeen, bot.Position);
-        if (bot.Frags <= 0 || distance is < 6 or > 42) return;
+        if (bot.Frags <= 0 || distance is < 6 or > 42 || _now <= bot.NextGrenade) { bot.NextThink = _now; return; }
+        bot.NextGrenade = _now + 9000 + bot.Random.Range(9000);
+        bot.NextThink = _now + 1900;
+        Start(bot, 5, 350);
+        _events.Add(new(BotEventKind.Swap, bot, Item: 65));
+    }
+
+    /// <summary>The grenade leaves the hand after the same wind-up a player's has.</summary>
+    private void LetGo(RoyaleBot bot)
+    {
+        float distance = Vector3.Distance(bot.LastSeen, bot.Position);
+        if (bot.Frags <= 0) return;
         bot.Frags--;
         float miss = distance * (0.22f - 0.15f * bot.Person.Skill);
         Vector3 at = bot.LastSeen + new Vector3(bot.Random.Bell(), 0, bot.Random.Bell()) * miss;
@@ -385,7 +395,7 @@ public sealed partial class BotRoyale
         at.Y = _map.Floor(at.X, at.Z, at.Y) ?? at.Y;
         long due = _now + 2600 + (long)(distance * 18);
         _thrown.Add((at, due, bot, false));
-        _events.Add(new(BotEventKind.Throw, bot, at, Item: 65, Distance: (due - _now) / 1000f));
+        _events.Add(new(BotEventKind.Throw, bot, at, Item: 65, Head: 1, Distance: (due - _now) / 1000f));
     }
 
     // ---- walking -------------------------------------------------------------------------------------

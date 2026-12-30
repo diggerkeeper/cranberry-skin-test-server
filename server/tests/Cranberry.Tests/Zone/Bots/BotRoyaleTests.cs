@@ -76,6 +76,31 @@ public sealed class BotRoyaleTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void AGrenadeIsTakenOutThrownOnceAndTheGunComesBack()
+    {
+        var match = new BotRoyale(new Field(), new Floor(), new(), 5);
+        var bot = Make(1, default, 0.6f);
+        match.Add(bot); match.Land(bot, 1000); Arm(match, bot); match.Stow(bot, 65, 3);
+        match.Tick(1000, [], BotGas.None);
+        uint gun = bot.Held;
+        bot.LastSeen = new(0, 0, 20);
+        typeof(BotRoyale).GetMethod("Throw", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(match, [bot]);
+        Assert.Equal(65u, bot.Shown); Assert.Equal(gun, bot.Held);
+        var seen = new List<(long At, BotEventKind Kind, uint Item, int Step)>();
+        for (long now = 1050; now < 8000; now += 50)
+            foreach (var e in match.Tick(now, [], BotGas.None, [new(5, 0, 5)]))
+                if (e.Kind is BotEventKind.Throw or BotEventKind.Explode || e.Kind == BotEventKind.Swap && !bot.Throwing) seen.Add((now, e.Kind, e.Item, e.Head));
+        output.WriteLine(string.Join("; ", seen));
+        Assert.Equal([0, 1], seen.Where(e => e.Kind == BotEventKind.Throw).Select(e => e.Step));
+        long back = seen.First(e => e.Kind == BotEventKind.Throw).At, gone = seen.Last(e => e.Kind == BotEventKind.Throw).At;
+        Assert.InRange(gone - back, 700, 900);
+        Assert.Equal(gun, seen.First(e => e.Kind == BotEventKind.Swap).Item);
+        Assert.Single(seen, e => e.Kind == BotEventKind.Explode);
+        Assert.Equal(2, bot.Frags);
+        Assert.Equal(gun, bot.Shown);
+    }
+
+    [Fact]
     public void AimFollowsSkillAndASideStepHelps()
     {
         float Rate(float skill, float distance, bool dodge)

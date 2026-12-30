@@ -94,7 +94,7 @@ public sealed class BotLook
         if (bot.Backpack != 0) Put(Item(bot.Backpack, 10));
         if (bot.HasHelmet) Put(_helmet is { } own ? Skin(own, 1) : Item(bot.Body.HelmetItemId, 1));
         if (bot.HasArmour) Put(Item(bot.Body.BodyArmourItemId, 100));
-        uint held = bot.Falling ? 0 : bot.Held;
+        uint held = bot.Falling ? 0 : bot.Shown;
         Put(held == 0 ? new("Weapon_Empty.adr", 7) : _guns.TryGetValue(held, out var skin) ? Skin(skin, 7) : Item(held, 7) ?? new("Weapon_Empty.adr", 7));
         return [.. result.OrderBy(a => a.SlotId)];
     }

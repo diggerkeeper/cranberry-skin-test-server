@@ -65,6 +65,6 @@ A side step is therefore facing plus an angle in 0x04. Sent as a turned orientat
 ## Limits
 
 - Trees and boulders are inside the compressed terrain chunks and are not known: a bot may see or walk through one. Roads carry none.
-- Grenades in flight have no picture; the explosion does.
+- A bot takes the grenade out, winds up for 765 ms and lets go, with the packets the viewers of a throwing player get. The grenade in flight has no picture; the explosion does.
 - The third-person animation network has no pick-up gesture; a looting bot crouches.
 - The shares of silver, platinum and diamond are estimates; the known figures are noted in `bots.json`.

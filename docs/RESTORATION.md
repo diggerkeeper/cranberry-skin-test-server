@@ -55,8 +55,8 @@ other historical generators are not claimed as newly validated.
 
 The pinned community client manifest matches all 853 path/size/hash entries used
 in the accepted local play session. A retained but unused September 20 grenade
-asset candidate differs; it is not adopted here, and grenade-layout compatibility
-still requires its own native check. The manifest and client assets are unchanged.
+asset candidate differs; it is not adopted here, so the server
+uses the accepted client's own slots for throwables (no slot 9). The manifest and client assets are unchanged.
 
 Package smoke tests do not launch the native game; the exact rebuilt community
 package still needs its own native playtest. The historical live-import hashes remain unchanged in

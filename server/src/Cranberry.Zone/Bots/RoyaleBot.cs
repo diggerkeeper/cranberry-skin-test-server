@@ -80,6 +80,9 @@ public sealed class RoyaleBot
     public readonly BotGun[] Guns = new BotGun[3];
     public int Hand { get; internal set; } = 2;
     public uint Held => Guns[Hand].Item;
+    /// <summary>What the others see in his hand: the grenade for as long as he is throwing it.</summary>
+    public uint Shown => Throwing ? 65 : Held;
+    public bool Throwing => Busy >= 5;
     public BotArm Arm => BotArm.Of(Held);
     public uint Backpack { get; internal set; }
     public bool MilitaryPack { get; internal set; }
@@ -108,7 +111,7 @@ public sealed class RoyaleBot
     public bool Awake { get; internal set; }          // full detail
     internal long AwakeUntil, NextThink, NextLook, ReadyToShoot, NextShot, BusyUntil, UnderFireMs, NextGesture, StuckSince, SpottedMs, ActSince, NextGrenade, DownedAt, NextGlance, SightsUntil;
     internal float Glance, Rest;
-    internal int Busy;                                // 0 none, 1 reload, 2 heal, 3 pickup, 4 craft, 5 throw
+    internal int Busy;                                // 0 none, 1 reload, 2 heal, 3 pickup, 4 craft, 5 takes a grenade out, 6 winds up, 7 arm comes down
     internal readonly Dictionary<ulong, float> Awareness = [];
     internal ulong HitBy;
     internal Vector3 HitFrom;
@@ -194,6 +197,6 @@ public readonly record struct BotGas(Vector3 Centre, float Radius, Vector3 NextC
 
 public enum BotEventKind { Shot, Swap, Dress, Reload, ReloadEnd, Heal, HealEnd, Emote, EmoteEnd, Throw, Explode, Smoke, Pickup, Died, HitHuman, Stance, Door, Say, Trigger, Release }
 
-/// <summary>Something others can see or feel. Shots: At is the aim point. HitHuman: Head and Body pellets landed on Other.</summary>
+/// <summary>Something others can see or feel. Shots: At is the aim point. Throw: Head 0 the arm goes back, 1 it leaves the hand. HitHuman: Head and Body pellets landed on Other.</summary>
 public readonly record struct BotEvent(BotEventKind Kind, RoyaleBot Bot, Vector3 At = default, ulong Other = 0, uint Item = 0,
     int Head = 0, int Body = 0, float Distance = 0, string Text = "");

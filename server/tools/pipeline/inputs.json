@@ -51531,15 +51531,6 @@
       "usedBy": []
     },
     {
-      "path": "tools/data/survivor_loadout.py",
-      "sha256": "9370cf4539f7b18fab777197060f16d5ca03f8e205cc08fef52069e3e5b65657",
-      "crc32": "fc59f2f4",
-      "size": 2230,
-      "grade": "RULING",
-      "thirdParty": false,
-      "note": "Owner 2026-09-20: newer grenade hotbar layout in the August schema."
-    },
-    {
       "path": "tools/world/data/august-vehicle-mesh-bounds.json",
       "absolutePath": "C:\\Aug2017\\Server\\tools\\world\\data\\august-vehicle-mesh-bounds.json",
       "kind": "json",

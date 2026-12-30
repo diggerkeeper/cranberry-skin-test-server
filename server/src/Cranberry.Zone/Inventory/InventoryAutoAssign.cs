@@ -241,6 +241,9 @@ public static class InventoryAutoAssign
         return 0;
     }
 
+    /// <summary>Grenades, the molotov and the brick: the client's class 25078.</summary>
+    internal static bool IsThrowable(InventoryItemFact fact) => fact.ItemClass == Weapons.AugustThrowables.ItemClass;
+
     /// <summary>
     /// Decide where an item goes. Pure: nothing on <paramref name="inventory"/> is changed.
     /// </summary>
@@ -385,13 +388,38 @@ public static class InventoryAutoAssign
         }
 
         // RULE 3 (docs/41 §5b). Take the first free candidate in loadout-17 hotbar order:
-        // Slot1(1), Slot2(2), Slot3(4), Slot4/grenades(9), Slot5/binoculars(5), Q(40), E(41).
-        // Never loadout slot 7: that is the required Slot6/Fists binding (FLAG_REQUIRED, ITEM_ID 85).
+        // Slot1(1), Slot2(2), Slot3(4), Slot5/binoculars(5), Q(40), E(41).
+        // Never loadout slot 7: that is the required Slot4/Fists binding (FLAG_REQUIRED, ITEM_ID 85).
         // (Loadout slot 7 and BODY slot 7 are unrelated numbers that happen to collide; the body
         // slot is the one docs/45 forbids.)
+        // One throwable is ready on key 3; the others are carried in the bag, so that they never take
+        // the boxes of the guns.
+        bool throwable = IsThrowable(fact);
+        if (throwable && inventory.LoadoutSlots.Values.Any(item => IsThrowable(item.Fact)))
+            return ToContainer(inventory, fact, count, "a throwable is ready already; carry this one");
+
+        // A third gun is worth more than the throwable on its key, which goes to the bag - unless it
+        // is in the hand right now.
+        if (!throwable && candidates.Contains(SurvivorLoadout.Throwables)
+            && inventory.LoadoutSlots.ContainsKey(SurvivorLoadout.Wheel1)
+            && inventory.LoadoutSlots.ContainsKey(SurvivorLoadout.Wheel2)
+            && inventory.LoadoutSlots.TryGetValue(SurvivorLoadout.Throwables, out InventoryItemInstance? ready)
+            && IsThrowable(ready.Fact) && inventory.CurrentLoadoutSlotId != SurvivorLoadout.Throwables
+            && AcceptsPlacement(inventory.LoadoutId, SurvivorLoadout.Throwables, itemDefinitionId, fact.ItemClass, fold)
+            && ToContainer(inventory, ready.Fact, ready.Count, "displaced").Kind != InventoryPlacementKind.Refused)
+        {
+            return new InventoryPlacement(
+                InventoryPlacementKind.LoadoutSlot,
+                $"the throwable on key 3 goes to the bag for ITEM_CLASS {fact.ItemClass}",
+                LoadoutSlotId: SurvivorLoadout.Throwables,
+                EquipmentSlotId: PassiveBodySlot(fact, new HashSet<uint>(inventory.EquipmentSlots.Keys)),
+                DisplacedItemGuid: ready.Guid);
+        }
+
         foreach (uint wheel in SurvivorLoadout.WheelOrder)
         {
-            if (!candidates.Contains(wheel) || inventory.LoadoutSlots.ContainsKey(wheel)
+            if ((throwable && wheel != SurvivorLoadout.Throwables)
+                || !candidates.Contains(wheel) || inventory.LoadoutSlots.ContainsKey(wheel)
                 || !AcceptsPlacement(inventory.LoadoutId, wheel, itemDefinitionId, fact.ItemClass, fold))
             {
                 continue;

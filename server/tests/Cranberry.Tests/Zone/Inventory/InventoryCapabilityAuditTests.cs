@@ -180,7 +180,7 @@ public sealed class InventoryCapabilityAuditTests
     {
         Assert.Equal(
             [SurvivorLoadout.Wheel1, SurvivorLoadout.Wheel2, SurvivorLoadout.Wheel3,
-                SurvivorLoadout.Grenades, SurvivorLoadout.Binoculars,
+                SurvivorLoadout.Binoculars,
                 SurvivorLoadout.QuickUse1, SurvivorLoadout.QuickUse2],
             SurvivorLoadout.WheelOrder.ToArray());
 
@@ -190,11 +190,9 @@ public sealed class InventoryCapabilityAuditTests
             .Single(slot => slot.SlotId == SurvivorLoadout.Wheel2).SlotInputAction);
         Assert.Equal("Slot3", LoadoutSlotTable.Slots(SurvivorLoadout.Id)
             .Single(slot => slot.SlotId == SurvivorLoadout.Wheel3).SlotInputAction);
-        Assert.Equal("Slot4", LoadoutSlotTable.Slots(SurvivorLoadout.Id)
-            .Single(slot => slot.SlotId == SurvivorLoadout.Grenades).SlotInputAction);
         Assert.Equal("Slot5", LoadoutSlotTable.Slots(SurvivorLoadout.Id)
             .Single(slot => slot.SlotId == SurvivorLoadout.Binoculars).SlotInputAction);
-        Assert.Equal("Slot6", LoadoutSlotTable.Slots(SurvivorLoadout.Id)
+        Assert.Equal("Slot4", LoadoutSlotTable.Slots(SurvivorLoadout.Id)
             .Single(slot => slot.SlotId == SurvivorLoadout.Fists).SlotInputAction);
     }
 

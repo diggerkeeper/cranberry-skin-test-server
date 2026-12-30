@@ -222,7 +222,7 @@ public sealed class InventoryAutoAssignTests
         inventory.TryPickUp(Ar15, 1, out _);        // takes wheel slot 1
 
         InventoryPlacement plan = inventory.TryPickUp(FragGrenade, 1, out _);
-        Assert.Equal(SurvivorLoadout.Grenades, plan.LoadoutSlotId);
+        Assert.Equal(SurvivorLoadout.Throwables, plan.LoadoutSlotId);
     }
 
     // -------------------------------------------------------------------------------------

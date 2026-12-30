@@ -559,7 +559,7 @@ public sealed partial class BotRoyale
     {
         if (bot.Hand == hand) return;
         Release(bot);
-        if (bot.Busy == 1) Interrupt(bot);
+        if (bot.Busy == 1 || bot.Throwing) Interrupt(bot);
         bot.Hand = hand;
         bot.ReadyToShoot = Math.Max(bot.ReadyToShoot, _now + 550);
         _events.Add(new(BotEventKind.Swap, bot, Item: bot.Held));
@@ -575,7 +575,9 @@ public sealed partial class BotRoyale
     {
         if (bot.Busy == 1) _events.Add(new(BotEventKind.ReloadEnd, bot));
         if (bot.Busy == 2) _events.Add(new(BotEventKind.HealEnd, bot));
+        bool grenade = bot.Throwing;
         bot.Busy = 0;
+        if (grenade) _events.Add(new(BotEventKind.Swap, bot, Item: bot.Held));
     }
 
     private void Finish(RoyaleBot bot)
@@ -602,6 +604,12 @@ public sealed partial class BotRoyale
                 bot.Tape--; bot.Composite -= 4; bot.Scrap -= 2;
                 bot.Body.BodyArmourItemId = 2204; bot.Body.Armour.Wearing(2204);
                 _events.Add(new(BotEventKind.Dress, bot));
+                break;
+            case 5: Start(bot, 6, Generated.Rulings.Throwables.ThrowWindupMs); _events.Add(new(BotEventKind.Throw, bot, bot.LastSeen, Item: 65)); break;
+            case 6: Start(bot, 7, 750); LetGo(bot); break;
+            case 7:
+                bot.ReadyToShoot = Math.Max(bot.ReadyToShoot, _now + 550);
+                _events.Add(new(BotEventKind.Swap, bot, Item: bot.Held));
                 break;
         }
     }

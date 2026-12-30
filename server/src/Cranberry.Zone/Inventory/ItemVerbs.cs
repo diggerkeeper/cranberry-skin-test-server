@@ -655,7 +655,10 @@ public static class ItemVerbs
 
         IReadOnlyList<uint> candidates =
             InventoryAutoAssign.SupportingLoadoutSlots(definitionId, inventory.LoadoutId, fold);
-        foreach (uint wheel in SurvivorLoadout.WheelOrder)
+        bool throwable = InventoryAutoAssign.IsThrowable(item.Fact);
+        foreach (uint wheel in throwable
+            ? [SurvivorLoadout.Throwables, SurvivorLoadout.Wheel1, SurvivorLoadout.Wheel2]
+            : SurvivorLoadout.WheelOrder)
         {
             if (wheel == SurvivorLoadout.Fists
                 || !candidates.Contains(wheel)
@@ -672,11 +675,16 @@ public static class ItemVerbs
             return NeverTheActiveHand(ref equipmentSlotId);
         }
 
-        // There is one key for things that are thrown: another one takes the place of what is on it.
-        if (candidates.Contains(SurvivorLoadout.Grenades))
+        // No box is free: another throwable takes the place of the one that is ready, never of a gun.
+        if (throwable)
         {
-            loadoutSlotId = SurvivorLoadout.Grenades;
-            return true;
+            foreach (uint wheel in SurvivorLoadout.WeaponWheelOrder)
+            {
+                if (!inventory.LoadoutSlots.TryGetValue(wheel, out InventoryItemInstance? held)
+                    || !InventoryAutoAssign.IsThrowable(held.Fact)) continue;
+                loadoutSlotId = wheel;
+                return true;
+            }
         }
 
         return false;

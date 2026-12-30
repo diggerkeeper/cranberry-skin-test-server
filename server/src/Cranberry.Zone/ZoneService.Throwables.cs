@@ -67,6 +67,7 @@ public sealed partial class ZoneService
             && inventory.Items.TryGetValue(grenade.ItemGuid, out InventoryItemInstance? stack))
         {
             uint before = stack.Count;
+            uint key = stack.LoadoutSlotId;
             uint taken = inventory.RemoveUnits(grenade.ItemGuid, 1);
             uint left = before - taken;
 
@@ -95,7 +96,7 @@ public sealed partial class ZoneService
                     SendCharacterAppearance(connection, state, $"threw the last {name}");
                     Later(connection, 200, () =>
                     {
-                        if (generation == state.WorldGeneration) RefillThrowableKey(connection, state, kind);
+                        if (generation == state.WorldGeneration) RefillThrowableKey(connection, state, kind, key);
                     });
                 });
                 _log.Info($"{connection} throwables: {name} x1 thrown - the stack "
@@ -213,10 +214,10 @@ public sealed partial class ZoneService
     /// The next throwable of the bag takes the empty key, the same kind first: every one of them is an item of its own,
     /// so each throw left the hand without the rest of them until they were put there by hand.
     /// </summary>
-    private void RefillThrowableKey(SoeConnection connection, GatewaySessionState state, uint thrown)
+    private void RefillThrowableKey(SoeConnection connection, GatewaySessionState state, uint thrown, uint key)
     {
         if (state.Inventory is not PlayerInventory inventory || state.DeathSent
-            || inventory.LoadoutSlots.ContainsKey(SurvivorLoadout.Grenades))
+            || key == 0 || inventory.LoadoutSlots.ContainsKey(key))
         {
             return;
         }
@@ -225,13 +226,9 @@ public sealed partial class ZoneService
             .Where(item => item.LoadoutSlotId == 0 && item.Fact.ItemClass == AugustThrowables.ItemClass)
             .OrderBy(item => item.DefinitionId == thrown ? 0 : 1).ThenBy(item => item.DefinitionId).FirstOrDefault();
         if (next is null) return;
-        var request = new RequestUseItem(0, EquipOption, state.Guid, state.Guid, state.Guid, next.Guid, false, next.Count, 0);
-        ItemActionResult plan = InventoryActions.Resolve(inventory, request);
+        ItemActionResult plan = ItemVerbs.Equip(inventory, next, ItemUseOptionKind.EquipItem, key);
         if (plan.Kind == ItemActionKind.Equip) ApplyInventoryAction(connection, state, inventory, plan);
     }
-
-    /// <summary><c>ITEM_USE_OPTION_ID</c> of "Equip".</summary>
-    private const uint EquipOption = 60;
 
     /// <summary>
     /// D308 - everything inside the radius takes what <see cref="ThrowableArm.DamageHpAt"/> says:

@@ -91,11 +91,11 @@ public sealed class InventorySlotTableTests
 
         uint[] slots = LoadoutSlotTable.Slots(SurvivorLoadout.Id).Select(s => s.SlotId).ToArray();
         Assert.Equal(
-            [1, 2, 4, 5, 7, 9, 10, 11, 12, 13, 14, 16, 25, 27, 28, 29, 38, 40, 41, 43, 45, 47, 48],
+            [1, 2, 4, 5, 7, 10, 11, 12, 13, 14, 16, 25, 27, 28, 29, 38, 40, 41, 43, 45, 47, 48],
             slots);
     }
 
-    /// <summary>docs/41 §2a — the FLAG_AUTO_EQUIP set and the six wheelable slots.</summary>
+    /// <summary>docs/41 §2a — the FLAG_AUTO_EQUIP set and the five wheelable slots.</summary>
     [Fact]
     public void AutoEquipAndWheelSetsMatchTheSheet()
     {
@@ -105,7 +105,7 @@ public sealed class InventorySlotTableTests
 
         uint[] wheel = LoadoutSlotTable.Slots(SurvivorLoadout.Id)
             .Where(s => s.Wheelable).Select(s => s.SlotId).ToArray();
-        Assert.Equal([1, 2, 4, 5, 7, 9], wheel);
+        Assert.Equal([1, 2, 4, 5, 7], wheel);
     }
 
     /// <summary>
@@ -124,15 +124,14 @@ public sealed class InventorySlotTableTests
     }
 
     /// <summary>
-    /// The shared client/server layout dedicates key 4 to grenades, keeping all three gun slots.
+    /// The August client takes throwables in the three weapon boxes and has no slot 9: what the server
+    /// put there was in no box of the inventory and on no key.
     /// </summary>
     [Fact]
-    public void LoadoutSeventeenAcceptsGrenadesOnlyInTheDedicatedSlot()
+    public void LoadoutSeventeenAcceptsGrenadesInTheThreeWeaponBoxes()
     {
-        Assert.Equal(new uint[] { SurvivorLoadout.Grenades },
-            InventoryAutoAssign.SupportingLoadoutSlots(65));
-        Assert.Equal(new uint[] { 25078 },
-            LoadoutSlotTable.ItemClasses(SurvivorLoadout.Id, SurvivorLoadout.Grenades));
+        Assert.Equal(new uint[] { 1, 2, 4 }, InventoryAutoAssign.SupportingLoadoutSlots(65));
+        Assert.False(LoadoutSlotTable.TryGet(SurvivorLoadout.Id, 9, out _));
     }
 
     /// <summary>

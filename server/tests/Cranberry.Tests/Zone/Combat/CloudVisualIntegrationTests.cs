@@ -47,6 +47,25 @@ public sealed partial class LivePlayerCombatTests
         Assert.Equal(10000u, f.Health(peer));
     }
 
+    [Fact]
+    public void AfterTheLastThrowTheNextThrowableOfTheBagTakesTheKeyItLeft()
+    {
+        using var f = new Fixture();
+        var owner = f.Add(1, Vector3.Zero);
+        var inventory = new PlayerInventory(1, Get<LootWorld>(owner.Tag!, "Loot").NextItemGuid,
+            new InventoryOptions { StarterOutfit = [] });
+        inventory.Bootstrap();
+        Set(owner.Tag!, "Inventory", inventory);
+        inventory.TryPickUp(65, 1, out var thrown);
+        inventory.TryPickUp(2236, 1, out _);
+        inventory.TryPickUp(65, 1, out var next);
+        uint key = thrown!.LoadoutSlotId;
+        Assert.Equal(SurvivorLoadout.Wheel3, key);
+        inventory.RemoveUnits(thrown.Guid, 1);
+        Call(f.Service, "RefillThrowableKey", owner, owner.Tag, 65u, key);
+        Assert.Equal(next!.Guid, inventory.LoadoutSlots[key].Guid);
+    }
+
     [Theory]
     [InlineData(2236u, false)]
     [InlineData(2237u, false)]

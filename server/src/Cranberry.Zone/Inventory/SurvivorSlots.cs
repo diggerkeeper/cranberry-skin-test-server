@@ -86,14 +86,15 @@ public static class SurvivorLoadout
 {
     /// <summary>
     /// The August pack ships survivor-like loadouts 3 and 17. Cranberry uses the KOTK loadout 17:
-    /// grenades on Slot4, binoculars on Slot5, fists on Slot6, and Q/E consumables in slots 40/41.
+    /// weapons and throwables on Slot1 to Slot3, fists on Slot4, binoculars on Slot5, and Q/E consumables in slots 40/41.
     /// Loadout 3 is retained as <see cref="LegacyId"/> for old capture diagnostics only.
     /// </summary>
     public const uint FriendLoadoutId = 17;
 
     /// <summary>
-    /// Loadout 17: keys 1-3 in slots 1/2/4, grenades on key 4 (slot 9), binoculars on key 5
-    /// (slot 5), fists on key 6 (slot 7), and Q/E consumables in slots 40/41.
+    /// Loadout 17: keys 1-3 in slots 1/2/4, fists on key 4 (slot 7), binoculars on key 5 (slot 5),
+    /// and Q/E consumables in slots 40/41. There is no slot 9 in the August client: whatever the
+    /// server put there was in no box of the inventory and on no key.
     /// </summary>
     public const uint Id = FriendLoadoutId;
 
@@ -111,14 +112,17 @@ public static class SurvivorLoadout
     /// <summary>Weapon hotbar <c>Slot3</c>.</summary>
     public const uint Wheel3 = 4;
 
-    /// <summary>Key 4, the dedicated throwable slot (class 25078).</summary>
-    public const uint Grenades = 9;
+    /// <summary>
+    /// Where a throwable goes by itself: the third weapon box, key 3. The client takes class 25078 in
+    /// all three of them, and the first two are left for the guns.
+    /// </summary>
+    public const uint Throwables = Wheel3;
 
     /// <summary>Key 5, the auto-equipped binoculars/utility slot (mapped class 25081).</summary>
     public const uint Binoculars = 5;
 
     /// <summary>
-    /// Hotbar <c>Slot6</c> - <c>FLAG_REQUIRED = 1</c>, <c>FLAG_AUTO_EQUIP = 1</c>,
+    /// Hotbar <c>Slot4</c>, key 4 - <c>FLAG_REQUIRED = 1</c>, <c>FLAG_AUTO_EQUIP = 1</c>,
     /// <c>ITEM_ID = 85</c>. This is why "Fists" exists: the survivor loadout requires a filled hand
     /// slot and the sheet names item 85 as its default. The client's own config agrees -
     /// <c>Inventory.SpecialEmptyHandsItemId = 85</c> in <c>StringHashValues.g.cs</c>. Auto-assign
@@ -196,8 +200,8 @@ public static class SurvivorLoadout
 
     /// <summary>
     /// Every assignable hotbar destination in the order the server considers it: the three weapon
-    /// slots, grenades on key 4, binoculars on key 5, then Q and E. Required fists are excluded.
+    /// slots, binoculars on key 5, then Q and E. Required fists are excluded.
     /// </summary>
     public static ReadOnlySpan<uint> WheelOrder =>
-        [Wheel1, Wheel2, Wheel3, Grenades, Binoculars, QuickUse1, QuickUse2];
+        [Wheel1, Wheel2, Wheel3, Binoculars, QuickUse1, QuickUse2];
 }
