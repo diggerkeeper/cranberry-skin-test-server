@@ -40,7 +40,7 @@ public sealed class BotRide
     internal long Since, SlowSince;
     internal float Aside, Wheel;
     internal long BlockedSince, ReverseUntil, Touched, GoneOn;
-    internal int Reached, Tries;
+    internal int Reached, Tries, Asked;
     /// <summary>How high the car's own origin stands over the ground.</summary>
     internal const float Stand = 0.1f;
 }
@@ -65,7 +65,7 @@ public sealed partial class BotRoyale
         if (Cars is null || Ground4 is null || bot.Ride is not null || _now < bot.NextDrive || bot.Falling) return false;
         bot.NextDrive = _now + 4000;
         if (_gas.Phase >= 7 || Ground4.ToRoad(bot.Position.X, bot.Position.Z) > 120) return false;
-        if (Cars.Near(bot.Position, _gas.Phase >= 2 ? 170 : 70) is not { } found || Ground4.ToRoad(found.Position.X, found.Position.Z) > CarReach) return false;
+        if (Cars.Near(bot.Position, _gas.Phase >= 2 ? 170 : 70) is not { } found || _nowhere.Contains(found.Id) || Ground4.ToRoad(found.Position.X, found.Position.Z) > CarReach) return false;
         if (Destination(bot) is not { } goal || BotGas.Flat(goal, bot.Position) < Far) return false;
         bot.DriveTo = goal; car = found;
         return true;
@@ -75,7 +75,7 @@ public sealed partial class BotRoyale
     private float CarReach => _gas.Phase >= 2 ? 45 : BotGround.Verge;
 
     /// <summary>A car to walk to, for somebody nobody sees.</summary>
-    private BotCar? Wheels(RoyaleBot bot) => Cars?.Near(bot.Position, 600) is { } car && BotGas.Flat(car.Position, bot.Position) > 50
+    private BotCar? Wheels(RoyaleBot bot) => Cars?.Near(bot.Position, 600) is { } car && !_nowhere.Contains(car.Id) && BotGas.Flat(car.Position, bot.Position) > 50
         && Ground4 is { } ground && ground.ToRoad(car.Position.X, car.Position.Z) <= CarReach ? car : null;
 
     /// <summary>From the second ring on people arrive by car, also where there is no road for the simulation to follow.</summary>
@@ -139,6 +139,8 @@ public sealed partial class BotRoyale
 
     /// <summary>Places where cars got stuck in this match; nobody plans through them again.</summary>
     private readonly HashSet<int> _shut = [];
+    /// <summary>Cars no road leads away from; nobody walks to them again.</summary>
+    private readonly HashSet<ulong> _nowhere = [];
 
     private void FindWay(BotRide ride)
     {
@@ -150,6 +152,9 @@ public sealed partial class BotRoyale
         ride.Search = SearchInline ? Task.FromResult(ground.Route(from, to, map.Terrain, clear, shut)) : Task.Run(() => ground.Route(from, to, map.Terrain, clear, shut));
         ride.Route = null; ride.Reached = 0; ride.GoneOn = 0;
     }
+
+    /// <summary>True when there is no way, or it is more than twice as long as the crow flies.</summary>
+    private static bool Roundabout(BotRide ride) => ride.Route is not { } way || way.Count * 4.4f > 2.2f * BotGas.Flat(ride.Position, ride.Goal) + 300;
 
     private void Alight(RoyaleBot bot, bool tell = true)
     {
@@ -202,7 +207,12 @@ public sealed partial class BotRoyale
         {
             ride.Search = null;
             ride.Route = search.IsCompletedSuccessfully ? search.Result : null; ride.At = 0;
-            if (ride.Route is null) { bot.NextDrive = _now + 60_000; Alight(bot); return; }
+            // No road there, or one that goes round half the map: somewhere else then. The car waits meanwhile.
+            if (Roundabout(ride))
+            {
+                if (ride.Asked++ < 3 && ride.Tries == 0 && Destination(bot) is { } other) { bot.DriveTo = ride.Goal = other; FindWay(ride); return; }
+                if (ride.Route is null) { if (ride.Tries == 0) _nowhere.Add(ride.Car); bot.NextDrive = _now + 60_000; Alight(bot); return; }
+            }
         }
         float want = 0, bend = 0;
         if (ride.Route is { } route)
@@ -235,12 +245,13 @@ public sealed partial class BotRoyale
             if (ride.At > ride.Reached || ride.GoneOn == 0) { ride.Reached = ride.At; ride.GoneOn = _now; }
             if (_now - ride.GoneOn > 9000)
             {
-                if (++ride.Tries > 5) { bot.NextDrive = _now + 45_000; Alight(bot); return; }
+                if (++ride.Tries > 4) { bot.NextDrive = _now + 45_000; Alight(bot); return; }
                 // Not through here: what is ahead is shut, and the way is searched again.
                 for (int n = ride.At; n <= Math.Min(route.Count - 2, ride.At + 1); n++) _shut.Add(BotGround.Cell(route[n].X, route[n].Z));
                 Vector3 bonnet = ride.Position + new Vector3(MathF.Sin(ride.Yaw), 0, MathF.Cos(ride.Yaw)) * 4;
                 _shut.Add(BotGround.Cell(bonnet.X, bonnet.Z));
                 FindWay(ride);
+                ride.SlowSince = _now;     // the new way gets its own time
                 return;
             }
             if (left < 9 || BotGas.Flat(ride.Position, ride.Goal) < 9) { if (ride.Speed < 3) { Alight(bot); return; } want = 0; }

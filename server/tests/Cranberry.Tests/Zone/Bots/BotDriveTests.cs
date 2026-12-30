@@ -39,7 +39,7 @@ public sealed class BotDriveTests(ITestOutputHelper output)
             var clock = Stopwatch.StartNew();
             var way = World.Ground.Route(pad.Position, goal, World.Map.Terrain, (a, b) => !World.Walls.Blocks(a, b, true, true));
             search += clock.Elapsed.TotalMilliseconds; worst = Math.Max(worst, clock.Elapsed.TotalMilliseconds);
-            if (way is null) { none++; continue; }
+            if (way is null) none++;
             var garage = new BotMatchSimulation.Garage(1, 0);
             garage.Parked[5] = (pad.Position, pad.Yaw);
             var match = new BotRoyale(World.Map, new Nothing(), new(), 9) { Cars = garage, Ground4 = World.Ground, Walls = World.Walls, SearchInline = true };
@@ -49,7 +49,7 @@ public sealed class BotDriveTests(ITestOutputHelper output)
             Assert.True(match.Board(bot, new(5, pad.Position, pad.Yaw)));
             string why = "";
             Vector3 last = pad.Position; float total = 0; int t = 0;
-            for (; bot.Ride is { } ride && t < 6000; t++)
+            for (; bot.Ride is { } ride && t < 9000; t++)
             {
                 match.Tick(1000 + t * 100, [], BotGas.None);
                 if (ride.Speed < 0.5f && ride.Route is { } r) why = $"   at {ride.At}/{r.Count} next {r[ride.At]:0.0} here {ride.Position:0.0} yaw {ride.Yaw:0.0} aside {ride.Aside:0.0} blocked {ride.BlockedSince} " + string.Join(" ", new[] { -3f, -2, -1, 0, 1, 2, 3 }.Select(a => Clear(ride, a)));
@@ -59,6 +59,7 @@ public sealed class BotDriveTests(ITestOutputHelper output)
                 ticks++; if (World.Ground.Road(ride.Position.X, ride.Position.Z)) onRoad++;
                 last = ride.Position;
             }
+            goal = bot.DriveTo;
             if (BotGas.Flat(last, goal) < 25) { arrived++; speeds.Add(total / t * 10); }
             else { gaveUp++; stops.Add(why); stops.Add($"{last:0} of {goal:0} after {t / 10} s"); }
         }
