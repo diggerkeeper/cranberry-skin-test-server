@@ -1363,7 +1363,7 @@ public sealed partial class ZoneService : ISoeService
                     // the target binds is 09 15 + 09 07 naming the correct guid 3 ms apart, which
                     // ground loot has been doing since wave 2.
                     var state = (GatewaySessionState)connection.Tag!;
-                    _log.Info($"{connection} loot: Command.InteractCancel (09 08) in {state.Match} with "
+                    if (_log.IsEnabled(TransportLogLevel.Trace)) _log.Log(TransportLogLevel.Trace, $"{connection} loot: Command.InteractCancel (09 08) in {state.Match} with "
                         + $"{state.Loot.Count} ground item(s) registered — the client released its "
                         + "interaction target. FUN_140b78110 is nullary: this packet carries no target "
                         + "and says NOTHING about whether one was bound (docs/47 §4b)");
@@ -4568,7 +4568,8 @@ public sealed partial class ZoneService : ISoeService
         state.BodyBags.Remove(worldGuid);
         if (state.AccessedBodyBag == worldGuid) CloseBodyBag(connection, state);
         SendTunnel(connection, writer => new RemovePlayer(worldGuid).WriteTo(writer));
-        _log.Info($"{connection} loot: streamed out world object {worldGuid} (item "
+        // One line for every object is a hundred a second for whoever drives; the plan and the burst have their own.
+        if (_log.IsEnabled(TransportLogLevel.Trace)) _log.Log(TransportLogLevel.Trace, $"{connection} loot: streamed out world object {worldGuid} (item "
             + $"{item.ItemDefinitionId} ×{item.Count}, transient {item.TransientId}) at "
             + $"{FormatPosition(item.Position)} — RemovePlayer, effectFlag 0; "
             + $"{state.Loot.Count} left on the ground");
@@ -5842,7 +5843,7 @@ public sealed partial class ZoneService : ISoeService
             SendTunnel(connection, writer => component.WriteTo(writer));
         }
 
-        _log.Info($"{connection} loot: spawned item {item.ItemDefinitionId} ×{item.Count} as world object "
+        if (_log.IsEnabled(TransportLogLevel.Trace)) _log.Log(TransportLogLevel.Trace, $"{connection} loot: spawned item {item.ItemDefinitionId} ×{item.Count} as world object "
             + $"{item.WorldGuid} (transient {item.TransientId}, model {item.GroundModelId}) at "
             + $"{FormatPosition(item.Position)} — AddLightweightNpc ({spawn.Length} B)"
             + $" + LightweightToFullNpc ({full.Length} B, guid at +{full.GuidOffset})"
@@ -7126,7 +7127,7 @@ public sealed partial class ZoneService : ISoeService
             rows.RemoveRange(stream.PanelMaxRows, rows.Count - stream.PanelMaxRows);
         var list = new ProximateItems(rows);
         SendTunnel(connection, writer => list.WriteTo(writer));
-        _log.Info($"{connection} loot: ProximateItems list refreshed with {rows.Count} row(s) "
+        if (_log.IsEnabled(TransportLogLevel.Trace)) _log.Log(TransportLogLevel.Trace, $"{connection} loot: ProximateItems list refreshed with {rows.Count} row(s) "
             + $"({list.Length} B) of {state.Loot.Count} registered"
             + (centre is not null && stream.PanelRadiusMetres > 0f
                 ? $" — within {stream.PanelRadiusMetres:0.#} m / ±{stream.PanelHeightMetres:0.#} m"

@@ -34,6 +34,10 @@ public sealed partial class ZoneService
         public int Turn { get; set; }
         public long EmptySince { get; set; }
         public double WorstTickMs { get; set; }
+        /// <summary>The whole step: thinking, showing and telling.</summary>
+        public double WorstStepMs { get; set; }
+        public int SlowSteps { get; set; }
+        public BotTally Tally { get; } = new();
         public Dictionary<ulong, ulong> Chutes { get; } = [];
         public bool Jumped { get; set; }
         public long DropAt { get; set; }
@@ -269,7 +273,8 @@ public sealed partial class ZoneService
         foreach (var (viewer, seen) in world.Seen.ToArray())
             if (_throwableSessions.TryGetValue(viewer.Guid, out var session) && session.State == viewer)
                 foreach (ulong guid in seen.ToArray()) HideRoyaleBot(world, viewer, session.Connection, guid);
-        _log.Info($"bots: match {world.Match} closed; {world.Sim.Alive} left, slowest tick {world.WorstTickMs:0.0} ms");
+        _log.Info($"bots: match {world.Match} closed; {world.Sim.Alive} left, slowest tick {world.WorstTickMs:0.0} ms, slowest step {world.WorstStepMs:0.0} ms, {world.SlowSteps} of {world.Turn} over 20 ms");
+        foreach (string line in world.Tally.Lines()) _log.Info("bots: " + line);
     }
 
     // ---- squads --------------------------------------------------------------------------------------
@@ -324,6 +329,7 @@ public sealed partial class ZoneService
         else if (now - world.EmptySince > 60_000) { CloseRoyale(world); return; }
 
         world.Turn++;
+        long began = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             if (!world.Dropped) Mingle(world, match, now);
@@ -336,6 +342,9 @@ public sealed partial class ZoneService
             if (_royaleWarned.Add(ex.GetType().Name + ex.Message)) _log.Warn($"bots: {ex}");
         }
         world.WorstTickMs = Math.Max(world.WorstTickMs, world.Sim.LastTickMs);
+        double took = System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
+        world.WorstStepMs = Math.Max(world.WorstStepMs, took);
+        if (took > 20) world.SlowSteps++;
         Later(null, BotRoyale.TickMs, () => PumpRoyale(world));
     }
 
@@ -395,7 +404,7 @@ public sealed partial class ZoneService
         match.DamageBatchDepth++;
         try
         {
-            foreach (var e in world.Sim.Tick(now, _royaleHumans, gas, _royaleCameras)) Tell(world, match, e, now);
+            foreach (var e in world.Sim.Tick(now, _royaleHumans, gas, _royaleCameras)) { world.Tally.Note(e, world.Sim); Tell(world, match, e, now); }
         }
         finally
         {
@@ -883,6 +892,7 @@ public sealed partial class ZoneService
     private bool NoteRoyaleHit(GatewaySessionState shooter, PracticeTarget body)
     {
         if (RoyaleOf(shooter) is not { } world || world.Sim.Find(body.WorldGuid) is not { } bot) return false;
+        world.Tally.Player(GameplayDamagePosition(shooter) is { } stood ? Vector3.Distance(stood, bot.Position) : 0, body.IsAlive);
         if (body.IsAlive)
         {
             world.Sim.Hurt(bot, shooter.Guid, GameplayDamagePosition(shooter) ?? bot.Position, BotNow);
