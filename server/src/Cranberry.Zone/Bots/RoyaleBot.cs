@@ -114,6 +114,8 @@ public sealed class RoyaleBot
     internal Vector3 HitFrom;
     internal float Kick, AimYaw, AimPitch, DriftYaw, DriftPitch;
     internal int Burst, String;
+    /// <summary>He holds the AK down for this string instead of tapping it.</summary>
+    internal bool Spray;
     /// <summary>The finger is on the trigger: an automatic rifle keeps firing on every screen until it is let go.</summary>
     internal bool Pulled;
     internal long PulledUntil;

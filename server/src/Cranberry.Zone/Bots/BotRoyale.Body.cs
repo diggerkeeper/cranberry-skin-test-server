@@ -267,7 +267,9 @@ public sealed partial class BotRoyale
         if (bot.Kick > (0.5f + (1 - calm) * 3.5f + (distance < 15 ? 2 : 0)) * (1.3f - bot.Person.Recoil * 0.5f)) return;
         if (enemy.Real && !Permit(enemy.Id, bot.Id)) return;
         if (!Sees(bot.Eye, enemy.Position + new Vector3(0, enemy.Height * 0.75f, 0))) return;
-        bool auto = arm.Item == BotArm.Ak47;
+        // The AK is tapped like the AR. Only close by do some people hold it down, mostly when they panic.
+        if (bot.Burst == 0) bot.Spray = arm.Item == BotArm.Ak47 && bot.Random.Chance(SprayChance(bot.Person, calm, distance));
+        bool auto = bot.Spray && arm.Item == BotArm.Ak47 && distance < 30;
         if (!bot.Pulled || !auto)
         {
             Release(bot);
@@ -279,7 +281,7 @@ public sealed partial class BotRoyale
         {
             // The trigger stays down for the string and the rifle keeps its own rhythm, also between two ticks:
             // the screens play the automatic fire themselves from the pull to the release.
-            int most = 2 + bot.Random.Range(3) + (int)((1 - calm) * 6) + (distance < 15 ? 4 : 0);
+            int most = 4 + bot.Random.Range(4) + (int)((1 - calm) * 6);
             if (bot.Burst == 0) bot.String = most;
             while (bot.NextShot <= _now + 40 && gun.Magazine > 0 && bot.Burst < bot.String)
             { Shoot(bot, enemy, distance, arm, ref gun); bot.Burst++; bot.NextShot += arm.RefireMs; }
@@ -293,9 +295,12 @@ public sealed partial class BotRoyale
         float pace = arm.Kind == ArmKind.Rifle ? 1.25f + (1 - bot.Person.Skill) * 0.9f + distance / 90 : 1.08f;
         bot.NextShot = _now + (long)(arm.RefireMs * pace) + bot.Random.Range(60);
         // Rifles are tapped in short strings with a breath in between.
-        if (arm.Kind == ArmKind.Rifle && ++bot.Burst >= 3 + bot.Random.Range(3) + (int)((1 - calm) * 9) + (distance < 15 ? 5 : 0))
-        { bot.Burst = 0; bot.NextShot += 260 + bot.Random.Range(480); }
+        if (arm.Kind == ArmKind.Rifle && ++bot.Burst >= (distance > 45 ? 1 + bot.Random.Range(3) : 3 + bot.Random.Range(3) + (int)((1 - calm) * 9) + (distance < 15 ? 5 : 0)))
+        { bot.Burst = 0; bot.NextShot += 260 + bot.Random.Range(480) + (long)(MathF.Max(0, distance - 45) * 5); }
     }
+
+    private static float SprayChance(BotPerson person, float calm, float distance)
+        => distance > 25 ? 0 : (0.12f + 0.3f * (1 - calm) * (1 - person.Skill * 0.6f)) * (distance < 12 ? 1.6f : 0.7f);
 
     private readonly long _landedAt = 0;
 
@@ -332,6 +337,8 @@ public sealed partial class BotRoyale
         float cone = arm.Kind switch { ArmKind.Shotgun => 0.052f, ArmKind.Rifle => 0.0035f, ArmKind.Sniper => 0.0008f, _ => 0.007f };
         if (bot.Speed > 0.6f && pellets == 1) cone += 0.007f;
         if (bot.Airborne) cone += 0.05f;
+        // Held down, the rifle walks off: after a few rounds it is luck.
+        if (bot.Spray && arm.Item == BotArm.Ak47) cone += 0.03f * MathF.Min(bot.Burst, 8);
         for (int n = 0; n < pellets; n++)
         {
             // The pattern of the pump gun: one in the middle, eight half way out, eight at the edge.
@@ -473,6 +480,25 @@ public sealed partial class BotRoyale
         return false;
     }
 
+    /// <summary>Wedged somewhere the map does not explain, and nobody near enough to see it: he stands a few steps on.</summary>
+    private bool Freed(RoyaleBot bot, Vector3 at)
+    {
+        foreach (var human in _humans) if (BotGas.Flat(human.Position, at) < 90) return false;
+        for (int n = 0; n < 40; n++)
+        {
+            float a = bot.Random.Unit() * MathF.Tau, r = 3 + n * 0.6f;
+            float x = at.X + MathF.Sin(a) * r, z = at.Z + MathF.Cos(a) * r;
+            if (_map.Floor(x, z, at.Y + 1.5f) is not float y || MathF.Abs(y - at.Y) > 3) continue;
+            Vector3 there = new(x, y, z), way = new Vector3(MathF.Sin(a), 0, MathF.Cos(a)) * 4;
+            // Room to walk on from there, on both sides.
+            if (!_map.CanWalk(there, there + way, out _) || !_map.CanWalk(there, there + new Vector3(way.Z, 0, -way.X) * 0.4f, out _)) continue;
+            bot.FloorY = y; bot.Path = null; bot.StuckSince = 0;
+            bot.Body.Move(there, bot.Look);
+            return true;
+        }
+        return false;
+    }
+
     private void CheckStuck(RoyaleBot bot, Vector3 at, Vector3? to)
     {
         if (bot.StuckSince == 0 || Vector3.Distance(at, bot.StuckAt) > 1.6f) { bot.StuckSince = _now; bot.StuckAt = at; return; }
@@ -482,6 +508,7 @@ public sealed partial class BotRoyale
         Unstick++;
         Stuck?.Invoke(bot, to.Value);
         if (++bot.Cornered >= 3 && LeapDown(bot, at)) { bot.Cornered = 0; bot.StuckCount = 0; return; }
+        if (bot.Cornered >= 6 && Freed(bot, at)) { bot.Cornered = 0; bot.StuckCount = 0; return; }
         if (++bot.StuckCount < 2) return;
         // Twice the same corner: this goal is not worth it.
         bot.StuckCount = 0;

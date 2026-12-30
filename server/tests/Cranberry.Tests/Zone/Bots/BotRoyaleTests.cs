@@ -135,7 +135,7 @@ public sealed class BotRoyaleTests(ITestOutputHelper output)
             bool down = false; int inPull = 0;
             for (long now = 1000; now < 21_000; now += 100)
             {
-                foreach (var e in match.Tick(now, [new(9, 99, new(MathF.Sin(now / 900f) * 6, 0, 28), default, false, false, true)], BotGas.None))
+                foreach (var e in match.Tick(now, [new(9999, 99, new(MathF.Sin(now / 900f) * 6, 0, 28), default, false, false, true)], BotGas.None))
                 {
                     if (e.Kind == BotEventKind.Trigger) { Assert.False(down); down = true; pulls++; inPull = 0; }
                     if (e.Kind == BotEventKind.Release) { Assert.True(down); down = false; }
@@ -148,7 +148,37 @@ public sealed class BotRoyaleTests(ITestOutputHelper output)
         }
         output.WriteLine($"{gun}: {shots} shots, {pulls} pulls, up to {most} in one, {moved} at the aimed walk");
         Assert.True(shots > 300 && moved > 10);
-        Assert.True(gun == BotArm.Ak47 ? most >= 3 : most == 1);
+        Assert.True(gun == BotArm.Ak47 || most == 1);
+    }
+
+    /// <summary>The AK is tapped like the AR; close by some hold it down and mostly miss.</summary>
+    [Fact]
+    public void TheAkIsTappedAndSeldomSprayed()
+    {
+        foreach (float far in new[] { 9f, 20f, 60f })
+        {
+            int taps = 0, sprays = 0, tapShots = 0, tapHits = 0, sprayShots = 0, sprayHits = 0;
+            for (uint seed = 1; seed <= 120; seed++)
+            {
+                var match = new BotRoyale(new Field(), new Floor(), new(), seed);
+                var bot = Make(seed, default, (seed % 10) / 10f, style: (BotStyle)(seed % 4));
+                match.Add(bot); match.Land(bot, 1000); Arm(match, bot, BotArm.Ak47); bot.Guns[1] = default;
+                int pull = 0, hits = 0;
+                for (long now = 1000; now < 21_000; now += 100)
+                    foreach (var e in match.Tick(now, [new(9999, 99, bot.Position + new Vector3(0, 0, far), default, false, false, true)], BotGas.None))
+                    {
+                        if (e.Kind == BotEventKind.Trigger) pull = hits = 0;
+                        if (e.Kind == BotEventKind.Shot) { pull++; if (e.Head + e.Body > 0) hits++; }
+                        if (e.Kind != BotEventKind.Release || pull == 0) continue;
+                        if (pull == 1) { taps++; tapShots++; tapHits += hits; } else { sprays++; sprayShots += pull; sprayHits += hits; }
+                        pull = 0;
+                    }
+            }
+            output.WriteLine($"{far} m: {taps} taps hit {tapHits * 100 / Math.Max(1, tapShots)} %, {sprays} sprays of {sprayShots / (float)Math.Max(1, sprays):0.0} hit {sprayHits * 100 / Math.Max(1, sprayShots)} %");
+            Assert.True(taps > 200);
+            if (far > 25) Assert.Equal(0, sprays);
+            else { Assert.InRange(sprays, 20, taps / 4); Assert.True(sprayHits * tapShots < tapHits * sprayShots * 0.8f); }
+        }
     }
 
     /// <summary>Hit in the back on his way somewhere, he does something about it, and not everybody the same.</summary>
@@ -161,16 +191,16 @@ public sealed class BotRoyaleTests(ITestOutputHelper output)
             var match = new BotRoyale(new Field(), new Floor(), new(), seed);
             var bot = Make(seed, default, (seed % 10) / 10f, bold: (seed % 7) / 7f);
             match.Add(bot); match.Land(bot, 1000); Arm(match, bot);
-            BotHuman[] far = [new(9, 99, new(0, 0, -120), default, false, false, true)];
+            BotHuman[] far = [new(9999, 99, new(0, 0, -120), default, false, false, true)];
             long now = 1000;
             for (; now < 5000; now += 100) match.Tick(now, far, BotGas.None);
             float way = bot.Heading; Vector3 behind = bot.Position - new Vector3(MathF.Sin(way), 0, MathF.Cos(way)) * 60;
             Vector3 straight = bot.Position + new Vector3(MathF.Sin(way), 0, MathF.Cos(way)) * 100;
-            bot.Body.Damage(2500, now); match.Hurt(bot, 9, behind, now);
+            bot.Body.Damage(2500, now); match.Hurt(bot, 9999, behind, now);
             var acts = new HashSet<BotAct>(); float swerve = 0;
             for (long end = now + 2500; now < end; now += 100)
             {
-                match.Tick(now, [new(9, 99, behind, default, false, false, true)], BotGas.None);
+                match.Tick(now, [new(9999, 99, behind, default, false, false, true)], BotGas.None);
                 acts.Add(bot.Act);
                 if (bot.Speed > 1) swerve = MathF.Max(swerve, MathF.Abs(MathF.IEEERemainder(bot.Heading - MathF.Atan2(straight.X - bot.Position.X, straight.Z - bot.Position.Z), MathF.Tau)));
             }

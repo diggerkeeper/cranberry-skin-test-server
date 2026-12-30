@@ -29,6 +29,7 @@ Bots within 400 m of a player or a spectator's camera run in full detail; the ot
 - **Turning.** `MouseTurn` gives every turn a run-up, a top speed (150 to 280 degrees a second by skill in a fight) and a braking end.
 - **Fairness.** At most two shoot at one player at a time (`maxAttackersPerPlayer`), and they take turns.
 - **Shooting.** Only on the ground, standing, crouched or at the walk behind the sights (run speed times 0.35). A change of place is a run without shots.
+- **Rifles.** The AK is tapped like the AR. Within 25 m some people hold it down, mostly when they panic, and mostly miss. Beyond 45 m both rifles fire one to three single shots and pause.
 - **The trigger.** `Trigger` goes out at the first shot of a string and `Release` after the last one, as a player's client reports them. Start and stop in one instant cut an automatic rifle's loop and the AK stuttered.
 - **The drop.** Everybody starts when the first player is through the loading screen and dives at 36 to 48 m/s; a player looking down makes about 44.
 - **The lobby.** Bots stand and walk anywhere between the spawn points. They are `Falling` for the simulation only; `Airborne` is what the client is told.

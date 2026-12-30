@@ -101,6 +101,7 @@ public sealed class BotMatchSimulation(ITestOutputHelper output)
             if (followed && !follow.Body.IsAlive) follow = match.Bots.First(b => b.Body.IsAlive);
             var events = match.Tick(now, [], GasAt(gas, now), followed ? [follow.Position] : null);
             times.Add(match.LastTickMs);
+            if (match.LastTickMs > 60) stuck.Add($"slow {now / 1000}s {match.LastTickMs:0} to ");
             shots += events.Count(e => e.Kind == BotEventKind.Shot);
             awake = match.Bots.Count(b => b.Awake && b.Body.IsAlive); awakeMax = Math.Max(awakeMax, awake);
             // The first gas starts to move about six minutes in: roughly half of them are left, and nearly all have the usual kit.
