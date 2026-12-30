@@ -63,7 +63,8 @@ public sealed class RoyaleBot
     internal long ShockUntil, ShockTurn;
     internal float ShockYaw;
     internal bool Outfitted;
-    internal int CarPhase;
+    internal long NextBring;
+    internal ulong OwnCar;
     internal long NextDrive, CarUntil, HitByCar;
     internal Vector3 DriveTo;
     internal BotCar? Car;

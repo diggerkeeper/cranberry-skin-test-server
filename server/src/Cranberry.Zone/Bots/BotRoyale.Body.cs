@@ -662,7 +662,9 @@ public sealed partial class BotRoyale
             var act = leave ? BotAct.Gas : BotAct.Roam;
             if (bot.Act != act || bot.Goal is not { } goal || BotGas.Flat(goal, bot.Position) < 5) { bot.Goal = leave ? InRing(bot, 0.4f, 0.9f) : Somewhere(bot); bot.Act = act; }
             bool rest = !leave && _gas.Phase < 7 && bot.Person.Style is BotStyle.Hider or BotStyle.Ambusher or BotStyle.EdgeWalker && bot.GearScore > 1.2f;
-            if (!rest) Walk(bot, bot.Goal.Value, (leave ? 5.6f : 3.4f) * left);
+            // Whoever has a car drives it, also over open country the simulation knows no road through; the car comes after him.
+            bool wheeled = leave && bot.OwnCar != 0 && _gas.Phase >= 2 && Driver(bot);
+            if (!rest) Walk(bot, bot.Goal.Value, (wheeled ? 11 : leave ? 5.6f : 3.4f) * left);
         }
         Quarrel(bot, dt);
     }

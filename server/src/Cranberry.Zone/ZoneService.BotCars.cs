@@ -47,24 +47,26 @@ public sealed partial class ZoneService
         public BotCar? Carried(RoyaleBot bot) => match.Fleet is { } fleet && fleet.TryGetForOccupant(bot.Id, out var car) && car.Health > 0 && car.DriverGuid != 0
             ? new(car.Guid, car.Position, car.Yaw) : null;
 
-        public bool Bring(Vector3 at, float yaw)
+        public ulong Bring(Vector3 at, float yaw, ulong own)
         {
-            if (match.Fleet is not { } fleet) return false;
+            if (match.Fleet is not { } fleet) return 0;
             // Neither the place it leaves nor the place it comes to may be within anybody's sight.
             const float unseen = 420;
+            // What a player drove last is his: he finds it where he left it.
+            var players = match.Members.Keys.Select(m => m.Guid).ToHashSet();
             var eyes = match.Members.Keys.Select(service.WorldStreamPosition).OfType<Vector3>().ToArray();
-            if (eyes.Any(e => BotGas.Flat(e, at) < unseen)) return false;
+            if (eyes.Any(e => BotGas.Flat(e, at) < unseen)) return 0;
             MatchVehicle? best = null; float far = 700;
             foreach (var car in fleet.Vehicles)
-                if (car.IsEmpty && car.OwnerGuid == 0 && car.CoastingOwnerGuid == 0 && !car.UpsideDown && !car.Definition.IsMod && car.Definition.BaseId is 1 or 2 or 3 or 5
-                    && car.Fuel > 0 && car.Health >= fleet.Options.MaxHealth / 2 && BotGas.Flat(car.Position, at) is var d && d > far && eyes.All(e => BotGas.Flat(e, car.Position) >= unseen)) { best = car; far = d; }
-            if (best is null) return false;
+                if ((best is null || best.Guid != own) && car.IsEmpty && car.OwnerGuid == 0 && car.CoastingOwnerGuid == 0 && !car.UpsideDown && !car.Definition.IsMod && car.Definition.BaseId is 1 or 2 or 3 or 5
+                    && car.Fuel > 0 && !players.Contains(car.LastDriverGuid) && car.Health >= fleet.Options.MaxHealth / 2 && BotGas.Flat(car.Position, at) is var d && (d > far || car.Guid == own) && eyes.All(e => BotGas.Flat(e, car.Position) >= unseen)) { best = car; far = d; }
+            if (best is null) return 0;
             best.SetPose(at, yaw);
             best.LastRotation = Quaternion.CreateFromYawPitchRoll(yaw, 0, 0);
             best.LastSpeed = 0; best.LastPoseMs = Environment.TickCount64; best.LastClientTime = unchecked((uint)Environment.TickCount64);
             Tell(best, VehiclePoseRelay.Parked(best).WriteTo);
             foreach (var viewer in match.Members.Keys) viewer.StreamedVehicles.InvalidateCandidates();
-            return true;
+            return best.Guid;
         }
 
         /// <summary>The people in the car learn who sits where.</summary>

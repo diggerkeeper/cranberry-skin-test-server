@@ -63,10 +63,10 @@ public sealed class BotMatchSimulation(ITestOutputHelper output)
             .Select(p => (BotCar?)new BotCar(p.Key, p.Value.At, p.Value.Yaw)).FirstOrDefault();
         public bool Enter(in BotCar car, RoyaleBot bot) { if (!Parked.Remove(car.Id)) return false; Taken[bot.Id] = car.Id; return true; }
         public void Leave(RoyaleBot bot) { if (Taken.Remove(bot.Id, out ulong car)) Parked[car] = (bot.Position, bot.Look); }
-        public bool Bring(Vector3 at, float yaw)
+        public ulong Bring(Vector3 at, float yaw, ulong own)
         {
-            if (Parked.Count == 0) return false;
-            var far = Parked.MaxBy(p => Vector3.Distance(p.Value.At, at)); Parked[far.Key] = (at, yaw); return true;
+            if (Parked.Count == 0) return 0;
+            ulong car = Parked.ContainsKey(own) ? own : Parked.MaxBy(p => Vector3.Distance(p.Value.At, at)).Key; Parked[car] = (at, yaw); return car;
         }
         public bool Drives(RoyaleBot bot) => Taken.ContainsKey(bot.Id);
     }
@@ -112,6 +112,9 @@ public sealed class BotMatchSimulation(ITestOutputHelper output)
                 Assert.True(left.Count(b => b.Guns[1].Any && b.Guns[0].Any) > left.Length * 0.9 && left.Count(b => b.Guns[0].Item == BotArm.Ak47) < left.Length * 0.35);
                 Assert.True(left.Count(b => b.HasHelmet) > left.Length * 0.75 && left.Average(b => b.Helmets) > 0.6);
             }
+            // Late in the match most people have a car, wherever the rings lie. Nothing is brought to where somebody looks.
+            if (now == 1_081_000 && !followed)
+                Assert.InRange(match.Bots.Count(b => b.Body.IsAlive && (b.Ride is not null || ((Garage)match.Cars!).Near(b.Position, 60) is not null)) / (float)match.Alive, 0.45f, 1);
             if (now % 60_000 == 1000)
             {
                 var alive = match.Bots.Where(b => b.Body.IsAlive).ToArray();

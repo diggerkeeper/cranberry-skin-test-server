@@ -17,8 +17,9 @@ public interface IBotCars
     ulong Join(ulong human, RoyaleBot bot) => 0;
     /// <summary>Where that car is, while the player still drives it.</summary>
     BotCar? Carried(RoyaleBot bot) => null;
-    /// <summary>Somebody nobody sees has come here by car: one of the idle cars far away now stands at this place.</summary>
-    bool Bring(Vector3 at, float yaw) => false;
+    /// <summary>Somebody nobody sees has come here by car: his own, when it still stands idle where nobody sees it, or one of the idle
+    /// cars far away now stands at this place. The car's id, or 0.</summary>
+    ulong Bring(Vector3 at, float yaw, ulong own) => 0;
     /// <summary>True while a real player sits in it too.</summary>
     bool Shared(RoyaleBot bot) => false;
 }
@@ -81,8 +82,9 @@ public sealed partial class BotRoyale
     /// <summary>From the second ring on people arrive by car, also where there is no road for the simulation to follow.</summary>
     private void Arrive(RoyaleBot bot)
     {
-        if (_gas.Phase < 2 || bot.CarPhase >= _gas.Phase || !bot.Outfitted || Cars is null || !Driver(bot)) return;
+        if (_gas.Phase < 2 || _now < bot.NextBring || !bot.Outfitted || Cars is null || !Driver(bot)) return;
         if (Cars.Near(bot.Position, 60) is not null) return;
+        bot.NextBring = _now + 5000;
         for (int n = 0; n < 5; n++)
         {
             float a = bot.Random.Unit() * MathF.Tau, r = bot.Random.Between(4, 35), yaw = bot.Random.Unit() * MathF.Tau;
@@ -94,7 +96,7 @@ public sealed partial class BotRoyale
                 if (_map.Terrain(x + corner.X, z + corner.Z) is not float edge || MathF.Abs(edge - y) > 0.9f
                     || Walls is { } walls && walls.Blocks(at + new Vector3(0, 0.8f, 0), at + corner + new Vector3(0, 0.8f, 0), body: true)) { level = false; break; }
             if (!level || Walls is { } roof && roof.Blocks(at + new Vector3(0, 30, 0), at + new Vector3(0, 0.6f, 0), body: true)) continue;
-            if (Cars.Bring(at + new Vector3(0, BotRide.Stand, 0), yaw)) bot.CarPhase = _gas.Phase;
+            if (Cars.Bring(at + new Vector3(0, BotRide.Stand, 0), yaw, bot.OwnCar) is var car and not 0) { bot.OwnCar = car; bot.NextBring = _now + 12_000; }
             return;
         }
     }
@@ -133,6 +135,7 @@ public sealed partial class BotRoyale
         var ride = new BotRide { Car = car.Id, Position = car.Position, Yaw = car.Yaw, Goal = bot.DriveTo, Since = _now, SlowSince = _now };
         FindWay(ride);
         bot.Ride = ride; bot.Act = BotAct.Drive; bot.Goal = null; bot.Wanted = null;
+        bot.OwnCar = car.Id;
         Drives++;
         return true;
     }

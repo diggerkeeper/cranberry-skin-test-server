@@ -215,6 +215,7 @@ public sealed class MatchVehicle
         internal set
         {
             ulong before = SimulatorGuid;
+            if (value != 0) LastDriverGuid = value;
             _ownerGuid = value;
             if (before != SimulatorGuid) SeatMotion.Reset();
         }
@@ -235,6 +236,8 @@ public sealed class MatchVehicle
 
     /// <summary>Accepted native speed for seat changes; lifetime follows the effective simulator.</summary>
     public VehicleSeatMotion SeatMotion { get; } = new();
+    /// <summary>Who drove it last, also after he got out.</summary>
+    public ulong LastDriverGuid { get; private set; }
     public ulong LastRightingPlayer { get; internal set; }
     public long LastRightingMs { get; internal set; } = long.MinValue;
     public long CoastStartedMs { get; internal set; } = long.MinValue;
