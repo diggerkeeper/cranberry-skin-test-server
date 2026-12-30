@@ -64,8 +64,39 @@ public sealed partial class ZoneService
         var roster = BotRoster.Read(File.ReadLines(Path.Combine(BotRules.Folder, BotRoster.FileName)), out _);
         // A terrain reader of its own: the shared one keeps what the airdrops need inflated.
         var ground = Bots.BotGround.Load(Bots.BotGround.DefaultPath);
-        return new RoyaleData(BotLand.Build(AirdropTerrain.LoadDefault(), ground), BotStructures.Load(BotStructures.DefaultPath), Z2Doors.LoadDefault(), rules, ground, roster);
+        var data = new RoyaleData(BotLand.Build(AirdropTerrain.LoadDefault(), ground), BotStructures.Load(BotStructures.DefaultPath), Z2Doors.LoadDefault(), rules, ground, roster);
+        _ = Task.Run(() => Rehearse(data));       // the lobby does not wait for it
+        return data;
     }));
+
+    /// <summary>
+    /// Some seconds of a match with nobody in it, in the background while the server starts. The first landing and the
+    /// first fight of a match otherwise wait a tenth of a second for the code to be compiled.
+    /// </summary>
+    private static void Rehearse(RoyaleData data)
+    {
+        if (data.Roster.Count == 0) return;
+        try
+        {
+            var layout = new BotGroundLoot(Z2LootLayout.Build(Z2LootSpawns.LoadDefault(), LootTables.LoadDefault(), 1), new SharedLootClaims());
+            var sim = new BotRoyale(MapOf(data), layout, data.Rules, 1) { Ground4 = data.Ground, Walls = data.Built };
+            var people = BotRoster.Draw(data.Roster, data.Rules, "normal", 24, 1);
+            Vector3 town = new(232, 33.6f, -44);
+            for (int i = 0; i < people.Count; i++)
+            {
+                Vector3 at = town + new Vector3(i % 6 * 14, 0, i / 6 * 14);
+                if (data.Land.Height(at.X, at.Z) is float y) at.Y = y;
+                var bot = new RoyaleBot(people[i], new PracticeTarget((ulong)i + 1, (uint)i + 1, at, new(0, 0, 0, 1), RetailBalance.FullHealthUnits), (ulong)i + 1, (ulong)i + 1) { Landing = at };
+                bot.Guns[0] = new() { Item = i % 2 == 0 ? BotArm.Ar15 : BotArm.Ak47, Magazine = 30, Reserve = 60 };
+                sim.Add(bot);
+            }
+            BotHuman[] nobody = [new(999, 999, town with { Y = town.Y + 200 }, default, false, false, false)];
+            long now = 1000;
+            foreach (var bot in sim.Bots) sim.Land(bot, now);
+            for (; now < 21_000; now += BotRoyale.TickMs) sim.Tick(now, now < 14_000 ? nobody : [], BotGas.None);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { }      // only a rehearsal
+    }
 
     private static BotMap MapOf(RoyaleData data) => new((x, z) => BotGround(x, z) is not float y ? null
         : data.Ground.Water(x, z) is float level ? MathF.Max(y, level - BotLand.Draught) : y, data.Built, data.Land.Height, data.Doors);
@@ -199,6 +230,8 @@ public sealed partial class ZoneService
                 at = where + new Vector3(random.Between(-14, 14), 0, random.Between(-14, 14));
             else if (hot.Contains(bot.Id) && HotPlace(where, ref random) is { } near) at = near;
             bot.Landing = at;
+            // Twenty seconds in the air are enough to get the ground ready, away from this thread.
+            world.Sim.Warm(at, 9);
             // Nearly everybody looks down and dives, as players do: 850 m in about twenty seconds. Who has played
             // less pulls up more often and comes down a few seconds later.
             bool mate = IsTeamMode(state) && bot.Team == HumanTeam(_sharedLootMatches[id], state);
@@ -353,7 +386,8 @@ public sealed partial class ZoneService
             float speed = MathF.Min(riding ? 30 : 8, MathF.Abs(move?.HorizontalSpeed ?? 0)), way = move?.Orientation ?? 0;
             Vector3 velocity = _royaleLast.TryGetValue(state.Guid, out var last) && now - last.At is > 40 and < 1500
                 ? (at - last.Position) / ((now - last.At) / 1000f) : new Vector3(MathF.Sin(way), 0, MathF.Cos(way)) * speed;
-            if (velocity.Length() > 45) velocity = default;
+            // A teleport is no speed; whoever flies is still known to be fast.
+            if (velocity.Length() is var pace && pace > 45) velocity = pace > 200 ? default : velocity * (45 / pace);
             if (!_royaleLast.TryGetValue(state.Guid, out last) || now - last.At >= 200) _royaleLast[state.Guid] = (at, now);
             _royaleHumans.Add(new(state.Guid, HumanTeam(match, state), at, velocity, move?.Posture is uint p && (p & 2) != 0, riding,
                 state.Match == MatchStep.InMatch && !state.DeathSent && !state.VictorySent && state.Hitpoints > 0 && state.ChuteGuid == 0 && !state.DevConsole.Invulnerable, shoes));
@@ -598,6 +632,13 @@ public sealed partial class ZoneService
                     var bot = world.Sim.Find(guid);
                     if (bot is null || Vector3.Distance(bot.Position, eye) > reach * 1.12f && bot.Body.IsAlive) HideRoyaleBot(world, viewer, link, guid);
                     else if (!bot.Body.IsAlive && now - bot.DownedAt > 25_000) HideRoyaleBot(world, viewer, link, guid);
+                }
+                // Somebody close by must never be left out because sixty others far away came first.
+                if (seen.Count >= rules.MaxVisibleBots)
+                {
+                    float near = world.Sim.Bots.Where(b => b.Body.IsAlive && !seen.Contains(b.Id)).Select(b => Vector3.Distance(b.Position, eye)).DefaultIfEmpty(float.MaxValue).Min();
+                    foreach (ulong guid in seen.Select(id => (Id: id, Far: world.Sim.Find(id) is { } b ? Vector3.Distance(b.Position, eye) : float.MaxValue))
+                        .Where(b => b.Far > near * 1.35f + 10).OrderByDescending(b => b.Far).Take(RoyaleSpawnsPerTick).Select(b => b.Id).ToArray()) HideRoyaleBot(world, viewer, link, guid);
                 }
                 if (seen.Count < rules.MaxVisibleBots)
                     foreach (var bot in world.Sim.Bots.Where(b => b.Body.IsAlive && !seen.Contains(b.Id))
@@ -940,6 +981,7 @@ public sealed partial class ZoneService
         public float? Floor(float x, float z, float y) => map.Floor(x, z, y);
         public bool CanWalk(Vector3 from, Vector3 to, out Vector3 reached) => map.CanWalk(from, to, out reached);
         public Vector3 Clearance(Vector3 at) => map.Clearance(at);
+        public void Warm(Vector3 at, float radius) => map.Warm(at, radius);
         public bool CanHop(Vector3 from, Vector3 to, out Vector3 reached) => map.CanHop(from, to, out reached);
         public List<Vector3>? Path(Vector3 from, Vector3 to, int budget = 6000) => map.Path(from, to, budget);
         public List<Vector3>? Escape(Vector3 from, Vector3 to, int budget = 9000) => map.Escape(from, to, budget);

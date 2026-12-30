@@ -193,3 +193,4 @@ Base: Mixcria/h1z1-pre-season-5-project `main` @ `6156161`. All changes are in t
 - `ZoneService.Endgame.cs`: "Only N remain" at 100, 50, 25, 10, 5, 3 and 2 in matches with bots, the counter always.
 - `ZoneService.cs`, `ZoneService.WorldStreaming.cs`, `ZoneService.Doors.cs`: above 38 m/s no new doors and loot are built. A flight over a town created and destroyed thousands of doors a minute and slowed the game down.
 - `Loot/LootStreamOptions.cs`, `ZoneService.cs`: [F] works from 4.5 m (was 3), the server accepts 6 m (was 4), and several pick-ups in a row share one refresh of the client's list.
+- `Bots/BotMap.cs`, `ZoneService.BotRoyale.cs`: floor tiles are built ahead by a worker and the bot code is warmed up at the start; near bots replace far ones when a client sees sixty.

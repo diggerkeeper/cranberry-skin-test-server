@@ -89,6 +89,63 @@ public sealed partial class LivePlayerCombatTests
         Assert.All(sim.Bots, b => Assert.DoesNotContain(b.Body.Dressed ?? [], d => d.ModelName.Contains("Ghillie", StringComparison.OrdinalIgnoreCase)));
     }
 
+    /// <summary>
+    /// Nine minutes of a real match through the server itself, with a player who walks to where people are, then drives,
+    /// then flies: no error, nobody near him left out, and a load a home connection does not notice.
+    /// </summary>
+    [Theory]
+    [InlineData(MatchMode.Solo)]
+    [InlineData(MatchMode.Fives)]
+    public void AMatchRunsThroughTheServerWithoutErrorsOrFloods(MatchMode mode)
+    {
+        using var f = WithBots();
+        var a = f.Add(1, default, mode: mode);
+        var world = OpenLobby(f, a);
+        Step(f, world, 50);
+        Call(f.Service, "PreparePopulationPlan", a.Tag);
+        Call(f.Service, "DropRoyale", a.Tag, 850f, new Vector3(0, 0, 0));
+        Phase(a, "InMatch");
+        var sim = Get<BotRoyale>(world, "Sim");
+        Get<ConsoleSession>(a.Tag!, "DevConsole").Invulnerable = true;
+        Vector3 at = sim.Bots[0].Landing;
+        // The match clock runs here far ahead of the real one; the worker gets the seconds it has in the air.
+        Thread.Sleep(6000);
+        var targets = Get<SessionCombat>(a.Tag!, "Combat").Targets;
+        var ticks = new List<double>(); var report = new List<string>(); var kinds = new Dictionary<string, (int N, long Bytes)>();
+        long worst = 0; int unseen = 0; var watch = new System.Diagnostics.Stopwatch();
+        for (int second = 0; second < 540; second++)
+        {
+            float pace = second < 300 ? 6 : second < 420 ? 25 : 90;
+            f.Recorder.Sent.Clear(); f.Recorder.Routed.Clear();
+            for (int n = 0; n < 10; n++)
+            {
+                var near = sim.Bots.Where(b => b.Body.IsAlive).MinBy(b => Vector3.Distance(b.Position, at) is var d && d < 15 ? 9999 : d);
+                Vector3 to = pace < 80 && near is not null ? near.Position : at + new Vector3(MathF.Sin(second / 25f), 0, MathF.Cos(second / 25f)) * 100;
+                Vector3 way = to - at with { Y = to.Y };
+                if (way.Length() > 1) at += Vector3.Normalize(way) * pace * 0.1f;
+                at.Y = to.Y + (pace > 80 ? 60 : 0);
+                f.Move(a, at);
+                watch.Restart(); Step(f, world, 1); if (n == 5 && pace < 80) Thread.Sleep(8); ticks.Add(watch.Elapsed.TotalMilliseconds);
+                if (watch.ElapsedMilliseconds > 25) report.Add($"slow {second}.{n}s {watch.ElapsedMilliseconds} ms, simulation {sim.LastTickMs:0}, awake {sim.Bots.Count(b => b.Awake && b.Body.IsAlive)}, gc {GC.CollectionCount(2)}");
+            }
+            long bytes = f.Recorder.Sent.Sum(p => (long)p.Length);
+            worst = Math.Max(worst, second > 5 ? bytes : 0);
+            foreach (var p in f.Recorder.Sent)
+            {
+                string k = Convert.ToHexString(p.AsSpan(0, Math.Min(2, p.Length)));
+                var old = kinds.GetValueOrDefault(k); kinds[k] = (old.N + 1, old.Bytes + p.Length);
+            }
+            if (second > 30 && pace < 80) unseen += sim.Bots.Count(b => b.Body.IsAlive && Vector3.Distance(b.Position, at) < 60 && targets.Find(b.Id) is null);
+            if (second % 60 == 59) report.Add($"{second + 1}s alive {sim.Alive} awake {sim.Bots.Count(b => b.Awake && b.Body.IsAlive)} shown {targets.Count} {bytes / 1024.0:0} KB/s {f.Recorder.Sent.Count} packets");
+        }
+        var warned = ((System.Collections.IEnumerable)typeof(ZoneService).GetField("_royaleWarned", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(f.Service)!).Cast<string>().ToArray();
+        ticks.Sort();
+        string all = string.Join("\n", report) + $"\nworst second {worst / 1024} KB, unseen within 60 m {unseen}, tick median {ticks[ticks.Count / 2]:0.0} 99% {ticks[ticks.Count * 99 / 100]:0.0} max {ticks[^1]:0} ms\n"
+            + string.Join(" ", kinds.OrderByDescending(k => k.Value.Bytes).Take(10).Select(k => $"{k.Key}:{k.Value.N}x{k.Value.Bytes / k.Value.N}")) + "\n" + string.Join("\n", warned);
+        Assert.True(warned.Length == 0, all);
+        Assert.True(unseen < 60 && worst < 1_500_000, all);
+    }
+
     /// <summary>Doors and loot wait for whoever races or flies past, and for nobody else.</summary>
     [Fact]
     public void OnlySomebodyFastIsRacing()

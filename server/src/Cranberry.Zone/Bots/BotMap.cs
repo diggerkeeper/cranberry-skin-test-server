@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Numerics;
 using Cranberry.Zone.World.Doors;
 
@@ -16,6 +17,8 @@ public interface IBotMap
     bool CanHop(Vector3 from, Vector3 to, out Vector3 reached) => CanWalk(from, to, out reached);
     /// <summary>Waypoints towards the goal, or null. The last one is the goal or the reachable point nearest to it.</summary>
     List<Vector3>? Path(Vector3 from, Vector3 to, int budget = 6000);
+    /// <summary>Somebody will be here soon: get the ground ready away from the caller's thread.</summary>
+    void Warm(Vector3 at, float radius) { }
     /// <summary>The way to step off a wall that is closer than a shoulder, or zero.</summary>
     Vector3 Clearance(Vector3 at) => default;
     /// <summary>Out of a room whose exit lies the wrong way: to the farthest place that can be reached at all.</summary>
@@ -40,9 +43,42 @@ public sealed class BotMap(Func<float, float, float?> terrain, BotStructures str
         public long Used;
     }
 
-    private readonly Dictionary<(int X, int Z), Tiles> _tiles = [];
+    // Tiles are read on one thread and built on two: the caller's when it cannot wait, and one worker ahead of need.
+    private readonly ConcurrentDictionary<(int X, int Z), Tiles> _tiles = new();
+    private readonly ConcurrentDictionary<(int X, int Z), byte> _wanted = new();
+    private readonly ConcurrentQueue<(int X, int Z)> _queue = new();
+    private int _building;
     private long _clock;
-    private readonly List<(int Column, float Low, float High)> _solids = [];
+
+    /// <summary>Tiles that had to be built while somebody waited, for the tests.</summary>
+    public int BuiltInHaste { get; private set; }
+    public bool Warming => _building != 0 || !_queue.IsEmpty;
+
+    public void Warm(Vector3 at, float radius)
+    {
+        int x0 = Div(CellOf(at.X - radius)), x1 = Div(CellOf(at.X + radius)), z0 = Div(CellOf(at.Z - radius)), z1 = Div(CellOf(at.Z + radius));
+        for (int z = z0; z <= z1; z++)
+            for (int x = x0; x <= x1; x++)
+                if (!_tiles.ContainsKey((x, z)) && _wanted.TryAdd((x, z), 0)) _queue.Enqueue((x, z));
+        if (!_queue.IsEmpty && Interlocked.CompareExchange(ref _building, 1, 0) == 0) Task.Run(BuildAhead);
+    }
+
+    private void BuildAhead()
+    {
+        do
+        {
+            try
+            {
+                while (_queue.TryDequeue(out var key))
+                {
+                    try { if (!_tiles.ContainsKey(key)) _tiles.TryAdd(key, Build(key.X, key.Z)); }
+                    finally { _wanted.TryRemove(key, out _); }
+                }
+            }
+            finally { Volatile.Write(ref _building, 0); }
+        }
+        while (!_queue.IsEmpty && Interlocked.CompareExchange(ref _building, 1, 0) == 0);
+    }
 
     public int TileCount => _tiles.Count;
     public float? Terrain(float x, float z) => _land(x, z);
@@ -52,8 +88,9 @@ public sealed class BotMap(Func<float, float, float?> terrain, BotStructures str
         if (!_tiles.TryGetValue((tx, tz), out var tile))
         {
             if (_tiles.Count >= MaxTiles)
-                foreach (var old in _tiles.OrderBy(t => t.Value.Used).Take(MaxTiles / 4).Select(t => t.Key).ToArray()) _tiles.Remove(old);
-            _tiles.Add((tx, tz), tile = Build(tx, tz));
+                foreach (var old in _tiles.OrderBy(t => t.Value.Used).Take(MaxTiles / 4).Select(t => t.Key).ToArray()) _tiles.TryRemove(old, out _);
+            tile = _tiles.GetOrAdd((tx, tz), Build(tx, tz));
+            BuiltInHaste++;
         }
         tile.Used = ++_clock;
         return tile;
@@ -63,10 +100,10 @@ public sealed class BotMap(Func<float, float, float?> terrain, BotStructures str
     {
         const int wide = Size + 2;       // one cell of margin so walls at the border count
         float x0 = tx * Tile - Step, z0 = tz * Tile - Step;
-        _solids.Clear();
-        structures.Fill(x0, z0, wide, Step, (c, low, high) => _solids.Add((c, low, high)));
-        _solids.Sort(static (a, b) => a.Column != b.Column ? a.Column.CompareTo(b.Column) : a.Low.CompareTo(b.Low));
-        var spans = new List<(float Low, float High)>(_solids.Count);
+        var solids = new List<(int Column, float Low, float High)>(4096);
+        structures.Fill(x0, z0, wide, Step, (c, low, high) => solids.Add((c, low, high)));
+        solids.Sort(static (a, b) => a.Column != b.Column ? a.Column.CompareTo(b.Column) : a.Low.CompareTo(b.Low));
+        var spans = new List<(float Low, float High)>(solids.Count);
         var from = new int[wide * wide + 1];
         var sill = Doorways(x0, z0, wide);
         int next = 0;
@@ -75,9 +112,9 @@ public sealed class BotMap(Func<float, float, float?> terrain, BotStructures str
             from[c] = spans.Count;
             float x = x0 + (c % wide + 0.5f) * Step, z = z0 + (c / wide + 0.5f) * Step;
             if (terrain(x, z) is float ground) spans.Add((float.MinValue, ground));
-            for (; next < _solids.Count && _solids[next].Column == c; next++)
+            for (; next < solids.Count && solids[next].Column == c; next++)
             {
-                var (_, low, high) = _solids[next];
+                var (_, low, high) = solids[next];
                 if (sill is not null && sill[c] > float.MinValue && low < sill[c] + 2 && high > sill[c] + 0.3f)
                 {
                     if (high < sill[c] + 2.2f) continue;
@@ -116,15 +153,15 @@ public sealed class BotMap(Func<float, float, float?> terrain, BotStructures str
 
     // The leaf turns at the placement's own point; measured over all 4,147 doors, the opening runs from 0.24
     // to 1.08 m beside it. Frames eat half of that at 0.25 m cells, so the opening is cleared explicitly.
-    private readonly int[] _doorHits = new int[64];
     private float[]? Doorways(float x0, float z0, int wide)
     {
         if (doors is null) return null;
-        int count = Math.Min(_doorHits.Length, doors.Query(new(x0 + Tile / 2, 0, z0 + Tile / 2), Tile, _doorHits));
+        var hits = new int[64];
+        int count = Math.Min(hits.Length, doors.Query(new(x0 + Tile / 2, 0, z0 + Tile / 2), Tile, hits));
         float[]? sill = null;
         for (int i = 0; i < count; i++)
         {
-            var door = doors[_doorHits[i]];
+            var door = doors[hits[i]];
             float ax = MathF.Cos(door.Yaw), az = -MathF.Sin(door.Yaw);
             for (int z = 0; z < wide; z++)
                 for (int x = 0; x < wide; x++)

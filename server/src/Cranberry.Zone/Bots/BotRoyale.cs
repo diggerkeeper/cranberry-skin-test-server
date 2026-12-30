@@ -223,6 +223,9 @@ public sealed partial class BotRoyale
                         if (bot.Body.IsAlive && Vector3.DistanceSquared(bot.Position, at) <= radius * radius) yield return bot;
     }
 
+    /// <summary>Gets the ground round a place ready ahead of need, away from the caller's thread.</summary>
+    public void Warm(Vector3 at, float radius) => _map.Warm(at, radius);
+
     private void SortDetail(IReadOnlyList<Vector3>? cameras)
     {
         foreach (var bot in _bots)
@@ -233,6 +236,9 @@ public sealed partial class BotRoyale
             foreach (var human in _humans)
                 if (BotGas.Flat(human.Position, bot.Position) is var far && (far < 150 || human.Velocity.LengthSquared() < 35 * 35)) near = MathF.Min(near, far);
             if (cameras is not null) foreach (var eye in cameras) near = MathF.Min(near, BotGas.Flat(eye, bot.Position));
+            // About to wake: the ground under him is made ready meanwhile.
+            if (!bot.Awake && near < _rules.FullDetailMetres + 90) _map.Warm(bot.Position, 14);
+            else if (bot.Awake && bot.Speed > 0.5f) _map.Warm(bot.Position + new Vector3(MathF.Sin(bot.Heading), 0, MathF.Cos(bot.Heading)) * 16, 14);
             bool awake = near < _rules.FullDetailMetres * (bot.Awake ? 1.15f : 1) || bot.AwakeUntil > _now;
             if (awake == bot.Awake) continue;
             bot.Awake = awake;
