@@ -458,6 +458,11 @@ internal sealed class GamePanel : Form
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        if (_back != 0)
+        {
+            if (Environment.TickCount64 - _back > 3000) _back = 0;
+            else if (!OwnsScreen() && GameInFront()) { _back = 0; AltEnter(); }
+        }
         if (!_open) return;
         if (Changed("reply", ref _replyStamp) is { Length: > 1 } reply)
         {
@@ -520,7 +525,13 @@ internal sealed class GamePanel : Form
         {
             // Nothing can be drawn over a game that owns the whole screen. The game's own Alt+Enter puts it into
             // its window while the menu is open; Tick shows the menu once that has happened.
-            if (OwnsScreen()) { _left = true; _leaving = Environment.TickCount64; AltEnter(); return; }
+            if (OwnsScreen())
+            {
+                _left = true; _leaving = Environment.TickCount64;
+                if (_back == 0) AltEnter();     // else it is on its way out already
+                _back = 0;
+                return;
+            }
             Place(); Raise(); Invalidate();
             return;
         }
@@ -528,10 +539,12 @@ internal sealed class GamePanel : Form
         if (!_left || !GameInFront()) return;
         _left = false;
         if (!OwnsScreen()) AltEnter();     // unless the player went back by hand
+        else if (_leaving != 0) _back = Environment.TickCount64;     // closed before the game had left the full screen: back once it has
+        _leaving = 0;
     }
 
     private bool _left;
-    private long _leaving;
+    private long _leaving, _back;
 
     /// <summary>Shown and on top: a full-screen game is a topmost window too, and the last one raised wins.</summary>
     private void Raise()
